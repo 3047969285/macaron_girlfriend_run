@@ -21,13 +21,15 @@ enum SongWorldTheme {
   final Color light;
   final Color dark;
 
+  static const rewardInterval = 8;
+
   String get rewardDescription => switch (this) {
-    firstLove => '收集 8 个心意，获得短暂守护',
-    whiteHorse => '收集 8 个马蹄踪，刷新闪冲',
-    reflection => '收集 8 片镜片，刷新护盾',
-    quietLove => '收集 8 片花瓣，短暂招来附近的花瓣',
-    dawn => '收集 8 个时间标记，恢复 2 秒',
-    lost => '收集 8 个路灯之光，刷新糖线',
+    firstLove => '收集 $rewardInterval 个心意，获得短暂守护',
+    whiteHorse => '收集 $rewardInterval 个马蹄踪，刷新闪冲',
+    reflection => '收集 $rewardInterval 片镜片，刷新护盾',
+    quietLove => '收集 $rewardInterval 片花瓣，短暂招来附近的花瓣',
+    dawn => '收集 $rewardInterval 个时间标记，恢复 2 秒',
+    lost => '收集 $rewardInterval 个路灯之光，刷新糖线',
   };
 
   static SongWorldTheme forWorld(int world) =>

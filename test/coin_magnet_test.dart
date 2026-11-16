@@ -54,4 +54,38 @@ void main() {
     }
     expect((near.position - center).length, lessThan(2));
   });
+
+  testWidgets('quiet love activates its magnet on the eighth pickup', (
+    tester,
+  ) async {
+    final game = MacaronGame(
+      worldIndex: 3,
+      levelIndex: 0,
+      role: PlayerRole.girlfriend,
+    );
+    await tester.pumpWidget(GameWidget(game: game));
+    await tester.pump(const Duration(milliseconds: 100));
+    game.pauseEngine();
+    final center = game.player.position - Vector2(0, game.player.hitHeight / 2);
+    final nearby = MacaronCoin(position: center + Vector2(130, 0));
+    final before = nearby.position.clone();
+    game.coins
+      ..clear()
+      ..add(nearby)
+      ..addAll(List.generate(7, (_) => MacaronCoin(position: center.clone())));
+    game.update(0);
+    expect(game.songRewardProgress, 7);
+    game.attractCoinsForTest(0.1);
+    expect(nearby.position, before);
+
+    game.coins.add(MacaronCoin(position: center.clone()));
+    game.update(0);
+    expect(game.collected, 8);
+    expect(game.songRewardProgress, 0);
+    game.attractCoinsForTest(0.1);
+    expect(
+      (nearby.position - center).length,
+      lessThan((before - center).length),
+    );
+  });
 }

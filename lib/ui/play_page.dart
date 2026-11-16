@@ -8,6 +8,7 @@ import 'package:macaron_girlfriend_run/data/audio_service.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/level_names.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
+import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/game/player/hero_sprites.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
@@ -844,6 +845,13 @@ class _GameHudHeader extends StatelessWidget {
         _HudChip(child: Text('❤️×${game.lives}', style: style)),
         _HudChip(
           child: Text('🍬${game.collected}/${game.totalCoins}', style: style),
+        ),
+        _HudChip(
+          child: Text(
+            '${game.songTheme.collectibleName} ${game.songRewardProgress}/'
+            '${SongWorldTheme.rewardInterval}',
+            style: style.copyWith(color: game.songTheme.dark),
+          ),
         ),
         _HudChip(child: Text('${game.score}', style: style)),
         _HudChip(

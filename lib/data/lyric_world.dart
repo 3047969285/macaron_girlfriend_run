@@ -45,9 +45,13 @@ class LyricWorld {
   ];
 
   static LyricChapter chapterFor(int world, int level) {
-    final chapter = (level.clamp(0, 10) * 3 ~/ 11).clamp(0, 2);
-    return chapters[SongProfile.songIndexOf(world)][chapter];
+    return chaptersFor(world)[_chapterIndex(level)];
   }
+
+  static List<LyricChapter> chaptersFor(int world) =>
+      chapters[SongProfile.songIndexOf(world)];
+
+  static int _chapterIndex(int level) => level.clamp(0, 10) * 3 ~/ 11;
 
   static const preferredSceneKinds = <List<int>>[
     [6, 3, 0], // rooms, streets and steps
@@ -59,13 +63,12 @@ class LyricWorld {
   ];
 
   static double sceneBias(int world, int level, int kind) {
-    final kinds = preferredSceneKinds[SongProfile.songIndexOf(world)];
-    final phase = (level.clamp(0, 10) * 3 ~/ 11).clamp(0, 2);
-    return kind == kinds[phase] ? 0.22 : 0;
+    return kind == preferredScene(world, level) ? 0.22 : 0;
   }
 
   static int preferredScene(int world, int level) {
-    final phase = (level.clamp(0, 10) * 3 ~/ 11).clamp(0, 2);
-    return preferredSceneKinds[SongProfile.songIndexOf(world)][phase];
+    return preferredSceneKinds[SongProfile.songIndexOf(world)][_chapterIndex(
+      level,
+    )];
   }
 }

@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:macaron_girlfriend_run/data/audio_service.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/level_names.dart';
+import 'package:macaron_girlfriend_run/data/lyric_world.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
+import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/game/player/girlfriend_player.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 import 'package:macaron_girlfriend_run/ui/controls.dart';
@@ -476,12 +478,14 @@ class _WorldMapPageState extends State<WorldMapPage> {
   }
 
   Future<void> _openLevel(int level) async {
+    final selectedWorld = world;
     await AudioService.instance.click();
     if (!mounted) {
       return;
     }
-    final name = LevelNames.of(world, level);
-    final global = SaveService.toGlobal(world, level);
+    final name = LevelNames.of(selectedWorld, level);
+    final global = SaveService.toGlobal(selectedWorld, level);
+    final chapter = LyricWorld.chapterFor(selectedWorld, level);
     final stars = SaveService.instance.starsOf(global);
     final best = SaveService.instance.bestScoreOf(global);
     final isBoss = level == GameConstants.levelsPerWorld - 1;
@@ -492,7 +496,7 @@ class _WorldMapPageState extends State<WorldMapPage> {
       context: context,
       title: isBoss ? 'Boss 关预览' : '关卡预览',
       body:
-          '${WorldCatalog.paletteOf(world).displayName}\n'
+          '${SongProfile.of(selectedWorld).title} · ${chapter.name}\n'
           '$name\n'
           '$starLine\n'
           '${isBoss ? '先踩扁 Boss 才能摸旗\n' : ''}'
@@ -510,7 +514,8 @@ class _WorldMapPageState extends State<WorldMapPage> {
             Navigator.push(
               context,
               CupertinoPageRoute<void>(
-                builder: (_) => PlayPage(worldIndex: world, levelIndex: level),
+                builder: (_) =>
+                    PlayPage(worldIndex: selectedWorld, levelIndex: level),
               ),
             ).then((_) {
               if (mounted) {
@@ -527,6 +532,15 @@ class _WorldMapPageState extends State<WorldMapPage> {
   Widget build(BuildContext context) {
     final unlocked = SaveService.instance.unlockedGlobalIndex;
     final palette = WorldCatalog.paletteOf(world);
+    final songTheme = SongWorldTheme.forWorld(world);
+    final chapters = LyricWorld.chaptersFor(world);
+    final levelsByChapter = [
+      for (final chapter in chapters)
+        [
+          for (var level = 0; level < GameConstants.levelsPerWorld; level++)
+            if (LyricWorld.chapterFor(world, level) == chapter) level,
+        ],
+    ];
     return Scaffold(
       backgroundColor: MacaronColors.cream,
       body: SafeArea(
@@ -562,7 +576,7 @@ class _WorldMapPageState extends State<WorldMapPage> {
               ),
             ),
             SizedBox(
-              height: 44,
+              height: 58,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -570,25 +584,45 @@ class _WorldMapPageState extends State<WorldMapPage> {
                 separatorBuilder: (_, __) => const SizedBox(width: 8),
                 itemBuilder: (_, i) {
                   final selected = i == world;
-                  return GestureDetector(
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(16),
                     onTap: () => setState(() => world = i),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
-                        vertical: 8,
+                        vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: selected ? MacaronColors.blush : Colors.white,
+                        color: selected
+                            ? SongWorldTheme.forWorld(i).dark
+                            : Colors.white,
                         borderRadius: BorderRadius.circular(16),
                       ),
-                      child: Text(
-                        WorldCatalog.paletteOf(i).displayName,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: selected ? Colors.white : MacaronColors.cocoa,
-                        ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            SongProfile.of(i).title,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: selected
+                                  ? Colors.white
+                                  : MacaronColors.cocoa,
+                            ),
+                          ),
+                          Text(
+                            WorldCatalog.paletteOf(i).displayName,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: selected
+                                  ? Colors.white
+                                  : MacaronColors.cocoa,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   );
@@ -597,163 +631,200 @@ class _WorldMapPageState extends State<WorldMapPage> {
             ),
             const SizedBox(height: 8),
             Expanded(
-              child: GridView.builder(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 3,
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: 1.2,
-                ),
-                itemCount: GameConstants.levelsPerWorld + 1,
-                itemBuilder: (_, level) {
-                  if (level == GameConstants.depthLevelIndex) {
-                    // 第 12 格：通关本世界 Boss 后解锁的「歌曲深处」（向下的纵向关）。
-                    final open =
-                        unlocked >= (world + 1) * GameConstants.levelsPerWorld;
-                    return LevelTileFeedback(
-                      onTap: open
-                          ? () =>
-                                Navigator.push(
-                                  context,
-                                  CupertinoPageRoute<void>(
-                                    builder: (_) => PlayPage(
-                                      worldIndex: world,
-                                      levelIndex: GameConstants.depthLevelIndex,
-                                    ),
-                                  ),
-                                ).then((_) {
-                                  if (mounted) {
-                                    setState(() {});
-                                  }
-                                })
-                          : null,
-                      child: Opacity(
-                        opacity: open ? 1 : 0.4,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.white,
-                                Color.lerp(palette.ground, Colors.white, 0.2)!,
-                              ],
-                            ),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: palette.accent.withValues(alpha: 0.6),
-                            ),
-                          ),
-                          padding: const EdgeInsets.all(8),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                open ? '↓' : '🔒',
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w900,
-                                  color: MacaronColors.cocoa,
-                                ),
-                              ),
-                              Text(
-                                '歌曲深处',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: MacaronColors.cocoa,
-                                ),
-                              ),
-                              Text(
-                                open ? '一路向下' : '通关 Boss 解锁',
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  color: MacaronColors.cocoa.withValues(
-                                    alpha: 0.5,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  }
-                  final global = SaveService.toGlobal(world, level);
-                  final locked = global > unlocked;
-                  final stars = SaveService.instance.starsOf(global);
-                  final best = SaveService.instance.bestScoreOf(global);
-                  final name = LevelNames.of(world, level);
-                  return LevelTileFeedback(
-                    onTap: locked ? null : () => _openLevel(level),
-                    child: Opacity(
-                      opacity: locked ? 0.4 : 1,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              Color.lerp(palette.ground, Colors.white, 0.45)!,
-                              Colors.white,
-                            ],
-                          ),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: palette.accent.withValues(alpha: 0.35),
-                          ),
-                        ),
-                        padding: const EdgeInsets.all(8),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              locked ? '🔒' : '${level + 1}',
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w900,
-                                color: MacaronColors.cocoa,
-                              ),
-                            ),
-                            if (!locked) ...[
-                              Text(
-                                name,
-                                maxLines: 2,
-                                textAlign: TextAlign.center,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: MacaronColors.cocoa,
-                                ),
-                              ),
-                              if (stars > 0)
-                                Text(
-                                  List.filled(stars, '★').join(),
-                                  style: const TextStyle(
-                                    fontSize: 10,
-                                    color: MacaronColors.rose,
-                                  ),
-                                ),
-                              if (best > 0)
-                                Text(
-                                  '纪录 $best',
-                                  style: TextStyle(
-                                    fontSize: 9,
-                                    color: MacaronColors.cocoa.withValues(
-                                      alpha: 0.45,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ],
+              child: CustomScrollView(
+                key: ValueKey(world),
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: Text(
+                        songTheme.rewardDescription,
+                        style: TextStyle(
+                          color: songTheme.dark,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
-                  );
-                },
+                  ),
+                  for (var i = 0; i < chapters.length; i++) ...[
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                        child: Text(
+                          chapters[i].name,
+                          style: TextStyle(
+                            color: songTheme.dark,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      sliver: SliverGrid.builder(
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 4,
+                              mainAxisSpacing: 8,
+                              crossAxisSpacing: 8,
+                              mainAxisExtent: 100,
+                            ),
+                        itemCount:
+                            levelsByChapter[i].length +
+                            (i == chapters.length - 1 ? 1 : 0),
+                        itemBuilder: (_, index) => _levelTile(
+                          index < levelsByChapter[i].length
+                              ? levelsByChapter[i][index]
+                              : GameConstants.depthLevelIndex,
+                          unlocked,
+                          palette,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SliverToBoxAdapter(child: SizedBox(height: 20)),
+                ],
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _levelTile(int level, int unlocked, WorldPalette palette) {
+    if (level == GameConstants.depthLevelIndex) {
+      // 第 12 格：通关本世界 Boss 后解锁的「歌曲深处」（向下的纵向关）。
+      final open = unlocked >= (world + 1) * GameConstants.levelsPerWorld;
+      return LevelTileFeedback(
+        onTap: open
+            ? () =>
+                  Navigator.push(
+                    context,
+                    CupertinoPageRoute<void>(
+                      builder: (_) => PlayPage(
+                        worldIndex: world,
+                        levelIndex: GameConstants.depthLevelIndex,
+                      ),
+                    ),
+                  ).then((_) {
+                    if (mounted) {
+                      setState(() {});
+                    }
+                  })
+            : null,
+        child: Opacity(
+          opacity: open ? 1 : 0.4,
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.white,
+                  Color.lerp(palette.ground, Colors.white, 0.2)!,
+                ],
+              ),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: palette.accent.withValues(alpha: 0.6)),
+            ),
+            padding: const EdgeInsets.all(8),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  open ? '↓' : '🔒',
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    color: MacaronColors.cocoa,
+                  ),
+                ),
+                Text(
+                  '歌曲深处',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: MacaronColors.cocoa,
+                  ),
+                ),
+                Text(
+                  open ? '一路向下' : '通关 Boss 解锁',
+                  style: TextStyle(
+                    fontSize: 9,
+                    color: MacaronColors.cocoa.withValues(alpha: 0.5),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    final global = SaveService.toGlobal(world, level);
+    final locked = global > unlocked;
+    final stars = SaveService.instance.starsOf(global);
+    final best = SaveService.instance.bestScoreOf(global);
+    final name = LevelNames.of(world, level);
+    return LevelTileFeedback(
+      onTap: locked ? null : () => _openLevel(level),
+      child: Opacity(
+        opacity: locked ? 0.4 : 1,
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                Color.lerp(palette.ground, Colors.white, 0.45)!,
+                Colors.white,
+              ],
+            ),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: palette.accent.withValues(alpha: 0.35)),
+          ),
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                locked ? '🔒' : '${level + 1}',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                  color: MacaronColors.cocoa,
+                ),
+              ),
+              if (!locked) ...[
+                Text(
+                  name,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: MacaronColors.cocoa,
+                  ),
+                ),
+                if (stars > 0)
+                  Text(
+                    List.filled(stars, '★').join(),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: MacaronColors.rose,
+                    ),
+                  ),
+                if (best > 0)
+                  Text(
+                    '纪录 $best',
+                    style: TextStyle(
+                      fontSize: 9,
+                      color: MacaronColors.cocoa.withValues(alpha: 0.45),
+                    ),
+                  ),
+              ],
+            ],
+          ),
         ),
       ),
     );

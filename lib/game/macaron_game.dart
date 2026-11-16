@@ -110,6 +110,9 @@ class MacaronGame extends FlameGame {
   bool levelReady = false;
   bool _finished = false;
   int collected = 0;
+  late final songTheme = SongWorldTheme.forWorld(worldIndex);
+  double _songMagnetTimer = 0;
+  int get songRewardProgress => collected % SongWorldTheme.rewardInterval;
   int totalCoins = 0;
   int score = 0;
   int lives = GameConstants.startingLives;
@@ -443,7 +446,7 @@ class MacaronGame extends FlameGame {
         lyricChapter: levelIndex < GameConstants.depthLevelIndex
             ? LyricWorld.chapterFor(worldIndex, levelIndex)
             : null,
-        songTheme: SongWorldTheme.forWorld(worldIndex),
+        songTheme: songTheme,
         scenes: LevelCatalog.scenesOf(worldIndex, levelIndex),
         palette: palette,
         mapWidth: mapWidth,
@@ -1262,6 +1265,7 @@ class MacaronGame extends FlameGame {
     }
     _tryPlantShot();
     _emitCosmeticTrail(clampedDt);
+    _songMagnetTimer = math.max(0, _songMagnetTimer - clampedDt);
     _attractCoins(clampedDt);
     _resolveCollectibles();
     _resolveBlocks();
@@ -1747,7 +1751,8 @@ class MacaronGame extends FlameGame {
   void _attractCoins(double dt) {
     // 拿着 AK-47 时是“零元购”：吸力范围翻倍，路过的糖果全拿走。
     final freeShopping = gunTimer > 0;
-    if ((!player.poweredUp && !freeShopping) || player.dead) {
+    if ((!player.poweredUp && !freeShopping && _songMagnetTimer <= 0) ||
+        player.dead) {
       return;
     }
     final radius = freeShopping ? coinMagnetRadius * 2.4 : coinMagnetRadius;
@@ -1789,8 +1794,32 @@ class MacaronGame extends FlameGame {
         score += GameConstants.coinScore;
         AudioService.instance.coin();
         fx.coinSparkle(coin.position.clone());
+        if (songRewardProgress == 0) {
+          _applySongReward();
+        }
       }
     }
+  }
+
+  void _applySongReward() {
+    switch (songTheme) {
+      case SongWorldTheme.firstLove:
+        player.invincibleTimer = math.max(player.invincibleTimer, 2);
+      case SongWorldTheme.whiteHorse:
+        _skillCooldowns[HeroSkill.dash] = 0;
+      case SongWorldTheme.reflection:
+        _skillCooldowns[HeroSkill.shield] = 0;
+      case SongWorldTheme.quietLove:
+        _songMagnetTimer = 3;
+      case SongWorldTheme.dawn:
+        timeLeft += 2;
+      case SongWorldTheme.lost:
+        _skillCooldowns[HeroSkill.grapple] = 0;
+    }
+    fx.heroCallout(
+      songTheme.rewardName,
+      player.position + Vector2(0, -player.hitHeight * 0.55),
+    );
   }
 
   void _resolveBlocks() {
@@ -2500,6 +2529,7 @@ class MacaronGame extends FlameGame {
   }
 
   void _afterDeath() {
+    _songMagnetTimer = 0;
     _clearEnemyShots();
     _clearEnemyTraps();
     _clearEnemyShockwaves();
