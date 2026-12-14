@@ -106,7 +106,11 @@ class _WhiteHorseRidePageState extends State<WhiteHorseRidePage>
     setState(() => _song = true);
     try {
       final play = starting
-          ? _audio.startBgm(worldIndex: _world, owner: _audioOwner)
+          ? _audio.startBgm(
+              worldIndex: _world,
+              owner: _audioOwner,
+              rememberPosition: false,
+            )
           : Future<void>.value();
       await Future.wait([play, _audio.unlockAudio(force: true)]);
       if (mounted && _song) setState(() => _retrySong = _audio.musicNeedsTap);

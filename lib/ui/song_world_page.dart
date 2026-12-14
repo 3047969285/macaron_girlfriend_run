@@ -9,6 +9,7 @@ import 'package:macaron_girlfriend_run/ui/dawn_director_page.dart';
 import 'package:macaron_girlfriend_run/ui/lost_bridge_page.dart';
 import 'package:macaron_girlfriend_run/ui/melody_postcard_page.dart';
 import 'package:macaron_girlfriend_run/ui/quiet_garden_page.dart';
+import 'package:macaron_girlfriend_run/ui/white_horse_ride_page.dart';
 
 /// 歌曲玩法独立于经典地图。无页面的曲目只展示，不做占位入口。
 class SongWorldPage extends StatefulWidget {
@@ -29,9 +30,9 @@ class _SongWorldPageState extends State<SongWorldPage> {
         ),
         (
           title: '白马节拍场',
-          hint: '听节拍，等对时机再行动。',
+          hint: '按节拍骑行，走驿道或上山。',
           icon: Icons.graphic_eq_rounded,
-          page: null,
+          page: WhiteHorseRidePage(),
         ),
         (
           title: '镜片配对',
