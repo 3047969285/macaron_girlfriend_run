@@ -14,7 +14,9 @@ import 'package:macaron_girlfriend_run/data/question_storm.dart';
 import 'package:macaron_girlfriend_run/game/entities/silent_tunnel_membrane.dart';
 import 'package:macaron_girlfriend_run/game/entities/storm_question_crate.dart';
 import 'package:macaron_girlfriend_run/data/echo_hall.dart';
+import 'package:macaron_girlfriend_run/data/lost_maze_stairs.dart';
 import 'package:macaron_girlfriend_run/game/entities/echo_hall_shell.dart';
+import 'package:macaron_girlfriend_run/game/entities/lost_maze_gate.dart';
 import 'package:macaron_girlfriend_run/game/render/echo_hall_art.dart';
 import 'package:macaron_girlfriend_run/data/lamp_steps.dart';
 import 'package:macaron_girlfriend_run/game/render/lamp_steps_art.dart';
@@ -186,6 +188,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   SilentTunnelMembrane? _silentTunnel;
   final _stormCrates = <StormQuestionCrate>[];
   EchoHallShell? _echoShell;
+  LostMazeGate? _lostMaze;
   final List<BriarLatch> _briars = [];
   DawnAlarm? _dawnAlarm;
   QuietCloudBud? _quietBud;
@@ -631,6 +634,18 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         world.add(crate);
       }
     }
+    _lostMaze = null;
+    if (worldIndex == 5 && levelIndex == 7) {
+      final sentryX = (LostMazeStairs.sentry + .5) * tile;
+      final sentryY = groundY - (LostMazeStairs.shoe.rise + 1) * tile;
+      final guard = enemies.singleWhere(
+        (enemy) => enemy.x == sentryX && enemy.y == sentryY,
+      );
+      final maze = LostMazeGate(guard, groundY - tile);
+      _lostMaze = maze;
+      stagePlatforms.addAll(maze.steps);
+      world.add(maze);
+    }
     _collectStagePlatforms(tile);
     if (worldIndex == 3 && levelIndex == 5) {
       final roost = QuietHallRoost(
@@ -919,6 +934,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.superman, 145, 7),
         (BonusKind.plane, 223, 5),
       ],
+      (5, 7) => const [
+        (BonusKind.gum, 14, 4),
+        (BonusKind.superman, 173, 4),
+        (BonusKind.plane, 248, 4),
+      ],
       (5, 6) => const [
         (BonusKind.gum, 14, 4),
         (BonusKind.superman, 167, 4),
@@ -1080,7 +1100,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         levelIndex == 3 &&
         kind == EnemyKind.walker &&
         px == WhiteSaddleCourse.hangingFoal * tile;
-    final (patrolLeftX, patrolRightX) = suspended
+    final mazeWeight = worldIndex == 5 &&
+        levelIndex == 7 &&
+        kind == EnemyKind.walker &&
+        px == LostMazeStairs.sentry * tile;
+    final (patrolLeftX, patrolRightX) = suspended || mazeWeight
         ? (px + .36 * tile, px + .64 * tile)
         : EnemyPatrol.boundsFor(level: level, spawnX: px, kind: kind);
     enemies.add(
@@ -1694,6 +1718,13 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.position.y < (level.height - 4) * tile) {
       return '回头看灯下的小路';
     }
+    if (_lostMaze case final maze?
+        when dir > 0 &&
+            col >= LostMazeStairs.shoe.left - 4 &&
+            col <= LostMazeStairs.shoe.right + 3 &&
+            !maze.unfolded) {
+      return '踩小怪上石台，也能走下方';
+    }
     if (_echoShell case final shell?
         when dir > 0 &&
             col >= EchoHall.leftWall - 5 &&
@@ -2167,6 +2198,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       if (wasStandingOnLift) {
         player.position.y += platform.carriedDy;
       }
+    }
+    if (_lostMaze case final maze? when maze.release(clampedDt)) {
+      AudioService.instance.powerUp();
+      fx.jumpDust(Vector2(maze.x, maze.y - 2 * GameConstants.tileSize), tint: MacaronColors.lilac);
     }
     final previousPlayerBox = _playerHitbox();
     _simulatePlayer(clampedDt);

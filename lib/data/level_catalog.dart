@@ -9,6 +9,7 @@ import 'package:macaron_girlfriend_run/data/canyon_mirror.dart';
 import 'package:macaron_girlfriend_run/data/white_spiral_course.dart';
 import 'package:macaron_girlfriend_run/data/petal_bridge.dart';
 import 'package:macaron_girlfriend_run/data/echo_hall.dart';
+import 'package:macaron_girlfriend_run/data/lost_maze_stairs.dart';
 import 'package:macaron_girlfriend_run/data/lamp_steps.dart';
 import 'package:macaron_girlfriend_run/data/dawn_dew_course.dart';
 import 'package:macaron_girlfriend_run/data/white_river_course.dart';
@@ -800,6 +801,11 @@ class LevelCatalog {
 
     if (world == 5 && level == 5) {
       PetalBridge.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 5 && level == 7) {
+      LostMazeStairs.build(grid);
       return [for (final row in grid) row.join()];
     }
 
