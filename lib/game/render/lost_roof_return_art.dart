@@ -26,6 +26,19 @@ abstract final class LostRoofReturnArt {
     final x = 9.3 * _tile;
     _tower(canvas, x, floor - 20, 132, 149);
     _tower(canvas, x + 165, floor - 87, 96, 108);
+    // 石拱的两条窄道挂灯沿实际 7–17 列承重梁布置。
+    for (final (left, right) in const [(7.0, 12.0), (12.0, 17.0)]) {
+      final a = left * _tile;
+      final b = right * _tile;
+      final arch = Path()
+        ..moveTo(a + 7, floor - 8)
+        ..cubicTo(a + 25, floor - 114, b - 25, floor - 114, b - 7, floor - 8);
+      canvas.drawPath(arch, _metal);
+      _lamp(canvas, Offset((a + b) / 2, floor - 91), .57);
+    }
+    for (var col = 175; col < 180; col++) {
+      canvas.drawCircle(Offset((col + .5) * _tile, floor - 67), 3.7, _cream);
+    }
     final roof = LostRoofReturn.roof;
     final gallery = LostRoofReturn.gallery;
     final top = floor - roof.rise * _tile;

@@ -150,6 +150,8 @@ void main() {
           }
           await _hop(run, 135, 2);
           await _hop(run, 163, 1);
+          await run.advance(173.7);
+          await run.advance(181.4, duck: true);
           await _hop(run, 198, 2);
           await _hop(run, 229, 1);
           await run.advance(241.35);
