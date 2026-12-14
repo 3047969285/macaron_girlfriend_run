@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/game/render/dawn_slip_art.dart';
+import 'package:macaron_girlfriend_run/game/entities/silent_tunnel_membrane.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_dike_art.dart';
 import 'package:macaron_girlfriend_run/game/entities/canyon_mirror_gate.dart';
 import 'package:macaron_girlfriend_run/game/render/white_spiral_art.dart';
@@ -337,6 +338,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   bool get _lampWatch => worldIndex == 2 && levelIndex == 4;
   bool get _towerGuardian => worldIndex == 5 && levelIndex == 4;
   bool get _canyonGuard => worldIndex == 2 && levelIndex == 5;
+  bool get _tunnelGuest => worldIndex == 2 && levelIndex == 6;
   bool get _petalGuest => worldIndex == 5 && levelIndex == 5;
   late final _briarArt = BriarArt.applies(worldIndex, levelIndex, kind);
   late final _lostArt = worldIndex == 5 && levelIndex == 0;
@@ -776,6 +778,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
             _briarArt ||
             _canyonGuard ||
             _petalGuest ||
+            _tunnelGuest ||
             _lampWatch ||
             _towerGuardian ||
             _dawnArt ||
@@ -1092,6 +1095,10 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
         _warningTimer > 0 || _chargeTimer > 0,
         isGuarding,
       );
+      return;
+    }
+    if (_tunnelGuest) {
+      SilentTunnelCreature.draw(canvas, size.x, size.y, kind);
       return;
     }
     if (_petalGuest) {

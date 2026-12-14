@@ -4,6 +4,8 @@ import 'package:macaron_girlfriend_run/game/entities/canyon_mirror_gate.dart';
 import 'package:macaron_girlfriend_run/data/white_spiral_course.dart';
 import 'package:macaron_girlfriend_run/game/render/white_spiral_art.dart';
 import 'package:macaron_girlfriend_run/game/entities/petal_bridge_bud.dart';
+import 'package:macaron_girlfriend_run/data/silent_tunnel.dart';
+import 'package:macaron_girlfriend_run/game/entities/silent_tunnel_membrane.dart';
 import 'package:macaron_girlfriend_run/data/lamp_steps.dart';
 import 'package:macaron_girlfriend_run/game/render/lamp_steps_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_river_art.dart';
@@ -167,6 +169,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   CanyonMirrorGate? _canyonMirror;
   FogTowerWind? _towerWind;
   PetalBridgeBud? _petalBridge;
+  SilentTunnelMembrane? _silentTunnel;
   final List<BriarLatch> _briars = [];
   DawnAlarm? _dawnAlarm;
   QuietCloudBud? _quietBud;
@@ -574,6 +577,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         ? PetalBridgeBud(groundY - tile)
         : null;
     if (_petalBridge case final bloom?) world.add(bloom);
+    _silentTunnel = worldIndex == 2 && levelIndex == 6
+        ? SilentTunnelMembrane(groundY - tile)
+        : null;
+    if (_silentTunnel case final membrane?) world.add(membrane);
     _collectStagePlatforms(tile);
     if (worldIndex == 3 && levelIndex == 5) {
       final roost = QuietHallRoost(
@@ -801,6 +808,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 11, 4),
         (BonusKind.superman, 111, 7),
         (BonusKind.plane, 153, 6),
+      ],
+      (2, 6) => const [
+        (BonusKind.gum, 18, 4),
+        (BonusKind.superman, 160, 4),
+        (BonusKind.plane, 221, 4),
       ],
       (2, 5) => const [
         (BonusKind.gum, 19, 5),
@@ -1107,6 +1119,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           out.add(r);
         }
       }
+    }
+    if (_silentTunnel case final membrane?
+        when !membrane.opened && membrane.wall.overlaps(hitbox)) {
+      out.add(membrane.wall);
     }
     return out;
   }
@@ -1597,6 +1613,14 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         col <= 74 &&
         player.position.y < (level.height - 4) * tile) {
       return '跳入镜框，轻点左再向右';
+    }
+    if (_silentTunnel case final membrane?
+        when !membrane.opened &&
+            dir > 0 &&
+            col >= 64 &&
+            col <= SilentTunnel.membrane &&
+            player.position.y >= membrane.floor - 3 * tile) {
+      return '摇杆推到底冲过，也能跳上高台';
     }
     if (_shadowRelay != null && dir > 0 && col >= 54 && col <= 61) {
       return '跳过镜框点亮上泡，跑过去点亮下泡';
@@ -2407,6 +2431,36 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         ? Vector2(player.velocity.x * dt, 0)
         : Vector2(0, player.velocity.y * dt);
     player.position += delta;
+    if (_silentTunnel case final membrane?
+        when horizontal && !membrane.opened && delta.x != 0) {
+      // 声膜是立面，脚下的普通地板照旧结算。用站姿宽度做碰撞和回退，
+      // 不让窄拾取盒把慢步停在膜前时的位置反复顶动。
+      final body = Rect.fromCenter(
+        center: _playerHitbox().center,
+        width: player.size.x,
+        height: player.hitHeight * .9,
+      );
+      if (membrane.wall.overlaps(body)) {
+        if (membrane.strike(
+          body,
+          groundedSprint: player.onGround &&
+              runPressed &&
+              rightPressed &&
+              !leftPressed &&
+              planeTimer <= 0 &&
+              player.velocity.x > GameConstants.moveSpeed,
+        )) {
+          AudioService.instance.powerUp();
+          fx.jumpDust(player.position.clone(), tint: MacaronColors.mint);
+        } else {
+          final half = player.size.x * .5;
+          player.position.x = delta.x > 0
+              ? membrane.wall.left - half
+              : membrane.wall.right + half;
+          player.velocity.x = 0;
+        }
+      }
+    }
     final hitbox = _playerHitbox();
     final solids = _nearbySolids(hitbox);
     player.onGround = false;
@@ -2585,6 +2639,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
               : 0,
           paintSurface: cometTrack
               ? QuietCometArt.drawTrack
+              : _silentTunnel != null &&
+                  marker == 'U' &&
+                  (start == SilentTunnel.stair || start == SilentTunnel.roof)
+              ? SilentTunnelMembrane.drawRoof
               : lampNiche && start == LampSteps.niche.$1
               ? LampStepsArt.draw
               : moonStone
