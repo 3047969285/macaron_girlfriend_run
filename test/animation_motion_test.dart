@@ -14,6 +14,63 @@ double variance(List<double> values) {
 }
 
 void main() {
+  testWidgets('phone camera zooms in while leaving more of the route ahead', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(740, 390);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    SharedPreferences.setMockInitialValues({
+      'sound_on': false,
+      'music_on': false,
+    });
+    await SaveService.instance.init();
+    final game = MacaronGame(
+      worldIndex: 0,
+      levelIndex: 0,
+      role: PlayerRole.girlfriend,
+      focusCameraOnMobile: true,
+    );
+    await tester.pumpWidget(GameWidget(game: game));
+    await tester.pump(const Duration(milliseconds: 100));
+    game.pauseEngine();
+    game.player.position.x = 600;
+    game.player.facingRight = true;
+    for (var tick = 0; tick < 120; tick++) {
+      game.updateCameraForTesting(1 / 60);
+    }
+    expect(game.camera.viewfinder.zoom, closeTo(1.24, .001));
+    expect(game.camera.viewfinder.position.x, greaterThan(700));
+    game.player.facingRight = false;
+    for (var tick = 0; tick < 120; tick++) {
+      game.updateCameraForTesting(1 / 60);
+    }
+    expect(game.camera.viewfinder.position.x, lessThan(500));
+    for (final close in [false, true]) {
+      game.player.position.y = 576;
+      game.setCloseCamera(close);
+      expect(game.camera.viewfinder.zoom, closeTo(close ? 1.24 : 1.0, .001));
+      var speedY = -986.0;
+      for (var tick = 0; tick < 28; tick++) {
+        game.player.position.y += speedY / 60;
+        speedY += 1950 / 60;
+        game.updateCameraForTesting(1 / 60);
+        final spriteTop =
+            (game.player.position.y - game.camera.viewfinder.position.y - 142) *
+                game.camera.viewfinder.zoom +
+            195;
+        expect(
+          spriteTop,
+          greaterThanOrEqualTo(0),
+          reason: 'close=$close, tick=$tick',
+        );
+      }
+    }
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('game physics stays smooth during steady running', (
     tester,
   ) async {

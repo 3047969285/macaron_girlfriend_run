@@ -268,6 +268,13 @@ class SaveService {
     return fromGlobal(frontier);
   }
 
+  static const _keyCloseCamera = 'close_camera';
+  bool get closeCamera => _prefs?.getBool(_keyCloseCamera) ?? true;
+
+  Future<void> setCloseCamera(bool enabled) async {
+    await _prefs?.setBool(_keyCloseCamera, enabled);
+  }
+
   /// 触控按钮缩放 0.85～1.25
   double get controlScale =>
       (_prefs?.getDouble(_keyControlScale) ?? 1.0).clamp(0.85, 1.25);

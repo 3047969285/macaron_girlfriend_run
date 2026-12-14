@@ -333,7 +333,7 @@ class GirlfriendPlayer extends PositionComponent {
       _drawVehicle(canvas);
     }
 
-    if (role == PlayerRole.girlfriend && HeroSprites.ready) {
+    if (role == PlayerRole.girlfriend && HeroSprites.hasPortrait) {
       if (ducking) {
         final fit = (crouchVisualClearance / _duckSpriteHeight).clamp(0.0, 1.0);
         canvas.scale(fit / squash, fit / stretch);

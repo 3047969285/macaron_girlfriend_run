@@ -115,13 +115,43 @@ class HeroSprites {
       61.0,
       -2.3,
     ),
-    HeroPose.run1: HeroFrame('assets/character/run1.webp', 166, 421, 93.5, -1.1),
+    HeroPose.run1: HeroFrame(
+      'assets/character/run1.webp',
+      166,
+      421,
+      93.5,
+      -1.1,
+    ),
     HeroPose.run2: HeroFrame('assets/character/run2.webp', 145, 415, 75.8, 4.6),
-    HeroPose.run3: HeroFrame('assets/character/run3.webp', 189, 412, 114.5, 7.4),
-    HeroPose.run4: HeroFrame('assets/character/run4.webp', 146, 421, 73.5, -1.1),
-    HeroPose.jump: HeroFrame('assets/character/jump.webp', 145, 376, 74.7, 62.7),
+    HeroPose.run3: HeroFrame(
+      'assets/character/run3.webp',
+      189,
+      412,
+      114.5,
+      7.4,
+    ),
+    HeroPose.run4: HeroFrame(
+      'assets/character/run4.webp',
+      146,
+      421,
+      73.5,
+      -1.1,
+    ),
+    HeroPose.jump: HeroFrame(
+      'assets/character/jump.webp',
+      145,
+      376,
+      74.7,
+      62.7,
+    ),
     HeroPose.fall: HeroFrame('assets/character/fall.webp', 180, 410, 76.4, 4.6),
-    HeroPose.duck: HeroFrame('assets/character/duck.webp', 146, 287, 78.1, -2.8),
+    HeroPose.duck: HeroFrame(
+      'assets/character/duck.webp',
+      146,
+      287,
+      78.1,
+      -2.8,
+    ),
   };
 
   /// 站立那一帧的图片高度：缩放以它为基准，所有帧用同一个比例。
@@ -133,6 +163,7 @@ class HeroSprites {
   static ui.Image? horseRun;
 
   static bool get ready => _images.length == frames.length;
+  static bool get hasPortrait => _images.isNotEmpty;
 
   /// 启动时调用一次（不必等它）；没加载完时角色退回矢量画法。
   static Future<void> preload() {
@@ -140,36 +171,36 @@ class HeroSprites {
   }
 
   static Future<void> _load() async {
+    for (final entry in frames.entries) {
+      if (_images.containsKey(entry.key)) continue;
+      try {
+        _images[entry.key] = await _decode(entry.value.asset);
+      } catch (_) {
+        // Keep the real portrait and allow retry if one animation frame failed.
+      }
+    }
+    if (horseIdle == null) {
+      try {
+        horseIdle = await _decode('assets/character/white_horse_idle.webp');
+      } catch (_) {}
+    }
+    if (horseRun == null) {
+      try {
+        horseRun = await _decode('assets/character/white_horse_run.webp');
+      } catch (_) {}
+    }
+    if (!ready || horseIdle == null || horseRun == null) _loading = null;
+  }
+
+  static Future<ui.Image> _decode(String asset) async {
+    final data = await rootBundle.load(asset);
+    final codec = await ui.instantiateImageCodec(
+      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+    );
     try {
-      for (final entry in frames.entries) {
-        final data = await rootBundle.load(entry.value.asset);
-        final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
-        try {
-          _images[entry.key] = (await codec.getNextFrame()).image;
-        } finally {
-          codec.dispose();
-        }
-      }
-      for (final asset in ['white_horse_idle.webp', 'white_horse_run.webp']) {
-        try {
-          final data = await rootBundle.load('assets/character/$asset');
-          final codec = await ui.instantiateImageCodec(
-            data.buffer.asUint8List(),
-          );
-          final image = (await codec.getNextFrame()).image;
-          codec.dispose();
-          if (asset == 'white_horse_idle.webp') {
-            horseIdle = image;
-          } else {
-            horseRun = image;
-          }
-        } catch (_) {
-          // The normal player frames remain available if a mount image fails.
-        }
-      }
-    } catch (_) {
-      _images.clear();
-      _loading = null;
+      return (await codec.getNextFrame()).image;
+    } finally {
+      codec.dispose();
     }
   }
 
@@ -194,8 +225,14 @@ class HeroSprites {
     double standHeight,
     double alpha,
   ) {
-    final image = _images[pose];
-    final frame = frames[pose];
+    if (_images.isEmpty) return;
+    final available = _images.containsKey(pose)
+        ? pose
+        : _images.containsKey(HeroPose.stand)
+        ? HeroPose.stand
+        : _images.keys.first;
+    final image = _images[available];
+    final frame = frames[available];
     if (image == null || frame == null) {
       return;
     }

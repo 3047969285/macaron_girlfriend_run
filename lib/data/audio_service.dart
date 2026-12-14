@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/services.dart';
+import 'package:macaron_girlfriend_run/data/browser_song.dart';
+import 'package:macaron_girlfriend_run/data/browser_song_stub.dart'
+    if (dart.library.js_interop) 'package:macaron_girlfriend_run/data/browser_song_web.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/data/song_music_controller.dart';
@@ -30,8 +33,13 @@ class AudioService {
 
   final AudioPlayer _bgm = AudioPlayer();
   final Object _defaultOwner = Object();
+  late final BrowserSongPlayer? _browserSong = createBrowserSongPlayer(
+    songs.map((song) => song.asset).toList(growable: false),
+    (position) => _music.onPosition(position),
+    () => unawaited(_music.onComplete()),
+  );
   late final SongMusicController _music = SongMusicController(
-    player: _AudioSongPlayer(_bgm, init),
+    player: _browserSong ?? _AudioSongPlayer(_bgm, init),
     readPosition: SaveService.instance.songPosition,
     writePosition: SaveService.instance.setSongPosition,
     enabled: () => musicOn,
@@ -60,6 +68,8 @@ class AudioService {
 
   bool get soundOn => SaveService.instance.soundEnabled;
   bool get musicOn => SaveService.instance.musicEnabled;
+  bool get musicNeedsTap =>
+      _browserSong != null && musicOn && !_marchPlaying && _music.needsRetry;
   bool get hapticOn => SaveService.instance.hapticEnabled;
 
   /// 初始化合成音频缓存与音效池
@@ -127,9 +137,11 @@ class AudioService {
     } catch (_) {
       // 预加载不可用时继续使用普通播放器。
     }
-    await _bgm.setReleaseMode(ReleaseMode.stop);
-    _bgm.onPositionChanged.listen(_music.onPosition);
-    _bgm.onPlayerComplete.listen((_) => unawaited(_music.onComplete()));
+    if (_browserSong == null) {
+      await _bgm.setReleaseMode(ReleaseMode.stop);
+      _bgm.onPositionChanged.listen(_music.onPosition);
+      _bgm.onPlayerComplete.listen((_) => unawaited(_music.onComplete()));
+    }
     await applyVolumes();
     _ready = true;
   }
@@ -138,7 +150,12 @@ class AudioService {
   Future<void> applyVolumes() async {
     final bgmVolume = SaveService.instance.musicVolume;
     if (_appliedBgmVolume != bgmVolume) {
-      await _bgm.setVolume(bgmVolume);
+      final browser = _browserSong;
+      if (browser == null) {
+        await _bgm.setVolume(bgmVolume);
+      } else {
+        browser.setVolume(bgmVolume);
+      }
       _appliedBgmVolume = bgmVolume;
     }
     final fxVolume = SaveService.instance.soundVolume;
@@ -157,6 +174,7 @@ class AudioService {
     Object? owner,
   }) {
     _unlockPending = true;
+    _browserSong?.setVolume(SaveService.instance.musicVolume);
     return _music.start(worldIndex, owner ?? _defaultOwner);
   }
 
@@ -297,9 +315,9 @@ class AudioService {
   /// 网页上还可能让音频元素重新开始，点跳跃、冲刺时就会“卡一下”。所以每首曲子
   /// 只在第一次手势时解锁一次，之后的按键直接返回。[force] 用于从后台回来时重新解锁。
   Future<void> unlockAudio({bool force = false}) async {
-    if (!force && !_unlockPending) {
-      return;
-    }
+    final retryMusic = musicNeedsTap;
+    if (!force && !_unlockPending && !retryMusic) return;
+    if (retryMusic) _browserSong?.playFromGesture();
     _unlockPending = false;
     await init();
     try {

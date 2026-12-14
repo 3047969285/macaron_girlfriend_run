@@ -22,8 +22,8 @@ Future<void> main() async {
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   } catch (_) {}
   // 角色立绘帧后台加载，没加载完时先用矢量画法。
-  // ignore: unawaited_futures
   if (!kIsWeb) {
+    // ignore: unawaited_futures
     HeroSprites.preload();
     await WorldArt.preload();
   }
@@ -34,6 +34,8 @@ Future<void> main() async {
   runApp(const MacaronApp());
   // 音频播放器与合成音效放到首帧之后初始化，别和启动资源抢时间。
   WidgetsBinding.instance.addPostFrameCallback((_) {
+    // ignore: unawaited_futures
+    if (kIsWeb) HeroSprites.preload();
     // ignore: unawaited_futures
     AudioService.instance.init().catchError((Object _) {});
   });

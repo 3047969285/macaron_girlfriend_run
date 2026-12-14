@@ -114,6 +114,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       game.comboCount,
       game.poweredUpVisible,
       game.routeCue,
+      audio.musicNeedsTap,
       game.gunTimer.ceil(),
       game.superTimer.ceil(),
       game.planeTimer.ceil(),
@@ -155,7 +156,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       WorldArt.preload();
     }
     game = MacaronGame(
-      focusCameraOnMobile: true,
+      focusCameraOnMobile: SaveService.instance.closeCamera,
       worldIndex: widget.worldIndex,
       levelIndex: widget.levelIndex,
       role: SaveService.instance.playerRole,
@@ -676,6 +677,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
               child: Listener(
                 behavior: HitTestBehavior.opaque,
                 onPointerDown: (_) => _setInputMode(InputMode.touch),
+                onPointerUp: (_) => _onControlInteract(),
                 child: GameWidget(
                   game: game,
                   loadingBuilder: (_) => Center(
@@ -718,6 +720,12 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
                 builder: (_, _, _) => _GameHudHeader(
                   game: game,
                   title: levelTitle,
+                  onMusic:
+                      AudioService.instance.musicNeedsTap &&
+                          !game.userPaused &&
+                          !_showTutorial
+                      ? _onControlInteract
+                      : null,
                   onPause: (_showTutorial || _busy) ? null : _togglePause,
                 ),
               ),
@@ -807,6 +815,15 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
             if (game.userPaused && !_showTutorial)
               _PauseOverlay(
                 inputMode: _inputMode,
+                closeCamera: MediaQuery.sizeOf(context).height <= 520
+                    ? game.focusCameraOnMobile
+                    : null,
+                onCameraChanged: (close) {
+                  game.setCloseCamera(close);
+                  setState(() {});
+                  // ignore: unawaited_futures
+                  SaveService.instance.setCloseCamera(close);
+                },
                 fromLifecycle: _lifecyclePaused,
                 starTips: game.starTips(),
                 runSummary:
@@ -1045,10 +1062,16 @@ BoxDecoration _plumPanel(Color accent) => BoxDecoration(
 );
 
 class _GameHudHeader extends StatelessWidget {
-  const _GameHudHeader({required this.game, required this.title, this.onPause});
+  const _GameHudHeader({
+    required this.game,
+    required this.title,
+    this.onMusic,
+    this.onPause,
+  });
 
   final MacaronGame game;
   final String title;
+  final VoidCallback? onMusic;
   final VoidCallback? onPause;
 
   @override
@@ -1192,6 +1215,17 @@ class _GameHudHeader extends StatelessWidget {
                   style: TextStyle(color: accent, fontSize: 11),
                 ),
               ],
+              if (onMusic != null)
+                SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: IconButton(
+                    tooltip: '播放音乐',
+                    onPressed: onMusic,
+                    iconSize: 17,
+                    icon: Icon(Icons.music_note_rounded, color: accent),
+                  ),
+                ),
               SizedBox(
                 width: 44,
                 height: 44,
@@ -1291,6 +1325,8 @@ class _PauseOverlay extends StatelessWidget {
     required this.starTips,
     required this.runSummary,
     required this.inputMode,
+    required this.onCameraChanged,
+    this.closeCamera,
     this.fromLifecycle = false,
   });
 
@@ -1300,6 +1336,8 @@ class _PauseOverlay extends StatelessWidget {
   final String starTips;
   final String runSummary;
   final InputMode inputMode;
+  final bool? closeCamera;
+  final ValueChanged<bool> onCameraChanged;
   final bool fromLifecycle;
 
   @override
@@ -1357,6 +1395,25 @@ class _PauseOverlay extends StatelessWidget {
                     color: MacaronColors.rose,
                   ),
                 ),
+                if (closeCamera != null) ...[
+                  const SizedBox(height: 10),
+                  CupertinoSlidingSegmentedControl<bool>(
+                    groupValue: closeCamera,
+                    onValueChanged: (value) {
+                      if (value != null) onCameraChanged(value);
+                    },
+                    children: const {
+                      false: Padding(
+                        padding: EdgeInsets.all(5),
+                        child: Text('看前方'),
+                      ),
+                      true: Padding(
+                        padding: EdgeInsets.all(5),
+                        child: Text('人物放大'),
+                      ),
+                    },
+                  ),
+                ],
                 const SizedBox(height: 16),
                 _menuBtn('继续', onResume, filled: true),
                 const SizedBox(height: 10),

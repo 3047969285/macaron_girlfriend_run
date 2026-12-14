@@ -58,7 +58,14 @@ class MacaronGame extends FlameGame {
   final int levelIndex;
   final PlayerRole role;
   final bool enableSyncedLyrics;
-  final bool focusCameraOnMobile;
+  bool focusCameraOnMobile;
+
+  void setCloseCamera(bool value) {
+    if (focusCameraOnMobile == value) return;
+    focusCameraOnMobile = value;
+    _snapCamera();
+  }
+
   final VoidCallback? onHudChanged;
   final void Function(LevelResult result)? onWin;
   final VoidCallback? onLoseLife;
@@ -1119,11 +1126,11 @@ class MacaronGame extends FlameGame {
     return '★ 通关　★★ 糖果≥$two　★★★ 糖果≥$three 且剩≥45秒';
   }
 
-  bool get _focusedCamera =>
-      focusCameraOnMobile && size.y <= 520 && size.x > size.y;
+  bool get _phoneViewport => size.y <= 520 && size.x > size.y;
+  bool get _focusedCamera => focusCameraOnMobile && _phoneViewport;
 
   double get _cameraBias =>
-      _focusedCamera ? (player.facingRight ? .10 : -.10) : cameraLeadBias;
+      _phoneViewport ? (player.facingRight ? .15 : -.15) : cameraLeadBias;
 
   // Only suggest a jump for a gap at the current ground elevation that has
   // a visible landing shortly afterwards. Drops and ladders keep their design.
@@ -1149,6 +1156,19 @@ class MacaronGame extends FlameGame {
     return null;
   }
 
+  double _keepMobilePortraitInView(double center, double viewHeight) {
+    if (!_phoneViewport) return center;
+    // The tall artwork extends above the collision box. Preserve that margin
+    // during a jump even when the smoothing would make the camera lag behind.
+    const jumpPortraitHeight = 146.0;
+    final ceiling =
+        player.position.y +
+        viewHeight / 2 -
+        jumpPortraitHeight -
+        8 / camera.viewfinder.zoom;
+    return math.min(center, ceiling);
+  }
+
   void _snapCamera() {
     if (!levelReady || size.x <= 0 || size.y <= 0) {
       return;
@@ -1159,9 +1179,9 @@ class MacaronGame extends FlameGame {
         ? GameConstants.cameraLookAhead * 0.55
         : -GameConstants.cameraLookAhead * 0.55;
     camera.viewfinder.zoom = _focusedCamera
-        ? (size.x / 600).clamp(
-            1.05,
-            levelIndex == GameConstants.depthLevelIndex ? 1.06 : 1.14,
+        ? (size.x / 585).clamp(
+            1.12,
+            levelIndex == GameConstants.depthLevelIndex ? 1.14 : 1.24,
           )
         : 1.0;
     final view = size / camera.viewfinder.zoom;
@@ -1173,7 +1193,7 @@ class MacaronGame extends FlameGame {
     final maxY = mathMax(minY, mapH - view.y / 2);
     camera.viewfinder.position = Vector2(
       cx.clamp(minX, maxX),
-      cy.clamp(minY, maxY),
+      _keepMobilePortraitInView(cy, view.y).clamp(minY, maxY),
     );
     ambient?.syncViewport(camera.viewfinder.position.x, view.x);
   }
@@ -2689,7 +2709,10 @@ class MacaronGame extends FlameGame {
     final cur = camera.viewfinder.position;
     camera.viewfinder.position = Vector2(
       dampCamera(cur.x, cx, 8, dt),
-      dampCamera(cur.y, cy, 8, dt),
+      _keepMobilePortraitInView(
+        dampCamera(cur.y, cy, 8, dt),
+        view.y,
+      ).clamp(minY, maxY),
     );
     ambient?.syncViewport(camera.viewfinder.position.x, view.x);
   }
