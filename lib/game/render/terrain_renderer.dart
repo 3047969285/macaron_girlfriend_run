@@ -1,6 +1,7 @@
 import 'package:macaron_girlfriend_run/game/render/dawn_finale_art.dart';
 import 'package:macaron_girlfriend_run/game/render/answer_court_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_finale_art.dart';
+import 'package:macaron_girlfriend_run/game/render/suyan_heart_garden_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_crown_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_snow_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_sand_art.dart';
@@ -442,6 +443,9 @@ class TerrainRenderer extends PositionComponent {
       PalePhotoArt.drawGallery(canvas, groundY - GameConstants.tileSize);
     } else if (worldIndex == 0 && sceneSeed == GameConstants.sceneSeedFor(0, 9)) {
       SuyanBellArt.drawGallery(canvas, groundY - GameConstants.tileSize);
+    } else if (worldIndex == 0 &&
+        sceneSeed == GameConstants.sceneSeedFor(0, 10)) {
+      SuyanHeartGardenArt.drawGarden(canvas, groundY - GameConstants.tileSize);
     }
     if (worldIndex == 1 && sceneSeed == GameConstants.sceneSeedFor(1, 8)) {
       WhiteMeadowArt.drawValley(canvas, groundY - GameConstants.tileSize);
