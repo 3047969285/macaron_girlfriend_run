@@ -4,6 +4,7 @@ import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/level_names.dart';
 import 'package:macaron_girlfriend_run/data/level_scenes.dart';
 import 'package:macaron_girlfriend_run/data/lost_opening.dart';
+import 'package:macaron_girlfriend_run/data/reflection_fountain.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 
@@ -281,8 +282,8 @@ class LevelCatalog {
       // 手作分岔已有完整上层路线，不能再向中间插入随机弹簧岛。
       return rows;
     }
-    if (world == 2 && level == 0) {
-      // 双塔和心形镜片已有手作高线；只留抬头空间，避免跃过镜面时切掉角色。
+    if (world == 2 && level <= 1) {
+      // 手作双塔和问号喷泉只加抬头空间，不插入程序生成的天空岛。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
     final height = rows.length;
@@ -472,6 +473,11 @@ class LevelCatalog {
 
     if (world == 2 && level == 0) {
       _buildReflectionOpening(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 2 && level == 1) {
+      ReflectionFountain.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -3283,50 +3289,6 @@ class LevelCatalog {
   static void _worldMint(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 1: // 问号喷泉 — 主歌A：问号意象，谜箱多
-        _platform(g, 6, ground - 1, 3);
-        _put(g, 7, ground - 1, '?');
-        _coin(g, 7, ground - 2);
-        _platform(g, 16, ground - 3, 4);
-        _put(g, 17, ground - 3, '?');
-        _coin(g, 18, ground - 4);
-        _enemy(g, 26, ground);
-        _platform(g, 34, ground - 2, 5);
-        _coin(g, 35, ground - 3);
-        _coin(g, 36, ground - 3);
-        _put(g, 37, ground - 2, '?');
-        _gap(g, 44, 2);
-        _platform(g, 50, ground - 3, 3);
-        _put(g, 51, ground - 3, '?');
-        _coin(g, 51, ground - 4);
-        _put(g, 58, ground, 'S');
-        _enemy(g, 66, ground);
-        _platform(g, 72, ground - 2, 4);
-        _coin(g, 73, ground - 3);
-        _coin(g, 74, ground - 3);
-        _put(g, 75, ground - 2, '?');
-        _platform(g, 84, ground - 4, 3);
-        _put(g, 85, ground - 4, 'M');
-        _gap(g, 94, 2);
-        _platform(g, 100, ground - 1, 5);
-        _put(g, 102, ground - 1, '?');
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 101 + i, ground - 2);
-        }
-        _enemy(g, 112, ground);
-        _platform(g, 118, ground - 3, 4);
-        _put(g, 119, ground - 3, '?');
-        _coin(g, 120, ground - 4);
-        _platform(g, 130, ground - 2, 3);
-        _coin(g, 131, ground - 3);
-        _put(g, 138, ground, 'S');
-        _platform(g, 146, ground - 3, 4);
-        _put(g, 148, ground - 4, 'H');
-        _platform(g, 158, ground - 1, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 159 + i, ground - 2);
-        }
-        _enemy(g, 168, ground);
       case 2: // 迷雾滑道 — 副歌前奏：弹簧连跳
         _platform(g, 6, ground - 2, 3);
         _coin(g, 7, ground - 3);

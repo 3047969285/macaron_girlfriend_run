@@ -51,13 +51,16 @@ double _distance(List<String> a, List<String> b) {
 }
 
 void main() {
-  test('手作起章的动作序列不能靠平移、改怪物或拉长旧地图过关', () {
+  test('手作关卡的动作序列不能靠平移、改怪物或拉长旧地图过关', () {
     final maps = {
       for (var w = 0; w < SongProfile.songs.length; w++)
         for (var l = 0; l < GameConstants.levelsPerWorld; l++)
           (w, l): _route(LevelCatalog.loadBase(w, l)),
     };
-    for (final chapter in List.generate(6, (world) => (world, 0))) {
+    for (final chapter in [
+      ...List.generate(6, (world) => (world, 0)),
+      (2, 1),
+    ]) {
       final route = maps[chapter]!;
       final nearest = [
         for (final map in maps.entries)

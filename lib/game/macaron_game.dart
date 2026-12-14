@@ -522,7 +522,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         level.levelIndex >= GameConstants.levelsPerWorld - 1) {
       return; // Boss 关保持原有节奏。
     }
-    // 手作起章将额外道具放在自选支路。地面自动投放会强行换曲、清怪，
+    // 手作关卡将额外道具放在自选支路。地面自动投放会强行换曲、清怪，
     // 甚至在低廊出口起飞撞上平台。这里只换坐标，不改道具或移动规则。
     const openingDetours = <int, List<(BonusKind, int, int)>>{
       0: [
@@ -556,7 +556,15 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.plane, 215, 6),
       ],
     };
-    final detour = levelIndex == 0 ? openingDetours[worldIndex] : null;
+    final detour = switch ((worldIndex, levelIndex)) {
+      (final world, 0) => openingDetours[world],
+      (2, 1) => const [
+        (BonusKind.gum, 11, 4),
+        (BonusKind.superman, 111, 7),
+        (BonusKind.plane, 153, 6),
+      ],
+      _ => null,
+    };
     if (detour != null) {
       for (final (kind, x, rise) in detour) {
         bonusPickups.add(

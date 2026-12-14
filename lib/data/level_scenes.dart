@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/lyric_world.dart';
+import 'package:macaron_girlfriend_run/data/reflection_fountain.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
 
 /// 场景种类，顺序与 [LevelScenes.kindWeights] 的列一致。
@@ -289,6 +290,10 @@ class LevelScenes {
       // 镜廊要保留三次渡台和两次贴水短跳的净空，震波后留出落脚点。
       banned.fillRange(8, 53, true);
       banned.fillRange(72, 86, true);
+    } else if (world == 2 && level == 1) {
+      for (final (from, to) in ReflectionFountain.clearSections) {
+        banned.fillRange(from, to, true);
+      }
     } else if (world == 4 && level == 0) {
       // 从起跳标记到下车落地留整段净空，随机砖不能截断两层之间的跳跃。
       banned.fillRange(48, 101, true);
