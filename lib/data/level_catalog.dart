@@ -1,6 +1,7 @@
 import 'package:macaron_girlfriend_run/data/dawn_beacon_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_slip_course.dart';
 import 'package:macaron_girlfriend_run/data/silent_tunnel.dart';
+import 'package:macaron_girlfriend_run/data/question_storm.dart';
 import 'package:macaron_girlfriend_run/data/white_silver_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_dike_course.dart';
 import 'package:macaron_girlfriend_run/data/canyon_mirror.dart';
@@ -614,6 +615,11 @@ class LevelCatalog {
 
     if (world == 2 && level == 6) {
       SilentTunnel.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 2 && level == 7) {
+      QuestionStorm.build(grid);
       return [for (final row in grid) row.join()];
     }
 

@@ -8,7 +8,9 @@ import 'package:macaron_girlfriend_run/data/white_spiral_course.dart';
 import 'package:macaron_girlfriend_run/game/render/white_spiral_art.dart';
 import 'package:macaron_girlfriend_run/game/entities/petal_bridge_bud.dart';
 import 'package:macaron_girlfriend_run/data/silent_tunnel.dart';
+import 'package:macaron_girlfriend_run/data/question_storm.dart';
 import 'package:macaron_girlfriend_run/game/entities/silent_tunnel_membrane.dart';
+import 'package:macaron_girlfriend_run/game/entities/storm_question_crate.dart';
 import 'package:macaron_girlfriend_run/data/echo_hall.dart';
 import 'package:macaron_girlfriend_run/game/entities/echo_hall_shell.dart';
 import 'package:macaron_girlfriend_run/game/render/echo_hall_art.dart';
@@ -178,6 +180,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   FogTowerWind? _towerWind;
   PetalBridgeBud? _petalBridge;
   SilentTunnelMembrane? _silentTunnel;
+  final _stormCrates = <StormQuestionCrate>[];
   EchoHallShell? _echoShell;
   final List<BriarLatch> _briars = [];
   DawnAlarm? _dawnAlarm;
@@ -360,6 +363,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     springs.clear();
     checkpoints.clear();
     stagePlatforms.clear();
+    _stormCrates.clear();
     _moonLinks.clear();
     _mistSignals.clear();
     _briars.clear();
@@ -600,6 +604,14 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         ? EchoHallShell(groundY - tile)
         : null;
     if (_echoShell case final shell?) world.add(shell);
+    if (worldIndex == 2 && levelIndex == 7) {
+      for (final (col, rise) in QuestionStorm.crates) {
+        final crate = StormQuestionCrate(col: col, floor: groundY - tile, rise: rise);
+        _stormCrates.add(crate);
+        stagePlatforms.add(crate.tread);
+        world.add(crate);
+      }
+    }
     _collectStagePlatforms(tile);
     if (worldIndex == 3 && levelIndex == 5) {
       final roost = QuietHallRoost(
@@ -837,6 +849,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 11, 4),
         (BonusKind.superman, 111, 7),
         (BonusKind.plane, 153, 6),
+      ],
+      (2, 7) => const [
+        (BonusKind.gum, 18, 4),
+        (BonusKind.superman, 166, 4),
+        (BonusKind.plane, 247, 4),
       ],
       (2, 6) => const [
         (BonusKind.gum, 18, 4),
@@ -1673,6 +1690,14 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.position.y < (level.height - 4) * tile) {
       return '跳入镜框，轻点左再向右';
     }
+    if (_stormCrates.isNotEmpty && dir > 0) {
+      for (final crate in _stormCrates) {
+        if ((crate.x - player.x).abs() > 7 * tile ||
+            player.y < crate.floor - 2 * tile) continue;
+        if (!crate.armed) return '踩影后会落下，也能跳上问号台';
+        if (!crate.seated) return '问号落下，跳过地面震波';
+      }
+    }
     if (_silentTunnel case final membrane?
         when !membrane.opened &&
             dir > 0 &&
@@ -2175,6 +2200,29 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     _resolveEnemies(previousPlayerBottom: previousPlayerBox.bottom);
     _resolveEnemyTraps();
     _resolveMistSignals();
+    if (_stormCrates.isNotEmpty && !player.dead) {
+      final body = _playerHitbox();
+      for (final crate in _stormCrates) {
+        switch (crate.advance(
+          clampedDt,
+          body,
+          grounded: player.onGround,
+          flying: planeTimer > 0,
+        )) {
+          case StormCrateEvent.warning:
+            AudioService.instance.enemySkill();
+          case StormCrateEvent.impact:
+            AudioService.instance.stomp();
+            fx.jumpDust(crate.position.clone(), tint: MacaronColors.lemon);
+          case StormCrateEvent.caught:
+            timeLeft = math.max(0, timeLeft - 2);
+            AudioService.instance.hurt();
+            fx.heroCallout('碰到震波，少 2 秒', player.position - Vector2(0, 46));
+          case StormCrateEvent.none:
+            break;
+        }
+      }
+    }
     _resolveEnemyShockwaves();
     _resolvePlayerShots();
     if (_briars.isNotEmpty && !player.dead) {
@@ -3900,6 +3948,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     _shadowRelay?.reset();
     _canyonMirror?.reset();
     _echoShell?.reset();
+    for (final crate in _stormCrates) {
+      crate.reset();
+    }
     player.reviveAt(spawnPoint.clone());
     // 仅超时死亡才续时，防止摔坑刷时间
     if (_deathFromTimeout) {

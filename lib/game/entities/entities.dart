@@ -1,6 +1,7 @@
 import 'package:macaron_girlfriend_run/game/render/dawn_beacon_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_slip_art.dart';
 import 'package:macaron_girlfriend_run/game/entities/silent_tunnel_membrane.dart';
+import 'package:macaron_girlfriend_run/game/render/question_storm_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_silver_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_dike_art.dart';
 import 'package:macaron_girlfriend_run/game/entities/canyon_mirror_gate.dart';
@@ -342,6 +343,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   bool get _lampWatch => worldIndex == 2 && levelIndex == 4;
   bool get _towerGuardian => worldIndex == 5 && levelIndex == 4;
   bool get _canyonGuard => worldIndex == 2 && levelIndex == 5;
+  bool get _stormGuest => worldIndex == 2 && levelIndex == 7;
   bool get _tunnelGuest => worldIndex == 2 && levelIndex == 6;
   bool get _echoGuest => worldIndex == 5 && levelIndex == 6;
   bool get _petalGuest => worldIndex == 5 && levelIndex == 5;
@@ -787,6 +789,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
             _canyonGuard ||
             _petalGuest ||
             _tunnelGuest ||
+            _stormGuest ||
             _echoGuest ||
             _lampWatch ||
             _towerGuardian ||
@@ -1105,6 +1108,15 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
         _walkDistance,
         _warningTimer > 0 || _chargeTimer > 0,
         isGuarding,
+      );
+      return;
+    }
+    if (_stormGuest) {
+      QuestionStormArt.drawActor(
+        canvas,
+        size.toSize(),
+        kind,
+        _warningTimer > 0 || _chargeTimer > 0 || isGuarding,
       );
       return;
     }
