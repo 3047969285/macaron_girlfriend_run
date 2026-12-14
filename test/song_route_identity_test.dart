@@ -68,6 +68,7 @@ void main() {
       (3, 2),
       (4, 1),
       (5, 1),
+      (4, 2),
     ]) {
       final route = maps[chapter]!;
       final nearest = [

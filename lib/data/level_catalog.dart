@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:macaron_girlfriend_run/data/dawn_alarm_course.dart';
+import 'package:macaron_girlfriend_run/data/dawn_tide_course.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/white_mane_cave.dart';
 import 'package:macaron_girlfriend_run/data/level_names.dart';
@@ -299,7 +300,7 @@ class LevelCatalog {
       // 留出风铃阶长跳的净空，不生成撞上纸鹊台的天空岛。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
-    if (world == 4 && level <= 1) {
+    if (world == 4 && level <= 2) {
       // 手作清晨关只补高处净空，保留完整肖像与起跳空间，不插入程序生成的弹簧岛。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
@@ -554,6 +555,11 @@ class LevelCatalog {
 
     if (world == 3 && level == 2) {
       QuietCloud.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 4 && level == 2) {
+      DawnTideCourse.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -4406,61 +4412,6 @@ class LevelCatalog {
         _platform(g, 224, ground - 2, 5);
         for (var i = 0; i < 3; i++) {
           _coin(g, 225 + i, ground - 3);
-        }
-      case 2: // 晨潮平台 — 副歌前奏：潮水涌来
-        _platform(g, 6, ground - 1, 4);
-        _coin(g, 7, ground - 2);
-        _coin(g, 8, ground - 2);
-        _gap(g, 14, 2);
-        _platform(g, 20, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 21 + i, ground - 4);
-        }
-        _put(g, 24, ground - 3, '?');
-        _enemy(g, 32, ground);
-        _put(g, 38, ground, 'S');
-        _platform(g, 44, ground - 4, 3);
-        _put(g, 45, ground - 4, 'M');
-        _gap(g, 52, 3);
-        _platform(g, 58, ground - 2, 4);
-        _coin(g, 59, ground - 3);
-        _coin(g, 60, ground - 3);
-        _enemy(g, 68, ground);
-        _platform(g, 74, ground - 3, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 75 + i, ground - 4);
-        }
-        _gap(g, 84, 2);
-        _put(g, 92, ground, 'S');
-        _platform(g, 98, ground - 4, 3);
-        _put(g, 99, ground - 5, 'H');
-        _enemy(g, 108, ground);
-        _platform(g, 114, ground - 1, 4);
-        _put(g, 116, ground - 1, '?');
-        _gap(g, 124, 3);
-        _platform(g, 130, ground - 2, 5);
-        _coin(g, 131, ground - 3);
-        _coin(g, 132, ground - 3);
-        _put(g, 140, ground, 'S');
-        _platform(g, 146, ground - 3, 4);
-        _coin(g, 147, ground - 4);
-        _coin(g, 148, ground - 4);
-        _enemy(g, 156, ground);
-        _gap(g, 164, 2);
-        _platform(g, 170, ground - 4, 3);
-        _put(g, 171, ground - 4, 'M');
-        _platform(g, 182, ground - 2, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 183 + i, ground - 3);
-        }
-        _enemy(g, 194, ground);
-        _platform(g, 202, ground - 1, 4);
-        _coin(g, 203, ground - 2);
-        _gap(g, 212, 3);
-        _put(g, 220, ground, 'S');
-        _platform(g, 226, ground - 3, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 227 + i, ground - 4);
         }
       case 3: // 日出跳台 — 副歌A：日出能量爆发
         _platform(g, 6, ground - 3, 4);
