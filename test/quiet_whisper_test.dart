@@ -105,7 +105,7 @@ void main() {
           await run.advance(22.85);
           await run.advance(30.85, jump: true, settle: .39);
           await _hop(run, 49, 1);
-          await _hop(run, 76, 2);
+          await run.advance(79.4, settle: .35);
           if (upper) {
             await run.advance(86.9, jump: true, settle: .42);
             expect(game.player.y, closeTo(floor - 3 * _tile, 6));
@@ -142,6 +142,8 @@ void main() {
           await run.advance(162.2, jump: true, settle: .38);
           await _hop(run, 177, 2);
           await _hop(run, 208, 1);
+          await run.advance(226.45);
+          await run.advance(236.1, jump: true, settle: .36);
           await _hop(run, 238, 2);
           await _hop(run, 260, 1);
           await _hop(run, 281, 2);
