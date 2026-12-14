@@ -49,6 +49,7 @@ import 'package:macaron_girlfriend_run/data/quiet_comet.dart';
 import 'package:macaron_girlfriend_run/data/quiet_nap.dart';
 import 'package:macaron_girlfriend_run/data/quiet_whisper.dart';
 import 'package:macaron_girlfriend_run/data/quiet_star_vault.dart';
+import 'package:macaron_girlfriend_run/data/quiet_throne_arena.dart';
 import 'package:macaron_girlfriend_run/data/quiet_moon_bridge.dart';
 import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
@@ -954,7 +955,11 @@ class LevelCatalog {
 
     // Boss 关最后注入，避免被长关填充覆盖
     if (level == 10) {
-      _bossSpice(grid, world);
+      if (world == 3) {
+        QuietThroneArena.build(grid);
+      } else {
+        _bossSpice(grid, world);
+      }
     }
 
     _repairGuaranteedGroundRoute(grid);

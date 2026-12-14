@@ -1926,6 +1926,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     final dir = player.facingRight ? 1 : -1;
     final tile = GameConstants.tileSize;
     final col = (player.position.x / tile).floor();
+    if (boss case final rival?
+        when worldIndex == 3 && levelIndex == 10 &&
+            !rival.dead && (rival.x - player.x).abs() < 12 * tile) {
+      final high = player.y < (level.height - 3) * tile;
+      return high ? '从高台落下踩头' : '看它跳开，再跳起来踩头';
+    }
     if (worldIndex == 2 &&
         levelIndex == 10 &&
         boss?.dead == false &&
