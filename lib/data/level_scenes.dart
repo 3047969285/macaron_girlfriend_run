@@ -1,3 +1,4 @@
+import 'package:macaron_girlfriend_run/data/dawn_crown_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_sand_course.dart';
 import 'package:macaron_girlfriend_run/data/pale_photo_rail.dart';
 import 'package:macaron_girlfriend_run/data/white_meadow_course.dart';
@@ -410,6 +411,10 @@ class LevelScenes {
       banned.fillRange(156, 171, true);
       banned.fillRange(178, 189, true);
       banned.fillRange(220, 229, true);
+    } else if (world == 4 && level == 9) {
+      for (final (from, to) in DawnCrownCourse.clearSections) {
+        banned.fillRange(from, to, true);
+      }
     } else if (world == 4 && level == 8) {
       for (final (from, to) in DawnSandCourse.clearSections) {
         banned.fillRange(from, to, true);

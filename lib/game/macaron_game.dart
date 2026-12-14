@@ -1,3 +1,5 @@
+import 'package:macaron_girlfriend_run/game/render/dawn_crown_art.dart';
+import 'package:macaron_girlfriend_run/data/dawn_crown_course.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_sand_art.dart';
 import 'package:macaron_girlfriend_run/data/white_meadow_course.dart';
 import 'package:macaron_girlfriend_run/game/render/white_hoop_art.dart';
@@ -217,6 +219,8 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   DawnSunMirrors? _sunMirrors;
   StagePlatform? _seaSlide;
   StagePlatform? _sandRoof;
+  StagePlatform? _crownLedge;
+  bool _onCrownLedge = false;
   SilverLiftPair? _silverLifts;
   WhiteHoopRide? _hoopRide;
   GoalFlag? goal;
@@ -1068,6 +1072,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 13, 4),
         (BonusKind.superman, 89, 8),
         (BonusKind.plane, 195, 5),
+      ],
+      (4, 9) => const [
+        (BonusKind.gum, 11, 2),
+        (BonusKind.superman, 150, 6),
+        (BonusKind.plane, 242, 6),
       ],
       (4, 8) => const [
         (BonusKind.gum, 11, 2),
@@ -1993,6 +2002,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       if (rise >= 380) return '再往右跳';
       if (rise >= 235) return '向左跳上高台';
       return '连跳向上，或沿街走';
+    }
+    if (_crownLedge != null && col >= 51 && col < 80) {
+      return col >= DawnCrownCourse.ledge.right &&
+              player.y < (level.height - 4) * tile
+          ? '往左跳，落在红台上'
+          : '走下层，或从右边上台';
     }
     if (_sandRoof case final roof? when col >= 49 && col < 73) {
       if (!roof.solid && player.y < (level.height - 5) * tile) return '取心后向右跳出';
@@ -2995,6 +3010,8 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         final dew =
             worldIndex == 0 && levelIndex == 4 && marker == SuyanDew.marker;
         final silver = worldIndex == 1 && levelIndex == 6 && marker == 'i';
+        final crownLedge = worldIndex == 4 &&
+            levelIndex == 9 && marker == DawnCrownCourse.marker;
         final sandRoof = worldIndex == 4 && levelIndex == 8 && marker == 'l';
         final seaSlide = worldIndex == 4 && levelIndex == 6 && marker == 'j';
         final hoop = worldIndex == 1 && levelIndex == 7 && marker == 'k';
@@ -3003,7 +3020,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         final petalLeaf = petal != null && marker == 'p';
         final wayfinderDeck = _wayfinder != null && marker == LostWayfinder.pathMarker;
         final cometTrack = _cometStride != null && marker == QuietComet.marker;
-        if (!sandRoof && !wayfinderDeck && !hoop && !silver &&
+        if (!crownLedge && !sandRoof && !wayfinderDeck && !hoop && !silver &&
             !cometTrack &&
             !seaSlide &&
             !mirrorSpan &&
@@ -3077,6 +3094,17 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           );
           _hoopRide = WhiteHoopRide(platform);
           stagePlatforms.add(platform);
+          continue;
+        }
+        if (crownLedge) {
+          final ledge = StagePlatform(
+            position: Vector2(start * tile, y * tile),
+            tiles: x - start,
+            kind: StagePlatformKind.oneWay,
+            paintSurface: DawnCrownArt.drawLedge,
+          );
+          _crownLedge = ledge;
+          stagePlatforms.add(ledge);
           continue;
         }
         if (sandRoof) {
@@ -3249,6 +3277,8 @@ class MacaronGame extends FlameGame with VisualFramePacing {
 
   /// 单向、碎裂、移动台都只接从上方落下的脚。上升和侧面穿过，不改水平速度。
   void _landOnStagePlatforms(double feetBefore, double dt) {
+    final wasOnCrown = _onCrownLedge;
+    _onCrownLedge = false;
     if (player.velocity.y < 0) {
       return;
     }
@@ -3277,6 +3307,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           )) {
         continue;
       }
+      if (identical(platform, _crownLedge) &&
+          !DawnCrownCourse.supports(player.velocity.x, wasOnCrown)) {
+        continue;
+      }
       if (top < landingY) {
         landed = platform;
         landingY = top;
@@ -3285,6 +3319,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     if (landed == null) {
       return;
     }
+    _onCrownLedge = identical(landed, _crownLedge);
     player.position.y = landingY;
     player.velocity.y = 0;
     player.onGround = true;

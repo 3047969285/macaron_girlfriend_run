@@ -1,3 +1,4 @@
+import 'package:macaron_girlfriend_run/data/dawn_crown_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_sand_course.dart';
 import 'package:macaron_girlfriend_run/data/white_meadow_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_beacon_course.dart';
@@ -406,7 +407,7 @@ class LevelCatalog {
       // 留出风铃阶长跳的净空，不生成撞上纸鹊台的天空岛。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
-    if (world == 4 && level <= 8) {
+    if (world == 4 && level <= 9) {
       // 手作清晨关只补高处净空，保留完整肖像与起跳空间，不插入程序生成的弹簧岛。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
@@ -701,6 +702,11 @@ class LevelCatalog {
 
     if (world == 4 && level == 2) {
       DawnTideCourse.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 4 && level == 9) {
+      DawnCrownCourse.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -3544,102 +3550,7 @@ class LevelCatalog {
         for (var i = 0; i < 3; i++) {
           _coin(g, 225 + i, ground - 3);
         }
-      case 9: // 黎明之巅 — 高潮
-        _platform(g, 6, ground - 3, 4);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 7 + i, ground - 4);
-        }
-        _put(g, 6, ground - 3, '?');
-        _gap(g, 14, 3);
-        _enemy(g, 22, ground);
-        _put(g, 28, ground, 'S');
-        _platform(g, 34, ground - 4, 3);
-        _put(g, 35, ground - 4, 'M');
-        _gap(g, 42, 2);
-        _platform(g, 48, ground - 3, 5);
-        for (var i = 0; i < 5; i++) {
-          _coin(g, 48 + i, ground - 4);
-        }
-        _enemy(g, 58, ground);
-        _gap(g, 64, 3);
-        _put(g, 72, ground, 'S');
-        _platform(g, 78, ground - 4, 3);
-        _put(g, 79, ground - 5, 'H');
-        _platform(g, 88, ground - 2, 4);
-        _put(g, 90, ground - 2, '?');
-        _enemy(g, 98, ground);
-        _gap(g, 104, 2);
-        _platform(g, 110, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 111 + i, ground - 4);
-        }
-        _put(g, 120, ground, 'S');
-        _platform(g, 126, ground - 4, 3);
-        _put(g, 127, ground - 4, 'M');
-        _enemy(g, 136, ground);
-        _gap(g, 142, 3);
-        _platform(g, 148, ground - 2, 4);
-        _coin(g, 149, ground - 3);
-        _coin(g, 150, ground - 3);
-        _put(g, 158, ground, 'S');
-        _gap(g, 164, 2);
-        _enemy(g, 172, ground);
-        _platform(g, 178, ground - 3, 5);
-        for (var i = 0; i < 5; i++) {
-          _coin(g, 178 + i, ground - 4);
-        }
-        _put(g, 182, ground - 3, '?');
-        _gap(g, 190, 3);
-        _platform(g, 196, ground - 4, 3);
-        _put(g, 197, ground - 5, 'H');
-        _put(g, 204, ground, 'S');
-        _enemy(g, 212, ground);
-        _platform(g, 218, ground - 2, 4);
-        _coin(g, 219, ground - 3);
-        _coin(g, 220, ground - 3);
-        _gap(g, 230, 2);
-        _platform(g, 236, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 237 + i, ground - 4);
-        }
-        _enemy(g, 248, ground);
-        _put(g, 254, ground, 'S');
-        _platform(g, 260, ground - 4, 3);
-        _put(g, 261, ground - 4, 'M');
-        _gap(g, 268, 3);
-        _platform(g, 274, ground - 2, 5);
-        _coin(g, 275, ground - 3);
-        _coin(g, 276, ground - 3);
-        _enemy(g, 288, ground);
-        _platform(g, 294, ground - 3, 4);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 295 + i, ground - 4);
-        }
-      case 10: // 二十分灯塔 — Boss战
-        _platform(g, 6, ground - 2, 4);
-        _coin(g, 7, ground - 3);
-        _coin(g, 8, ground - 3);
-        _put(g, 9, ground - 2, '?');
-        _enemy(g, 18, ground);
-        _gap(g, 24, 2);
-        _platform(g, 30, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 31 + i, ground - 4);
-        }
-        _enemy(g, 42, ground);
-        _put(g, 48, ground, 'S');
-        _platform(g, 54, ground - 4, 3);
-        _put(g, 55, ground - 4, 'M');
-        _gap(g, 62, 3);
-        _platform(g, 68, ground - 2, 4);
-        _coin(g, 69, ground - 3);
-        _coin(g, 70, ground - 3);
-        _enemy(g, 80, ground);
-        _platform(g, 86, ground - 3, 5);
-        _put(g, 88, ground - 3, '?');
-        _put(g, 96, ground, 'S');
-        _platform(g, 102, ground - 4, 3);
-        _put(g, 103, ground - 5, 'H');
+
     }
   }
 
