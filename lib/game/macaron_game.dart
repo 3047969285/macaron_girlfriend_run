@@ -605,6 +605,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       SoftEnemy(
         position: Vector2(px + tile / 2, py + tile),
         worldIndex: worldIndex,
+        levelIndex: levelIndex,
         leftBound: patrolLeftX,
         rightBound: patrolRightX,
         difficulty: level.difficulty,

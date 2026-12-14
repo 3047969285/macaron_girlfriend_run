@@ -1,3 +1,4 @@
+import 'package:macaron_girlfriend_run/game/render/suyan_enemy_art.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'dart:math' as math;
 
@@ -256,6 +257,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
     required this.difficulty,
     this.speed = 88,
     this.worldIndex,
+    this.levelIndex,
     this.onSkillCue,
     this.onShoot,
     this.onLayTrap,
@@ -283,6 +285,8 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   final double speed;
   final EnemyKind kind;
   final int? worldIndex;
+  final int? levelIndex;
+  bool get _suyanArt => SuyanEnemyArt.applies(worldIndex, levelIndex, kind);
 
   static Vector2 _bodySize(EnemyKind kind) => switch (kind) {
     EnemyKind.bruiser => Vector2(52, 44),
@@ -630,7 +634,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
     if (_flash > 0 && (_flash * 18).floor().isOdd) {
       return;
     }
-    final squash = visualSquash;
+    final squash = _suyanArt ? 1.0 : visualSquash;
     canvas.save();
     canvas.translate(size.x / 2, size.y);
     // 落地阴影：飞行、弹跳时留在地面上，和人物的阴影一致。
@@ -855,6 +859,19 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   }
 
   void _drawSilhouette(Canvas canvas) {
+    if (_suyanArt) {
+      SuyanEnemyArt.draw(
+        canvas,
+        kind: kind,
+        hitSize: size.toSize(),
+        distance: _walkDistance,
+        clock: _wobble,
+        warning: _warningTimer > 0,
+        airborne: position.y < _baseY - 1,
+        landing: _landing,
+      );
+      return;
+    }
     // 身体由上到下从提亮到本色，带出立体感。
     final body = _bodyPaint;
     final cream = Paint()..color = MacaronColors.cream;
