@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/game/render/dawn_sand_art.dart';
+import 'package:macaron_girlfriend_run/data/white_meadow_course.dart';
 import 'package:macaron_girlfriend_run/game/render/white_hoop_art.dart';
 import 'package:macaron_girlfriend_run/game/entities/white_hoop_ride.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_slip_art.dart';
@@ -934,6 +935,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 7, 3),
         (BonusKind.superman, 131, 4),
         (BonusKind.plane, 145, 3),
+      ],
+      (1, 8) => const [
+        (BonusKind.gum, 11, 2),
+        (BonusKind.superman, 130, 6),
+        (BonusKind.plane, 227, 6),
       ],
       (1, 7) => const [
         (BonusKind.gum, 11, 2),
@@ -1964,6 +1970,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     if (_seaSlide case final slide? when col >= 50 && col < 73) {
       return player.y <= slide.y + 3 ? '蹲下稳住，再跳上岸' : '走沙路，或跳上海风滑道';
     }
+    if (worldIndex == 1 && levelIndex == 8 && col >= 50 && col < 65) {
+      return player.y < (level.height - 3) * tile
+          ? '轻点跳，贴低风向右'
+          : '走谷底，或跳上草台';
+    }
     if (_hoopRide case final hoop? when col >= 51 && col < 74) {
       if ((player.y - hoop.deck.y).abs() <= 3) {
         return hoop.nearRim ? '现在跳向右岸' : '站稳等到右上方';
@@ -2748,7 +2759,15 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     }
     final fallingSpeed = player.velocity.y;
     final wasRising = fallingSpeed < 0;
-    _moveAxis(dt, horizontal: true);
+    var airDrift = 0.0;
+    if (worldIndex == 1 && levelIndex == 8 && !player.onGround && !flying) {
+      const tile = GameConstants.tileSize;
+      airDrift = WhiteMeadowCourse.crosswind(
+        player.x / tile,
+        (level.height - 2) * tile - player.y,
+      );
+    }
+    _moveAxis(dt, horizontal: true, extraX: airDrift * dt);
     final feetBefore = player.position.y;
     _moveAxis(dt, horizontal: false);
     if (wasRising &&
@@ -2835,9 +2854,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   @visibleForTesting
   double autoRamDirectionForTest() => _autoRamDirection();
 
-  void _moveAxis(double dt, {required bool horizontal}) {
+  void _moveAxis(double dt, {required bool horizontal, double extraX = 0}) {
     final delta = horizontal
-        ? Vector2(player.velocity.x * dt, 0)
+        ? Vector2(player.velocity.x * dt + extraX, 0)
         : Vector2(0, player.velocity.y * dt);
     player.position += delta;
     if (_silentTunnel case final membrane?

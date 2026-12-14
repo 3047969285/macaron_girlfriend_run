@@ -66,6 +66,7 @@ class PhoneRun {
     double settle = 0,
     bool walk = false,
     bool left = false,
+    double tolerance = .45,
   }) async {
     final reach = walk ? 16.0 : 60.0;
     await _wheel.moveTo(_origin + _right * (left ? -reach : reach));
@@ -99,7 +100,7 @@ class PhoneRun {
     await held?.up();
     expect(
       game.player.position.x / GameConstants.tileSize,
-      closeTo(column, .45),
+      closeTo(column, tolerance),
     );
     await tester.pump();
   }

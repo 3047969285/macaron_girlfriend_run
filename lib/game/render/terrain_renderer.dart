@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/game/render/dawn_sand_art.dart';
+import 'package:macaron_girlfriend_run/game/render/white_meadow_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_beacon_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_hoop_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_slip_art.dart';
@@ -428,6 +429,10 @@ class TerrainRenderer extends PositionComponent {
     if (worldIndex == 0 && sceneSeed == GameConstants.sceneSeedFor(0, 8)) {
       PalePhotoArt.drawGallery(canvas, groundY - GameConstants.tileSize);
     }
+    if (worldIndex == 1 && sceneSeed == GameConstants.sceneSeedFor(1, 8)) {
+      WhiteMeadowArt.drawValley(canvas, groundY - GameConstants.tileSize);
+      WhiteMeadowArt.drawCrosswind(canvas, groundY - GameConstants.tileSize);
+    }
     _drawLyricLandmarks(canvas);
     if (worldIndex == 0 && sceneSeed == GameConstants.sceneSeedFor(0, 0)) {
       _drawFirstLoveOpening(canvas);
@@ -555,6 +560,9 @@ class TerrainRenderer extends PositionComponent {
     if (worldIndex == 4 && sceneSeed == GameConstants.sceneSeedFor(4, 8)) {
       DawnSandArt.drawTrim(canvas, groundY - GameConstants.tileSize);
       DawnSandArt.drawChamberMasonry(canvas, groundY - GameConstants.tileSize);
+    }
+    if (worldIndex == 1 && sceneSeed == GameConstants.sceneSeedFor(1, 8)) {
+      WhiteMeadowArt.drawGrassTrim(canvas, groundY - GameConstants.tileSize);
     }
   }
 
