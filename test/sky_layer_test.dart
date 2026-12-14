@@ -56,7 +56,11 @@ void main() {
     for (var w = 0; w < GameConstants.worldCount && level == null; w++) {
       for (var l = 0; l < GameConstants.levelsPerWorld - 1; l++) {
         final candidate = LevelCatalog.load(w, l);
-        if (candidate.height > 14) {
+        // 手作高台也有留白，但只有真正生成天空岛时，顶层还有一颗接力弹簧。
+        if (candidate.height > 14 &&
+            candidate.rows
+                .take(LevelCatalog.skyRows)
+                .any((row) => row.contains('S'))) {
           level = candidate;
           world = w;
           index = l;

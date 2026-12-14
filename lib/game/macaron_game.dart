@@ -571,6 +571,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     };
     final detour = switch ((worldIndex, levelIndex)) {
       (final world, 0) => openingDetours[world],
+      (0, 1) => const [
+        (BonusKind.gum, 12, 5),
+        (BonusKind.superman, 77, 5),
+        (BonusKind.plane, 132, 7),
+      ],
       (1, 1) => const [
         (BonusKind.gum, 7, 3),
         (BonusKind.superman, 131, 4),

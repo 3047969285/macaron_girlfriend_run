@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/level_catalog.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
+import 'package:macaron_girlfriend_run/data/suyan_bay.dart';
 import 'package:macaron_girlfriend_run/game/entities/entities.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -125,7 +126,9 @@ void main() {
   testWidgets('a crumble platform drops after it is stood on', (tester) async {
     final game = await _boot(tester, 0, 1);
     final platform = game.stagePlatforms.singleWhere(
-      (item) => item.kind == StagePlatformKind.crumble,
+      (item) =>
+          item.kind == StagePlatformKind.crumble &&
+          item.origin.x == SuyanBay.landingDock * GameConstants.tileSize,
     );
     game.player
       ..position.setValues(platform.rect.center.dx, platform.rect.top - 4)

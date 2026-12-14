@@ -3,6 +3,7 @@ import 'package:macaron_girlfriend_run/game/render/dawn_alarm_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/reflection_fountain_art.dart';
 import 'package:macaron_girlfriend_run/game/render/reflection_art.dart';
+import 'package:macaron_girlfriend_run/game/render/suyan_bay_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_enemy_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_lantern_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_horse_art.dart';
@@ -297,6 +298,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   final int? worldIndex;
   final int? levelIndex;
   bool get _suyanArt => SuyanEnemyArt.applies(worldIndex, levelIndex, kind);
+  late final _suyanBayArt = SuyanBayArt.applies(worldIndex, levelIndex, kind);
   late final _lostArt = worldIndex == 5 && levelIndex == 0;
   late final _dawnArt = DawnArt.applies(worldIndex, levelIndex, kind);
   late final _dawnWorkshop = DawnAlarmArt.applies(worldIndex, levelIndex, kind);
@@ -678,6 +680,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
     }
     final squash =
         _suyanArt ||
+            _suyanBayArt ||
             _whiteHorseArt ||
             _lostArt ||
             _dawnArt ||
@@ -923,6 +926,18 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
         warning: _warningTimer > 0,
         airborne: position.y < _baseY - 1,
         landing: _landing,
+      );
+      return;
+    }
+    if (_suyanBayArt) {
+      SuyanBayArt.drawEnemy(
+        canvas,
+        kind: kind,
+        hitSize: size.toSize(),
+        distance: _walkDistance,
+        warning: _warningTimer > 0,
+        leaping: position.y < _baseY - 1,
+        charging: _chargeTimer > 0,
       );
       return;
     }

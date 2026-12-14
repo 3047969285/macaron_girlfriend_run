@@ -59,6 +59,7 @@ void main() {
     };
     for (final chapter in [
       ...List.generate(6, (world) => (world, 0)),
+      (0, 1),
       (1, 1),
       (2, 1),
       (3, 1),

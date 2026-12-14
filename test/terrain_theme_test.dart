@@ -46,9 +46,9 @@ void main() {
     renderer.onRemove();
   });
 
-  for (final index in [1, 8]) {
+  for (final (index, hasPit) in [(1, false), (1, true), (8, true)]) {
     test(
-      'real level 1-${index + 1} extends the ground at the camera edge',
+      'real level 1-${index + 1} renders ${hasPit ? "pit soil" : "solid soil"} at the camera edge',
       () async {
         final level = LevelCatalog.load(0, index);
         final row = level.rows.last;
@@ -56,8 +56,12 @@ void main() {
           for (var x = 1; x < row.length; x++)
             if (row[x - 1] == '#' && row[x] == ' ') x,
         ];
-        final hasPit = index == 8;
-        expect(pits, hasPit ? isNotEmpty : isEmpty);
+        final middle = row.length ~/ 2;
+        if (hasPit) {
+          expect(pits, isNotEmpty);
+        } else {
+          expect(row.substring(middle, middle + 2), '##');
+        }
         const tile = GameConstants.tileSize;
         final groundY = (level.height - 1) * tile;
         final renderer = TerrainRenderer(
@@ -80,8 +84,7 @@ void main() {
         await WorldArt.preload();
         expect(WorldArt.ready, isTrue);
         await renderer.onLoad();
-        final left =
-            (hasPit ? pits[pits.length ~/ 2] - 1 : row.length ~/ 2) * tile;
+        final left = (hasPit ? pits[pits.length ~/ 2] - 1 : middle) * tile;
         final top = groundY + tile - 1;
         final recorder = ui.PictureRecorder();
         final canvas = Canvas(recorder)

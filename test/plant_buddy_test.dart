@@ -85,14 +85,8 @@ void main() {
   ) async {
     for (final clearTarget in [false, true]) {
       final game = await _loadGame(tester, levelIndex: 1);
-      final groundY = (game.level.height - 2) * GameConstants.tileSize;
-      final wall = game.terrain
-          .firstWhere(
-            (tile) =>
-                tile.rect.left == GameConstants.tileSize * 6 &&
-                tile.rect.bottom <= groundY - GameConstants.tileSize,
-          )
-          .rect;
+      // 真墙仍来自关卡；测墙边的两条射线，不绑定旧版的硬编码列。
+      final wall = game.terrain.firstWhere((tile) => tile.isDuckCeiling).rect;
       final origin = Vector2(wall.left - 60, wall.center.dy);
       game.player
         ..position.setValues(origin.x, origin.y + game.player.hitHeight * 0.98)

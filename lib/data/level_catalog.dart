@@ -10,6 +10,7 @@ import 'package:macaron_girlfriend_run/data/reflection_fountain.dart';
 import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
+import 'package:macaron_girlfriend_run/data/suyan_bay.dart';
 
 /// 99 关全量目录（每关独立构图规则，按世界主题手调）
 class LevelCatalog {
@@ -275,6 +276,10 @@ class LevelCatalog {
   /// 通向一座空中岛屿（糖果弧线、生命心、能量马卡龙，岛上形状随世界不同）。
   /// 地面关卡本身一格都不动，只是整体下移 [skyRows] 行；找不到空地时不加。
   static List<String> _addSkyLayer(List<String> rows, int world, int level) {
+    if (world == 0 && level == 1) {
+      // 清水湾的二段跳起弧较高，只补净空，别在两张相片台之间另加阶梯。
+      return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
+    }
     if (world == 1 && level == 1) {
       // 跨洞的白鬃台已有完整高线，只加镜头净空，不另造天空岛。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
@@ -473,6 +478,11 @@ class LevelCatalog {
     if (world == 0 && level == 0) {
       _buildFirstLoveOpening(grid);
       _placeStagePlatforms(grid, world, level);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 0 && level == 1) {
+      SuyanBay.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -2023,46 +2033,6 @@ class LevelCatalog {
   static void _worldCreamMeadow(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 1: // 清水湾 — 主歌A：节奏舒缓，引入小怪
-        _platform(g, 6, ground - 1, 3);
-        _coin(g, 7, ground - 2);
-        _platform(g, 14, ground - 2, 4);
-        _coin(g, 15, ground - 3);
-        _coin(g, 16, ground - 3);
-        _enemy(g, 20, ground);
-        _platform(g, 26, ground - 3, 3);
-        _put(g, 27, ground - 3, '?');
-        _coin(g, 27, ground - 4);
-        _platform(g, 36, ground - 1, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 37 + i, ground - 2);
-        }
-        _enemy(g, 44, ground);
-        _platform(g, 50, ground - 2, 4);
-        _coin(g, 51, ground - 3);
-        _coin(g, 52, ground - 3);
-        _put(g, 53, ground - 2, '?');
-        _platform(g, 62, ground - 3, 3);
-        _coin(g, 63, ground - 4);
-        _put(g, 70, ground, 'S');
-        _platform(g, 78, ground - 2, 5);
-        _coin(g, 79, ground - 3);
-        _coin(g, 80, ground - 3);
-        _coin(g, 81, ground - 3);
-        _enemy(g, 88, ground);
-        _platform(g, 94, ground - 1, 4);
-        _put(g, 95, ground - 1, '?');
-        _platform(g, 104, ground - 3, 3);
-        _coin(g, 105, ground - 4);
-        _enemy(g, 112, ground);
-        _platform(g, 120, ground - 2, 4);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 121 + i, ground - 3);
-        }
-        _platform(g, 134, ground - 1, 5);
-        _coin(g, 135, ground - 2);
-        _coin(g, 136, ground - 2);
-        _put(g, 140, ground - 2, 'H');
       case 2: // 素净坡 — 主歌B：引入坑洞，节奏渐起
         _platform(g, 6, ground - 2, 4);
         _coin(g, 7, ground - 3);

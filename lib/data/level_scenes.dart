@@ -4,6 +4,7 @@ import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/lyric_world.dart';
 import 'package:macaron_girlfriend_run/data/reflection_fountain.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
+import 'package:macaron_girlfriend_run/data/suyan_bay.dart';
 
 /// 场景种类，顺序与 [LevelScenes.kindWeights] 的列一致。
 enum SceneKind {
@@ -281,6 +282,10 @@ class LevelScenes {
     if (world == 0 && level == 0) {
       // 留出首关屋顶的起跳、抬脚和落回街道的完整空间。
       banned.fillRange(40, 58, true);
+    } else if (world == 0 && level == 1) {
+      for (final (from, to) in SuyanBay.clearSections) {
+        banned.fillRange(from, to, true);
+      }
     } else if (world == 1 && level == 0) {
       // 保留驿关空中弹射弧、碎桥和越墙后的回落区。
       banned.fillRange(37, 71, true);

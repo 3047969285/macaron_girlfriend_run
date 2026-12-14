@@ -16,6 +16,7 @@ import 'package:macaron_girlfriend_run/game/render/reflection_fountain_art.dart'
 import 'package:macaron_girlfriend_run/game/render/reflection_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_lantern_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_alarm_art.dart';
+import 'package:macaron_girlfriend_run/game/render/suyan_bay_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_mane_cave_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_horse_art.dart';
@@ -359,6 +360,9 @@ class TerrainRenderer extends PositionComponent {
     _drawLyricLandmarks(canvas);
     if (worldIndex == 0 && sceneSeed == GameConstants.sceneSeedFor(0, 0)) {
       _drawFirstLoveOpening(canvas);
+    } else if (worldIndex == 0 &&
+        sceneSeed == GameConstants.sceneSeedFor(0, 1)) {
+      SuyanBayArt.drawWaterfront(canvas, groundY - GameConstants.tileSize);
     } else if (worldIndex == 1 &&
         sceneSeed == GameConstants.sceneSeedFor(1, 0)) {
       WhiteHorseArt.drawPasses(canvas, groundY - GameConstants.tileSize);
