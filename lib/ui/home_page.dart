@@ -8,6 +8,7 @@ import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/game/player/girlfriend_player.dart';
+import 'package:macaron_girlfriend_run/game/player/lumei_art.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 import 'package:macaron_girlfriend_run/ui/controls.dart';
@@ -1683,6 +1684,15 @@ class _SettingsPageState extends State<SettingsPage> {
               spacing: 8,
               children: [
                 ChoiceChip(
+                  avatar: Image.asset(
+                    LumeiArt.asset,
+                    width: 24,
+                    height: 24,
+                    fit: BoxFit.contain,
+                    excludeFromSemantics: true,
+                    errorBuilder: (context, error, stackTrace) =>
+                        const Icon(Icons.favorite, size: 16),
+                  ),
                   label: const Text('噜妹'),
                   selected: role == PlayerRole.lumei,
                   selectedColor: MacaronColors.blush,

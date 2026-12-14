@@ -2,12 +2,46 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 
-/// Hand-drawn capybara. Local origin is the foot contact, like both old skins.
+/// 抱爱心版噜妹。原点仍为脚底，贴图不改变碰撞范围。
 class LumeiArt {
   LumeiArt._();
 
   static const double height = 91;
+  static const asset = 'assets/character/lumei_heart.webp';
+  static ui.Image? _portrait;
+  static Future<void>? _loading;
+  static final _portraitPaint = Paint()..filterQuality = FilterQuality.medium;
+  static const _source = Rect.fromLTWH(0, 0, 389, 512);
+  // Anchor the body, not the off-centre heart, to the player's existing feet.
+  static const _portraitWidth = height * 389 / 512;
+  static const _destination = Rect.fromLTWH(
+    -_portraitWidth * .585,
+    -height,
+    _portraitWidth,
+    height + 1.5,
+  );
+
+  static Future<void> preload() => _loading ??= _load();
+
+  static Future<void> _load() async {
+    try {
+      final data = await rootBundle.load(asset);
+      final codec = await ui.instantiateImageCodec(
+        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+      );
+      try {
+        _portrait = (await codec.getNextFrame()).image;
+      } finally {
+        codec.dispose();
+      }
+    } catch (_) {
+      // 保留矢量备选，不让贴图加载失败阻断游戏。
+      _loading = null;
+    }
+  }
+
   static final _edge = Paint()
     ..color = const Color(0xff673b32)
     ..style = PaintingStyle.stroke
@@ -77,6 +111,11 @@ class LumeiArt {
     required bool airborne,
     required bool blink,
   }) {
+    final portrait = _portrait;
+    if (portrait != null) {
+      canvas.drawImageRect(portrait, _source, _destination, _portraitPaint);
+      return;
+    }
     final step = running ? math.sin(phase) * 7 : (airborne ? 3.0 : 0.0);
     void foot(double x, double offset, double y) {
       final r = RRect.fromRectAndRadius(
