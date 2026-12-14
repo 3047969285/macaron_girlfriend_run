@@ -153,6 +153,35 @@ class PhoneRun {
     await tester.pump();
   }
 
+  /// 双指连续转向。每帧仅通过真实控件发输入，判断条件只读物理和目标状态。
+  Future<void> steerUntil({
+    required (double, bool) Function() input,
+    required bool Function() done,
+    required double limit,
+  }) async {
+    TestGesture? jump;
+    double? previous;
+    for (var frame = 0; frame < (limit * hz).round() && !done(); frame++) {
+      final (axis, wantsJump) = input();
+      if (axis != previous) {
+        await _wheel.moveTo(_origin + _right * axis);
+        previous = axis;
+      }
+      if (wantsJump && jump == null) {
+        jump = await tester.startGesture(
+          tester.getCenter(find.text('跳').hitTestable()),
+        );
+      } else if (!wantsJump && jump != null) {
+        await jump.up();
+        jump = null;
+      }
+      game.update(1 / hz);
+    }
+    await jump?.up();
+    await _wheel.moveTo(_origin);
+    await tester.pump();
+  }
+
   Future<void> release() async {
     await _wheel.up();
     expect(game.rightPressed, isFalse);

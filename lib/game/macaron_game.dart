@@ -1128,6 +1128,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.superman, 89, 8),
         (BonusKind.plane, 195, 5),
       ],
+      (4, 10) => const [
+        (BonusKind.gum, 11, 2),
+        (BonusKind.superman, 157, 6),
+        (BonusKind.plane, 257, 6),
+      ],
       (4, 9) => const [
         (BonusKind.gum, 11, 2),
         (BonusKind.superman, 150, 6),
@@ -2073,6 +2078,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       if (rise >= 380) return '再往右跳';
       if (rise >= 235) return '向左跳上高台';
       return '连跳向上，或沿街走';
+    }
+    if (worldIndex == 4 && levelIndex == 10 && col >= 177 && col < 203 &&
+        boss?.dead == false) {
+      return player.y < (level.height - 4) * tile
+          ? '从灯廊跳下，踩它头顶'
+          : '绕开陷阱，跳起来踩它';
     }
     if (_crownLedge != null && col >= 51 && col < 80) {
       return col >= DawnCrownCourse.ledge.right &&

@@ -1,3 +1,4 @@
+import 'package:macaron_girlfriend_run/data/dawn_finale_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_crown_course.dart';
 import 'package:macaron_girlfriend_run/data/white_snow_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_sand_course.dart';
@@ -706,6 +707,11 @@ class LevelCatalog {
 
     if (world == 4 && level == 2) {
       DawnTideCourse.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 4 && level == 10) {
+      DawnFinaleCourse.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -3435,31 +3441,6 @@ class LevelCatalog {
         for (var i = 0; i < 3; i++) {
           _coin(g, 225 + i, ground - 3);
         }
-      case 10: // 二十分灯塔 — Boss战
-        _platform(g, 6, ground - 2, 4);
-        _coin(g, 7, ground - 3);
-        _coin(g, 8, ground - 3);
-        _put(g, 9, ground - 2, '?');
-        _enemy(g, 18, ground);
-        _gap(g, 24, 2);
-        _platform(g, 30, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 31 + i, ground - 4);
-        }
-        _enemy(g, 42, ground);
-        _put(g, 48, ground, 'S');
-        _platform(g, 54, ground - 4, 3);
-        _put(g, 55, ground - 4, 'M');
-        _gap(g, 62, 3);
-        _platform(g, 68, ground - 2, 4);
-        _coin(g, 69, ground - 3);
-        _coin(g, 70, ground - 3);
-        _enemy(g, 80, ground);
-        _platform(g, 86, ground - 3, 5);
-        _put(g, 88, ground - 3, '?');
-        _put(g, 96, ground, 'S');
-        _platform(g, 102, ground - 4, 3);
-        _put(g, 103, ground - 5, 'H');
     }
   }
 
