@@ -1455,12 +1455,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       return '跳过镜框点亮上泡，跑过去点亮下泡';
     }
     if (_briars.isNotEmpty && dir > 0) {
-      if (col >= 114 && col < 119) return '上台取发射器，或走石拱';
+      if (col >= 114 && col < 119) return '上台取发射器，或走石桥';
       if (gunTimer > 0 && col >= 122 && col <= 143) {
         final feet = player.position.y;
         for (final gate in _briars) {
           if (!gate.clipped && (feet - gate.position.y).abs() <= 3) {
-            return '瞄准亮花结，按射击剪藤';
+            return '瞄准亮花，按射击开路';
           }
         }
       }
