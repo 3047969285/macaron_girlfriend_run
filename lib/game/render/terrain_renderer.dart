@@ -371,8 +371,6 @@ class TerrainRenderer extends PositionComponent {
     } else if (worldIndex == 4 &&
         sceneSeed == GameConstants.sceneSeedFor(4, 3)) {
       DawnSunArt.drawConservatory(canvas, groundY - GameConstants.tileSize);
-    } else if (worldIndex == 4 && sceneSeed == GameConstants.sceneSeedFor(4, 4)) {
-      DawnDewArt.drawOrchard(canvas, groundY - GameConstants.tileSize);
     }
     if (worldIndex == 1 &&
         sceneSeed == GameConstants.sceneSeedFor(1, 1)) {
@@ -463,6 +461,9 @@ class TerrainRenderer extends PositionComponent {
         }
       }
       drawSpan();
+    }
+    if (worldIndex == 4 && sceneSeed == GameConstants.sceneSeedFor(4, 4)) {
+      DawnDewArt.drawOrchard(canvas, groundY - GameConstants.tileSize);
     }
   }
 

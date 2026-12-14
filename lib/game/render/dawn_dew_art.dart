@@ -12,7 +12,7 @@ abstract final class DawnDewArt {
   static const _ink = Color(0xff574057);
   static const _cream = Color(0xffffecd0);
 
-  /// 画在地形之下：看得到棚底的蹲行净空，也看得到台上的奖励。
+  /// 贴着真实地形轮廓：看得到棚底的蹲行净空，也看得到台上的奖励。
   static void drawOrchard(Canvas canvas, double floor) {
     canvas.save();
     canvas.translate(0, floor);
