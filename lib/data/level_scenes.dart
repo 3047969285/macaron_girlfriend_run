@@ -250,6 +250,10 @@ class LevelScenes {
   /// 在 [rows]（已含天空层）上方放置场景。地面站立行 g = rows.length - 3。
   /// 最高砖行、种类不够多样，或高潮不够高时换种子重放，最多 4 次，取得分最高的一次。
   static SceneResult compose(List<String> rows, int world, int level) {
+    if (world == 0 && level == 8) {
+      // 双回弹支路已经手工布置。固定验过的散景，不为额外的生成支路重选。
+      return _composeOnce(rows, world, level, 0);
+    }
     SceneResult? best;
     var bestScore = -1;
     final want = plannedCount(rows.first.length) - 2;
