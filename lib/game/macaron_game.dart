@@ -1,3 +1,6 @@
+import 'package:macaron_girlfriend_run/data/shadow_bubble_course.dart';
+import 'package:macaron_girlfriend_run/game/entities/shadow_bubble_relay.dart';
+import 'package:macaron_girlfriend_run/game/render/shadow_bubble_art.dart';
 import 'package:macaron_girlfriend_run/data/lyric_world.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'dart:math' as math;
@@ -131,6 +134,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   final List<StagePlatform> stagePlatforms = [];
   final _moonLinks = <StagePlatform, StagePlatform>{};
   final List<MistRailSignal> _mistSignals = [];
+  ShadowBubbleRelay? _shadowRelay;
   DawnAlarm? _dawnAlarm;
   QuietCloudBud? _quietBud;
   Vector2? _quietSpringPoint;
@@ -490,6 +494,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         }
       }
     }
+    _shadowRelay = worldIndex == 2 && levelIndex == 3
+        ? ShadowBubbleRelay(
+            Vector2(ShadowBubbleCourse.relay * tile, groundY - tile),
+          )
+        : null;
+    if (_shadowRelay case final relay?) world.add(relay);
     _collectStagePlatforms(tile);
     _placeBonusPickups(tile);
     if (_dawnAlarm case final alarm?) world.add(alarm);
@@ -664,6 +674,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 11, 4),
         (BonusKind.superman, 111, 7),
         (BonusKind.plane, 153, 6),
+      ],
+      (2, 3) => const [
+        (BonusKind.gum, 18, 4),
+        (BonusKind.superman, 124, 7),
+        (BonusKind.plane, 211, 7),
       ],
       (2, 2) => const [
         (BonusKind.gum, 17, 6),
@@ -1389,6 +1404,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     final dir = player.facingRight ? 1 : -1;
     final tile = GameConstants.tileSize;
     final col = (player.position.x / tile).floor();
+    if (_shadowRelay != null && dir > 0 && col >= 54 && col <= 61) {
+      return '跳过镜框点亮上泡，跑过去点亮下泡';
+    }
     if (worldIndex == 1 && levelIndex == 1 && dir > 0) {
       final ledge = WhiteManeCave.ledge;
       final height = (level.height - 2 - ledge.rise) * tile;
@@ -1693,6 +1711,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           player.position - Vector2(0, player.hitHeight + 16),
         );
       }
+    }
+    if (!player.dead &&
+        (_shadowRelay?.advance(player.position, clampedDt) ?? false)) {
+      AudioService.instance.powerUp();
     }
     final tide = _dawnTide;
     if (tide != null) {
@@ -2036,7 +2058,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       while (x < level.width) {
         final marker = level.tileAt(x, y);
         final moonStone = worldIndex == 3 && levelIndex == 3 && marker == '*';
-        if (!moonStone && !'UXOI>'.contains(marker)) {
+        final relay = _shadowRelay;
+        final upperBubble = marker == ShadowBubbleCourse.highMarker;
+        final bubble =
+            relay != null &&
+            (upperBubble || marker == ShadowBubbleCourse.lowMarker);
+        if (!moonStone && !bubble && !'UXOI>'.contains(marker)) {
           x++;
           continue;
         }
@@ -2057,6 +2084,23 @@ class MacaronGame extends FlameGame with VisualFramePacing {
             marker == 'I' &&
             start == LostTurn.liftStart;
         final slopeCart = worldIndex == 0 && levelIndex == 2 && marker == '>';
+        if (bubble) {
+          late final StagePlatform deck;
+          deck = StagePlatform(
+            position: Vector2(start * tile, y * tile),
+            tiles: x - start,
+            kind: StagePlatformKind.oneWay,
+            paintSurface: (canvas, size) => ShadowBubbleArt.drawBubbles(
+              canvas,
+              size,
+              upper: upperBubble,
+              solid: deck.solid,
+            ),
+          );
+          relay.addDeck(deck, high: upperBubble);
+          stagePlatforms.add(deck);
+          continue;
+        }
         late final StagePlatform platform;
         platform = StagePlatform(
           position: Vector2(start * tile, y * tile),
@@ -3125,6 +3169,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       return;
     }
     onLoseLife?.call();
+    _shadowRelay?.reset();
     player.reviveAt(spawnPoint.clone());
     // 仅超时死亡才续时，防止摔坑刷时间
     if (_deathFromTimeout) {

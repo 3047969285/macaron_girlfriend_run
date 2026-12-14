@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/data/dawn_sun_course.dart';
+import 'package:macaron_girlfriend_run/data/shadow_bubble_course.dart';
 import 'dart:math' as math;
 
 import 'package:macaron_girlfriend_run/data/game_models.dart';
@@ -314,6 +315,10 @@ class LevelScenes {
       }
     } else if (world == 2 && level == 2) {
       for (final (from, to) in MistRailCourse.clearSections) {
+        banned.fillRange(from, to, true);
+      }
+    } else if (world == 2 && level == 3) {
+      for (final (from, to) in ShadowBubbleCourse.clearSections) {
         banned.fillRange(from, to, true);
       }
     } else if (world == 4 && level == 0) {
