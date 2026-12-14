@@ -1,6 +1,7 @@
 import 'package:macaron_girlfriend_run/game/render/suyan_depth_eaves_art.dart';
 import 'package:macaron_girlfriend_run/data/dawn_depth_course.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_depth_art.dart';
+import 'package:macaron_girlfriend_run/game/render/who_depth_echo_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_finale_art.dart';
 import 'package:macaron_girlfriend_run/game/render/answer_court_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_finale_art.dart';
@@ -478,6 +479,7 @@ class TerrainRenderer extends PositionComponent {
       WhiteFinaleArt.drawCourtyard(canvas, groundY - GameConstants.tileSize);
     }
     _drawLyricLandmarks(canvas);
+    if (isSongDepth && worldIndex == 2) WhoDepthEchoArt.draw(canvas);
     if (worldIndex == 0 && sceneSeed == GameConstants.sceneSeedFor(0, 0)) {
       _drawFirstLoveOpening(canvas);
     } else if (worldIndex == 0 &&

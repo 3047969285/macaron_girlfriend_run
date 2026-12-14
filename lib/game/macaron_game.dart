@@ -1,5 +1,6 @@
 import 'package:macaron_girlfriend_run/data/suyan_depth_eaves.dart';
 import 'package:macaron_girlfriend_run/data/dawn_depth_course.dart';
+import 'package:macaron_girlfriend_run/data/who_depth_echo.dart';
 import 'package:macaron_girlfriend_run/data/dawn_finale_course.dart';
 import 'package:macaron_girlfriend_run/data/answer_court.dart';
 import 'package:macaron_girlfriend_run/game/render/answer_court_art.dart';
@@ -1982,6 +1983,16 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           col < SuyanDepthEaves.right &&
           (player.y - SuyanDepthEaves.row * tile).abs() < 4) {
         return '右边落回下一层';
+      }
+    }
+    if (worldIndex == 2 && levelIndex == GameConstants.depthLevelIndex) {
+      final row = player.y / tile;
+      if ((row - 11).abs() < .08 && col >= 33 && col < WhoDepthEcho.mouth.left) {
+        return '左边下层，或回头走到洞口';
+      }
+      if ((row - WhoDepthEcho.row).abs() < .08 &&
+          col >= WhoDepthEcho.left && col < WhoDepthEcho.right) {
+        return '从左边落回下一层';
       }
     }
     if (worldIndex == 2 &&
