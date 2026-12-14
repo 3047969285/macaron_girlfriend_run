@@ -1,6 +1,7 @@
 import 'package:macaron_girlfriend_run/game/entities/canyon_mirror_gate.dart';
 import 'package:macaron_girlfriend_run/data/white_spiral_course.dart';
 import 'package:macaron_girlfriend_run/game/render/white_spiral_art.dart';
+import 'package:macaron_girlfriend_run/game/entities/petal_bridge_bud.dart';
 import 'package:macaron_girlfriend_run/data/lamp_steps.dart';
 import 'package:macaron_girlfriend_run/game/render/lamp_steps_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_river_art.dart';
@@ -158,6 +159,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   ShadowBubbleRelay? _shadowRelay;
   CanyonMirrorGate? _canyonMirror;
   FogTowerWind? _towerWind;
+  PetalBridgeBud? _petalBridge;
   final List<BriarLatch> _briars = [];
   DawnAlarm? _dawnAlarm;
   QuietCloudBud? _quietBud;
@@ -552,6 +554,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         : null;
     if (_towerWind case final shaft?) world.add(shaft);
     _canyonMirror = null;
+    _petalBridge = worldIndex == 5 && levelIndex == 5
+        ? PetalBridgeBud(groundY - tile)
+        : null;
+    if (_petalBridge case final bloom?) world.add(bloom);
     _collectStagePlatforms(tile);
     if (worldIndex == 3 && levelIndex == 5) {
       final roost = QuietHallRoost(
@@ -799,6 +805,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 12, 4),
         (BonusKind.superman, 145, 7),
         (BonusKind.plane, 223, 5),
+      ],
+      (5, 5) => const [
+        (BonusKind.gum, 19, 5),
+        (BonusKind.superman, 181, 4),
+        (BonusKind.plane, 312, 5),
       ],
       (5, 4) => const [
         (BonusKind.gum, 18, 5),
@@ -1539,6 +1550,14 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.position.y < (level.height - 4) * tile) {
       return '回头看灯下的小路';
     }
+    if (_petalBridge case final bloom?) {
+      if (!bloom.opened &&
+          col >= 67 &&
+          col < 76 &&
+          player.position.y < (level.height - 4) * tile) {
+        return '从下方跳起，顶开花心';
+      }
+    }
     if (_towerWind != null && col >= 71 && col <= 82) {
       return '跳进风柱，升高后向右走';
     }
@@ -2235,6 +2254,13 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     _moveAxis(dt, horizontal: true);
     final feetBefore = player.position.y;
     _moveAxis(dt, horizontal: false);
+    if (wasRising &&
+        !flying &&
+        _petalBridge != null &&
+        _petalBridge!.tap(_playerHitbox(), true)) {
+      player.velocity.y = 85;
+      AudioService.instance.powerUp();
+    }
     _landOnStagePlatforms(feetBefore, dt);
     if (wasRising || player.velocity.y <= 0) {
       _tryHeadBumpBlocks();
@@ -2353,7 +2379,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         final dew =
             worldIndex == 0 && levelIndex == 4 && marker == SuyanDew.marker;
         final mirrorSpan = worldIndex == 2 && levelIndex == 5 && marker == 'q';
+        final petal = _petalBridge;
+        final petalLeaf = petal != null && marker == 'p';
         if (!mirrorSpan &&
+            !petalLeaf &&
             !lampNiche &&
             !moonStone &&
             !bubble &&
@@ -2411,6 +2440,17 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           world.add(gate);
           _canyonMirror = gate;
           stagePlatforms.add(deck);
+          continue;
+        }
+        if (petalLeaf) {
+          final platform = StagePlatform(
+            position: Vector2(start * tile, y * tile),
+            tiles: x - start,
+            kind: StagePlatformKind.oneWay,
+            paintSurface: (canvas, size) => petal.drawLeaf(canvas, size, start * tile),
+          );
+          petal.addLeaf(platform);
+          stagePlatforms.add(platform);
           continue;
         }
         if (bubble) {
