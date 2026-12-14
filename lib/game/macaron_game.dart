@@ -11,8 +11,10 @@ import 'package:macaron_girlfriend_run/game/render/white_spiral_art.dart';
 import 'package:macaron_girlfriend_run/game/entities/petal_bridge_bud.dart';
 import 'package:macaron_girlfriend_run/data/silent_tunnel.dart';
 import 'package:macaron_girlfriend_run/data/question_storm.dart';
+import 'package:macaron_girlfriend_run/data/paired_mirror_bridge.dart';
 import 'package:macaron_girlfriend_run/game/entities/silent_tunnel_membrane.dart';
 import 'package:macaron_girlfriend_run/game/entities/storm_question_crate.dart';
+import 'package:macaron_girlfriend_run/game/entities/mirror_balance_deck.dart';
 import 'package:macaron_girlfriend_run/data/echo_hall.dart';
 import 'package:macaron_girlfriend_run/data/lost_maze_stairs.dart';
 import 'package:macaron_girlfriend_run/game/entities/echo_hall_shell.dart';
@@ -187,6 +189,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   FogTowerWind? _towerWind;
   PetalBridgeBud? _petalBridge;
   SilentTunnelMembrane? _silentTunnel;
+  MirrorBalancePair? _mirrorBalance;
   final _stormCrates = <StormQuestionCrate>[];
   EchoHallShell? _echoShell;
   LostMazeGate? _lostMaze;
@@ -656,6 +659,22 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       stagePlatforms.addAll(maze.steps);
       world.add(maze);
     }
+    _mirrorBalance = null;
+    if (worldIndex == 2 && levelIndex == 8) {
+      final elevation = groundY - tile * (1 + PairedMirrorBridge.rise);
+      final west = MirrorBalanceDeck(
+        position: Vector2(PairedMirrorBridge.first.left * tile, elevation),
+        tiles: PairedMirrorBridge.first.right - PairedMirrorBridge.first.left,
+        east: false,
+      );
+      final east = MirrorBalanceDeck(
+        position: Vector2(PairedMirrorBridge.second.left * tile, elevation),
+        tiles: PairedMirrorBridge.second.right - PairedMirrorBridge.second.left,
+        east: true,
+      );
+      _mirrorBalance = MirrorBalancePair(west, east);
+      stagePlatforms.addAll([west, east]);
+    }
     _collectStagePlatforms(tile);
     if (worldIndex == 3 && levelIndex == 5) {
       final roost = QuietHallRoost(
@@ -908,6 +927,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 11, 4),
         (BonusKind.superman, 111, 7),
         (BonusKind.plane, 153, 6),
+      ],
+      (2, 8) => const [
+        (BonusKind.gum, 11, 4),
+        (BonusKind.superman, 86, 4),
+        (BonusKind.plane, 257, 4),
       ],
       (2, 7) => const [
         (BonusKind.gum, 18, 4),
@@ -1777,6 +1801,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.position.y < (level.height - 4) * tile) {
       return '跳入镜框，轻点左再向右';
     }
+    if (_mirrorBalance != null && dir > 0 && col >= 13 && col < 33) {
+      return '踩桥两边会一起动，也能走水边';
+    }
     if (_stormCrates.isNotEmpty && dir > 0) {
       for (final crate in _stormCrates) {
         if ((crate.x - player.x).abs() > 7 * tile ||
@@ -2235,6 +2262,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     if (_lostMaze case final maze? when maze.release(clampedDt)) {
       AudioService.instance.powerUp();
       fx.jumpDust(Vector2(maze.x, maze.y - 2 * GameConstants.tileSize), tint: MacaronColors.lilac);
+    }
+    if (_mirrorBalance case final pair?) {
+      player.y += pair.advance(clampedDt, player.x, player.y, player.onGround);
     }
     final previousPlayerBox = _playerHitbox();
     _simulatePlayer(clampedDt);
@@ -3043,12 +3073,16 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     }
     final box = _playerHitbox();
     StagePlatform? landed;
+    var landingY = double.infinity;
     for (final platform in stagePlatforms) {
       if (!platform.solid) {
         continue;
       }
-      final top = platform.rect.top;
-      final crossedDown = feetBefore <= top + 8 && player.position.y >= top;
+      final tilted = platform is MirrorBalanceDeck;
+      final top = tilted ? platform.topAt(player.x) : platform.rect.top;
+      final slopedContact = tilted && (feetBefore - top).abs() <= 5;
+      final crossedDown = feetBefore <= top + 8 &&
+          (player.position.y >= top || slopedContact);
       final overlapsX =
           box.right > platform.rect.left && box.left < platform.rect.right;
       if (!crossedDown || !overlapsX) {
@@ -3062,14 +3096,15 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           )) {
         continue;
       }
-      if (landed == null || top < landed.rect.top) {
+      if (top < landingY) {
         landed = platform;
+        landingY = top;
       }
     }
     if (landed == null) {
       return;
     }
-    player.position.y = landed.rect.top;
+    player.position.y = landingY;
     player.velocity.y = 0;
     player.onGround = true;
     if (landed.carriedDx != 0) {

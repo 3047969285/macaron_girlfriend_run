@@ -3,6 +3,7 @@ import 'package:macaron_girlfriend_run/game/render/white_hoop_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_slip_art.dart';
 import 'package:macaron_girlfriend_run/game/entities/silent_tunnel_membrane.dart';
 import 'package:macaron_girlfriend_run/game/render/question_storm_art.dart';
+import 'package:macaron_girlfriend_run/game/render/paired_mirror_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_silver_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_dike_art.dart';
 import 'package:macaron_girlfriend_run/game/entities/canyon_mirror_gate.dart';
@@ -348,6 +349,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   bool get _lampWatch => worldIndex == 2 && levelIndex == 4;
   bool get _towerGuardian => worldIndex == 5 && levelIndex == 4;
   bool get _canyonGuard => worldIndex == 2 && levelIndex == 5;
+  bool get _pairedGuest => worldIndex == 2 && levelIndex == 8;
   bool get _stormGuest => worldIndex == 2 && levelIndex == 7;
   bool get _tunnelGuest => worldIndex == 2 && levelIndex == 6;
   bool get _mazeGuest => worldIndex == 5 && levelIndex == 7;
@@ -808,6 +810,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
             _petalGuest ||
             _tunnelGuest ||
             _stormGuest ||
+            _pairedGuest ||
             _echoGuest ||
             _mazeGuest ||
             _lampWatch ||
@@ -1128,6 +1131,15 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
         _walkDistance,
         _warningTimer > 0 || _chargeTimer > 0,
         isGuarding,
+      );
+      return;
+    }
+    if (_pairedGuest) {
+      PairedMirrorArt.drawGuest(
+        canvas,
+        size.toSize(),
+        kind,
+        _warningTimer > 0 || _chargeTimer > 0 || isGuarding,
       );
       return;
     }

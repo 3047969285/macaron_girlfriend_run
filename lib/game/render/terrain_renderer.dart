@@ -22,6 +22,7 @@ import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/game/render/reflection_fountain_art.dart';
 import 'package:macaron_girlfriend_run/game/render/mist_rail_art.dart';
 import 'package:macaron_girlfriend_run/game/render/question_storm_art.dart';
+import 'package:macaron_girlfriend_run/game/render/paired_mirror_art.dart';
 import 'package:macaron_girlfriend_run/game/render/reflection_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_lantern_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_seam_art.dart';
@@ -442,6 +443,9 @@ class TerrainRenderer extends PositionComponent {
     } else if (worldIndex == 2 &&
         sceneSeed == GameConstants.sceneSeedFor(2, 7)) {
       QuestionStormArt.drawCanopy(canvas, groundY - GameConstants.tileSize);
+    } else if (worldIndex == 2 &&
+        sceneSeed == GameConstants.sceneSeedFor(2, 8)) {
+      PairedMirrorArt.drawBanks(canvas, groundY - GameConstants.tileSize);
     } else if (worldIndex == 5 &&
         sceneSeed == GameConstants.sceneSeedFor(5, 0)) {
       LostLanternArt.drawTrail(canvas, groundY - GameConstants.tileSize);
