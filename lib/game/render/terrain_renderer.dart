@@ -69,6 +69,7 @@ import 'package:macaron_girlfriend_run/game/render/quiet_nap_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_whisper_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_star_vault_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_throne_art.dart';
+import 'package:macaron_girlfriend_run/game/render/quiet_depth_garden_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_firefly_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 
@@ -548,6 +549,9 @@ class TerrainRenderer extends PositionComponent {
     }
     if (worldIndex == 0 && sceneSeed == GameConstants.sceneSeedFor(0, 6)) {
       SuyanLightBridgeArt.drawBridge(canvas, groundY - GameConstants.tileSize);
+    }
+    if (worldIndex == 3 && sceneSeed == GameConstants.sceneSeedFor(3, GameConstants.depthLevelIndex)) {
+      QuietDepthGardenArt.draw(canvas);
     }
     if (worldIndex == 3 && sceneSeed == GameConstants.sceneSeedFor(3, 10)) {
       QuietThroneArt.draw(canvas, groundY - GameConstants.tileSize, mapWidth / 2);

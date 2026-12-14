@@ -53,6 +53,7 @@ import 'package:macaron_girlfriend_run/data/quiet_nap.dart';
 import 'package:macaron_girlfriend_run/data/quiet_whisper.dart';
 import 'package:macaron_girlfriend_run/data/quiet_star_vault.dart';
 import 'package:macaron_girlfriend_run/data/quiet_throne_arena.dart';
+import 'package:macaron_girlfriend_run/data/quiet_depth_garden.dart';
 import 'package:macaron_girlfriend_run/data/quiet_moon_bridge.dart';
 import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
@@ -320,6 +321,7 @@ class LevelCatalog {
         grid[surface][x] = 'C';
       }
     }
+    if (world == 3) QuietDepthGarden.attach(grid);
     return [for (final r in grid) r.join()];
   }
 

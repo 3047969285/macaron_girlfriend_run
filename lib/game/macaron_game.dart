@@ -83,6 +83,7 @@ import 'package:macaron_girlfriend_run/data/quiet_hall.dart';
 import 'package:macaron_girlfriend_run/data/quiet_comet.dart';
 import 'package:macaron_girlfriend_run/data/quiet_nap.dart';
 import 'package:macaron_girlfriend_run/data/quiet_whisper.dart';
+import 'package:macaron_girlfriend_run/data/quiet_depth_garden.dart';
 import 'package:macaron_girlfriend_run/data/quiet_star_vault.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_star_vault_art.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
@@ -1937,6 +1938,13 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     final dir = player.facingRight ? 1 : -1;
     final tile = GameConstants.tileSize;
     final col = (player.position.x / tile).floor();
+    if (worldIndex == 3 && levelIndex == GameConstants.depthLevelIndex &&
+        (player.y - QuietDepthGarden.shelfRow * tile).abs() < 7 &&
+        col >= QuietDepthGarden.first - 2 && col <= QuietDepthGarden.alcoveEnd) {
+      return col >= QuietDepthGarden.eavesEnd
+          ? '拿到心后，蹲着向左走'
+          : '可以蹲进花门，也能向左下层';
+    }
     if (boss case final rival?
         when worldIndex == 3 && levelIndex == 10 &&
             !rival.dead && (rival.x - player.x).abs() < 12 * tile) {
@@ -2775,7 +2783,14 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       jumpPressed: jumpedEdge,
     );
     // 先处理下蹲，再决定能不能跳
-    player.applyDuck(duckPressed && !player.dead);
+    // 抬头会顶到这段真花棚时，松手仍维持已进入的蹲姿；从外面跑不会自动蹲。
+    final flowerRoof = worldIndex == 3 &&
+        levelIndex == GameConstants.depthLevelIndex &&
+        player.ducking &&
+        (player.y - QuietDepthGarden.shelfRow * GameConstants.tileSize).abs() <= 5 &&
+        player.x + player.size.x * .325 > QuietDepthGarden.first * GameConstants.tileSize &&
+        player.x - player.size.x * .325 < QuietDepthGarden.eavesEnd * GameConstants.tileSize;
+    player.applyDuck((duckPressed || flowerRoof) && !player.dead);
 
     final ducking = player.ducking;
     _updateVehicleDrive(dt, ducking);
