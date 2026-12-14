@@ -524,6 +524,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     // 手作起章将额外道具放在自选支路。地面自动投放会强行换曲、清怪，
     // 甚至在低廊出口起飞撞上平台。这里只换坐标，不改道具或移动规则。
     const openingDetours = <int, List<(BonusKind, int, int)>>{
+      0: [
+        (BonusKind.gum, 21, 5),
+        (BonusKind.superman, 74, 5),
+        (BonusKind.plane, 127, 4),
+      ],
       1: [
         (BonusKind.gum, 16, 3),
         (BonusKind.superman, 88, 6),
