@@ -159,13 +159,13 @@ abstract final class WhiteMeadowArt {
         WhiteMeadowCourse.low,
         WhiteMeadowCourse.divide,
         1,
-        const Color(0x3ba2c7a8),
+        const Color(0x47a2c7a8),
       ),
       (
         WhiteMeadowCourse.divide,
         WhiteMeadowCourse.high,
         -1,
-        const Color(0x33d49ca1),
+        const Color(0x59d49ca1),
       ),
     ]) {
       final rect = Rect.fromLTRB(left, floor - b, right, floor - a);
@@ -186,10 +186,18 @@ abstract final class WhiteMeadowArt {
             stream,
             _paint
               ..style = PaintingStyle.stroke
+              ..strokeWidth = 4.1
+              ..color = dir > 0
+                  ? const Color(0x7565774f)
+                  : const Color(0x9a765970),
+          );
+          canvas.drawPath(
+            stream,
+            _paint
               ..strokeWidth = 2.15
               ..color = dir > 0
                   ? const Color(0xcaf2f3c7)
-                  : const Color(0xc4edb9b7),
+                  : const Color(0xf5f8d5d6),
           );
         }
       }
