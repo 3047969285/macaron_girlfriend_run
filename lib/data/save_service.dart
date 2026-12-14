@@ -11,7 +11,7 @@ class SaveService {
   static const _keyStars = 'stars_map';
   static const _keyBestScore = 'best_score_map';
   static const _keyFpsMode = 'fps_mode';
-  static const _keyRole = 'player_role';
+  static const _keyRole = 'player_role_v2';
   static const _keySound = 'sound_on';
   static const _keyMusic = 'music_on';
   static const _keyHaptic = 'haptic_on';
@@ -105,7 +105,10 @@ class SaveService {
     if (v == PlayerRole.boyfriend.name) {
       return PlayerRole.boyfriend;
     }
-    return PlayerRole.girlfriend;
+    if (v == PlayerRole.girlfriend.name) {
+      return PlayerRole.girlfriend;
+    }
+    return PlayerRole.lumei;
   }
 
   Future<void> setPlayerRole(PlayerRole role) async {

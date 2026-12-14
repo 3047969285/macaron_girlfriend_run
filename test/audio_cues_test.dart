@@ -1,0 +1,146 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:macaron_girlfriend_run/data/audio_cues.dart';
+import 'package:macaron_girlfriend_run/data/audio_service.dart';
+import 'package:macaron_girlfriend_run/data/save_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _RecordingBank implements CueBank {
+  final events = <String>[];
+  final slowAsset = Completer<void>();
+  final blocked = <AudioCue>{};
+  double soundVolume = 0, musicVolume = 0;
+
+  @override
+  Future<void> warm() {
+    events.add('warm');
+    return slowAsset.future;
+  }
+
+  @override
+  void setVolumes(double sound, double music) {
+    soundVolume = sound;
+    musicVolume = music;
+  }
+
+  @override
+  void unlock() => events.add('unlock');
+
+  @override
+  bool play(AudioCue cue) {
+    if (blocked.contains(cue)) return false;
+    events.add(cue.name);
+    return true;
+  }
+
+  @override
+  void stopTheme() => events.add('stop');
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late AudioService audio;
+  late _RecordingBank bank;
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({
+      'sound_volume': 0.65,
+      'music_volume': 0.35,
+      'haptic_on': false,
+    });
+    await SaveService.instance.init();
+    bank = _RecordingBank();
+    audio = AudioService.forTesting(bank);
+  });
+
+  test('慢素材仍在加载时，连续拾取在当前调用栈派发，不等下一帧', () {
+    unawaited(audio.click());
+    unawaited(audio.coin());
+    unawaited(audio.powerUp());
+    unawaited(audio.vehicle());
+    unawaited(audio.powerUp());
+    unawaited(audio.mambaOut());
+    expect(bank.events, [
+      'warm',
+      'unlock',
+      'click',
+      'coin',
+      'power',
+      'vehicle',
+      'power',
+      'mamba',
+    ]);
+    expect(bank.slowAsset.isCompleted, isFalse);
+    expect((bank.soundVolume, bank.musicVolume), (0.65, 0.35));
+  });
+
+  test('每帧同步不重启主题；切换后旧停止指令不误伤新主题', () {
+    unawaited(audio.startTheme('march'));
+    for (var i = 0; i < 60; i++) {
+      unawaited(audio.startTheme('march'));
+    }
+    unawaited(audio.startTheme('gum'));
+    unawaited(audio.stopTheme('march'));
+    expect(audio.theme, 'gum');
+    unawaited(audio.stopTheme());
+    expect(audio.theme, isNull);
+    expect(bank.events, ['warm', 'march', 'stop', 'gum', 'stop']);
+  });
+
+  test('素材就绪不补响过期事件，同一段击杀声连击时不切碎', () async {
+    bank.blocked.addAll([AudioCue.mamba, AudioCue.kill, AudioCue.gum]);
+    await audio.mambaOut();
+    await audio.killSting();
+    await audio.startTheme('gum');
+    expect(audio.marchPlaying, isFalse);
+    await audio.stopTheme();
+    bank.blocked.clear();
+    bank.slowAsset.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(bank.events, ['warm']);
+    await audio.killSting();
+    await audio.killSting();
+    expect(bank.events, ['warm', 'kill']);
+  });
+
+  test('关闭音效后仍可播道具音乐，关闭音乐后仍可播拾取声', () async {
+    await SaveService.instance.setSoundEnabled(false);
+    await audio.powerUp();
+    await audio.startTheme('gum');
+    expect(bank.events, ['warm', 'gum']);
+    expect(bank.soundVolume, 0);
+    await SaveService.instance.setSoundEnabled(true);
+    await SaveService.instance.setMusicEnabled(false);
+    final next = _RecordingBank();
+    final mutedMusic = AudioService.forTesting(next);
+    await mutedMusic.vehicle();
+    await mutedMusic.startTheme('march');
+    expect(next.events, ['warm', 'vehicle']);
+    expect(next.musicVolume, 0);
+  });
+
+  test('道具短音 PCM 的前 3ms 内已有清晰起音，无静音前缀', () {
+    for (final cue in [
+      AudioCue.coin,
+      AudioCue.power,
+      AudioCue.vehicle,
+      AudioCue.dash,
+    ]) {
+      final wav = cue.synthesize!();
+      final header = ByteData.sublistView(wav);
+      expect(header.getUint16(22, Endian.little), 1);
+      expect(header.getUint16(34, Endian.little), 16);
+      final sampleRate = header.getUint32(24, Endian.little);
+      final attack = Int16List.sublistView(
+        wav,
+        44,
+      ).take(sampleRate * 3 ~/ 1000);
+      expect(
+        attack.any((sample) => sample.abs() >= 1024),
+        isTrue,
+        reason: cue.name,
+      );
+    }
+  });
+}

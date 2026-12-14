@@ -58,6 +58,7 @@ class MacaronGame extends FlameGame {
   final int worldIndex;
   final int levelIndex;
   final PlayerRole role;
+  String? get playerRoleLabel => role == PlayerRole.lumei ? '噜妹' : null;
   final bool enableSyncedLyrics;
   bool focusCameraOnMobile;
   final bool enableWiderMapCamera;
@@ -162,7 +163,6 @@ class MacaronGame extends FlameGame {
   /// 弹簧把人弹起来之后，这一跳不能被“松开跳跃键”的短跳截断。
   bool _springBoost = false;
   double _trailAcc = 0;
-  double _lookAhead = 0;
   bool _deathFromTimeout = false;
   List<Rect> _cachedSolids = const [];
   List<List<Rect>> _solidsByCol = const [];
@@ -443,6 +443,7 @@ class MacaronGame extends FlameGame {
     world.add(
       TerrainRenderer(
         solids: terrain,
+        extendCameraEdges: enableWiderMapCamera,
         enableSyncedLyrics: enableSyncedLyrics,
         worldIndex: worldIndex,
         lyricChapter: levelIndex < GameConstants.depthLevelIndex
@@ -1134,9 +1135,11 @@ class MacaronGame extends FlameGame {
   bool get _showNextDepth =>
       _wideCamera && levelIndex == GameConstants.depthLevelIndex;
 
-  double get _cameraBias => _phoneViewport || _wideCamera
-      ? (player.facingRight ? 1.0 : -1.0) * (_wideCamera ? .19 : .15)
-      : cameraLeadBias;
+  // Camera composition is independent of the sprite's facing direction.
+  double get _cameraBias => enableWiderMapCamera || !_phoneViewport
+      ? cameraLeadBias
+      : (player.facingRight ? .15 : -.15);
+  double _legacyLookAhead = 0;
 
   double _playCameraZoom() {
     if (_focusedCamera) {
@@ -1144,12 +1147,12 @@ class MacaronGame extends FlameGame {
       return (size.x / 585).clamp(1.12, cap);
     }
     if (!_wideCamera) return 1;
-    if (!_phoneViewport) return .9;
+    if (!_phoneViewport) return .82;
     // Readable on short landscape phones: keep a minimum world-space height
     // so the lower ledge is visible before the player commits to a descent.
-    final minWorldHeight = _showNextDepth ? 505.0 : 440.0;
-    final maxZoom = _showNextDepth ? .80 : .86;
-    return (size.y / minWorldHeight).clamp(.60, maxZoom);
+    final minWorldHeight = _showNextDepth ? 560.0 : 480.0;
+    final maxZoom = _showNextDepth ? .72 : .76;
+    return (size.y / minWorldHeight).clamp(.56, maxZoom);
   }
 
   double get _cameraYOffset =>
@@ -1198,15 +1201,20 @@ class MacaronGame extends FlameGame {
     }
     final mapW = level.width * GameConstants.tileSize;
     final mapH = level.height * GameConstants.tileSize;
-    final look = player.facingRight
-        ? GameConstants.cameraLookAhead * 0.55
-        : -GameConstants.cameraLookAhead * 0.55;
+    final legacyLook = enableWiderMapCamera
+        ? 0.0
+        : (player.facingRight ? 1.0 : -1.0) *
+              GameConstants.cameraLookAhead *
+              .55;
     camera.viewfinder.zoom = _playCameraZoom();
     final view = size / camera.viewfinder.zoom;
-    var cx = player.position.x + look + view.x * _cameraBias;
+    var cx = player.position.x + legacyLook + view.x * _cameraBias;
     var cy = player.position.y + _cameraYOffset;
-    final minX = view.x / 2;
-    final maxX = mathMax(minX, mapW - view.x / 2);
+    final halfX = math.min(view.x, mapW) / 2;
+    final minX = enableWiderMapCamera ? view.x * _cameraBias : halfX;
+    final maxX = enableWiderMapCamera
+        ? mapW + view.x * _cameraBias
+        : mathMax(minX, mapW - halfX);
     final minY = view.y / 2;
     final maxY = mathMax(minY, mapH - view.y / 2);
     camera.viewfinder.position = Vector2(
@@ -1244,7 +1252,13 @@ class MacaronGame extends FlameGame {
       final camX =
           camera.viewfinder.position.x -
           size.x / camera.viewfinder.zoom * _cameraBias;
-      final margin = size.x * 0.85 + 220;
+      final viewWidth = size.x / camera.viewfinder.zoom;
+      final margin = enableWiderMapCamera
+          ? math.max(
+              size.x * .85 + 220,
+              viewWidth * (.5 + _cameraBias) + GameConstants.tileSize,
+            )
+          : size.x * .85 + 220;
       for (final e in enemies) {
         e.simActive = (e.position.x - camX).abs() < margin;
       }
@@ -1974,6 +1988,7 @@ class MacaronGame extends FlameGame {
         player.isDriving = true;
         score += 200;
         AudioService.instance.vehicle();
+        if (gumTimer <= 0) AudioService.instance.startTheme('march');
         fx.powerUp(pickup.position.clone());
         fx.heroCallout(
           '理想，启动！',
@@ -2011,6 +2026,7 @@ class MacaronGame extends FlameGame {
           fx.heroCallout('起飞！摇杆控制方向', at);
         case BonusKind.gum:
           gumTimer = gumDuration;
+          AudioService.instance.startTheme('gum');
           fx.heroCallout('我从山中来，带着兰花草', at);
       }
       _notifyHud();
@@ -2704,13 +2720,14 @@ class MacaronGame extends FlameGame {
     }
     final mapW = level.width * GameConstants.tileSize;
     final mapH = level.height * GameConstants.tileSize;
-    final wantLook =
-        (player.facingRight ? 1.0 : -1.0) *
-        GameConstants.cameraLookAhead *
-        (player.wantsRun ? 1.0 : 0.55);
-    _lookAhead = dampCamera(_lookAhead, wantLook, 6, dt);
+    final want = enableWiderMapCamera
+        ? 0.0
+        : (player.facingRight ? 1.0 : -1.0) *
+              GameConstants.cameraLookAhead *
+              (player.wantsRun ? 1.0 : .55);
+    _legacyLookAhead = dampCamera(_legacyLookAhead, want, 6, dt);
     final view = size / camera.viewfinder.zoom;
-    var cx = player.position.x + _lookAhead + view.x * _cameraBias;
+    var cx = player.position.x + _legacyLookAhead + view.x * _cameraBias;
     var cy = player.position.y + _cameraYOffset;
     if (_shakeTimer > 0) {
       final s = _shakeMag * (_shakeTimer / 0.18);
@@ -2718,15 +2735,26 @@ class MacaronGame extends FlameGame {
       cx += math.sin(_shakeTimer * 42) * amp;
       cy += math.cos(_shakeTimer * 38) * amp * 0.7;
     }
-    final minX = view.x / 2;
-    final maxX = mathMax(minX, mapW - view.x / 2);
+    final halfX = math.min(view.x, mapW) / 2;
+    final minX = enableWiderMapCamera ? view.x * _cameraBias : halfX;
+    final maxX = enableWiderMapCamera
+        ? mapW + view.x * _cameraBias
+        : mathMax(minX, mapW - halfX);
     final minY = view.y / 2;
     final maxY = mathMax(minY, mapH - view.y / 2);
     cx = cx.clamp(minX, maxX);
     cy = cy.clamp(minY, maxY);
     final cur = camera.viewfinder.position;
+    var nextX = dampCamera(cur.x, cx, 8, dt);
+    if (enableWiderMapCamera) {
+      // Don't let smoothing move the hero past the center during a dash.
+      nextX = nextX.clamp(
+        player.position.x + view.x * .06,
+        player.position.x + view.x * .18,
+      );
+    }
     camera.viewfinder.position = Vector2(
-      dampCamera(cur.x, cx, 8, dt),
+      nextX.clamp(minX, maxX),
       _keepMobilePortraitInView(
         dampCamera(cur.y, cy, 8, dt),
         view.y,

@@ -617,98 +617,89 @@ class LevelCatalog {
     if (y < 2 || width < 40) {
       return;
     }
-    const specs = <(String, int)>[('U', 3), ('X', 3), ('O', 2)];
-    final openingTutorial = world == 0 && level == 0;
-    var tutorialCursor = 16;
-    final usable = width - 32;
-    for (var band = 0; band < specs.length; band++) {
-      final marker = specs[band].$1;
-      final len = specs[band].$2;
-      final margin = marker == 'O' ? 2 : 1;
-      final regionStart = openingTutorial
-          ? tutorialCursor
-          : 16 + usable * band ~/ 3;
-      final regionEnd = openingTutorial
-          ? regionStart + 10
-          : 16 + usable * (band + 1) ~/ 3;
+    final phrase = SongProfile.of(world).platformPhrase;
+    final tutorial = world == 0 && level == 0;
+    int tiles(String marker) => marker == 'O' ? 2 : 3;
 
-      bool fits(int x) {
-        if (x < 16 || x + len >= width - 16) {
+    bool fits(String marker, int x) {
+      final len = tiles(marker);
+      final margin = marker == 'O' ? 2 : 1;
+      if (x < 16 || x + len >= width - 16) return false;
+      for (var i = -margin; i < len + margin; i++) {
+        final c = x + i;
+        if (grid[ground + 1][c] != '#' ||
+            grid[ground + 2][c] != '#' ||
+            grid[y + 1][c] == 'D') {
           return false;
         }
-        for (var i = -margin; i < len + margin; i++) {
-          final col = x + i;
-          if (col < 0 || col >= width) {
+        // 摆渡台左右各移动两格，整段都要避开固定砖。
+        if (i < 0 || i >= len) {
+          if (!tutorial && marker == 'O' && !' C'.contains(grid[y][c])) {
             return false;
           }
-          if (i >= 0 && i < len && 'UXO'.contains(grid[y][col])) {
-            return false;
-          }
-          if (grid[ground + 1][col] != '#' || grid[ground + 2][col] != '#') {
-            return false;
-          }
-          if (grid[ground - 2][col] == 'D') {
-            return false;
-          }
+          continue;
         }
-        for (var i = 0; i < len; i++) {
-          if (grid[y][x + i] != ' ' &&
-              !(openingTutorial && grid[y][x + i] == '=')) {
-            return false;
-          }
-          if ('#?D'.contains(grid[y + 1][x + i])) {
-            return false;
-          }
+        if (grid[y][c] != ' ' && !(tutorial && grid[y][c] == '=')) {
+          return false;
         }
-        return true;
+        if ('#?D'.contains(grid[y + 1][c]) ||
+            (!tutorial && grid[y + 1][c] == '=')) {
+          return false;
+        }
       }
+      return true;
+    }
 
-      var placed = false;
-      var placedAt = -1;
-      for (var x = regionStart; x <= regionEnd - len && !placed; x++) {
-        if (!fits(x)) {
-          continue;
-        }
-        for (var i = 0; i < len; i++) {
-          grid[y][x + i] = marker;
-          if (grid[y + 1][x + i] == '=') {
-            grid[y + 1][x + i] = ' ';
+    // 先找完整的三连跳。每步跟随一拍的距离，遇到密集地形时允许缩短；
+    // 台间最多隔六列，移动台摆到最远处时也留足跳距，下面仍是安全地面。
+    final bar = SongProfile.barTiles(world);
+    final beat = bar / 4;
+    int step(int i) => phrase[i] == 'O'
+        ? 4
+        : phrase[i + 1] == 'O'
+        ? 5
+        : 3;
+    var best = double.negativeInfinity;
+    List<int>? route;
+    if (!tutorial) {
+      for (var a = 16; a < width - 16; a++) {
+        if (!fits(phrase[0], a)) continue;
+        final offset = (a - 18) % bar;
+        final downbeat = math.min(offset, bar - offset);
+        for (var b = a + step(0); b <= a + 6; b++) {
+          if (!fits(phrase[1], b)) continue;
+          final energy = SongProfile.levelEnergyAt(world, level, b / width);
+          for (var c = b + step(1); c <= b + 6; c++) {
+            if (!fits(phrase[2], c)) continue;
+            final error = (b - a - beat).abs() + (c - b - beat).abs();
+            final score = 4 * energy - 0.3 * downbeat - error;
+            if (score > best) {
+              best = score;
+              route = [a, b, c];
+            }
           }
         }
-        final coinX = x + len ~/ 2;
-        if (grid[y - 1][coinX] == ' ') {
-          grid[y - 1][coinX] = 'C';
-        }
-        placed = true;
-        placedAt = x;
       }
-      if (placed) {
-        if (openingTutorial) {
-          tutorialCursor = placedAt + len + 1;
-        }
-        continue;
+    }
+
+    // 首关从第 16 列依次教学；若今后的地图挤不下完整乐句则分开放。
+    var cursor = 16;
+    for (var i = 0; i < phrase.length; i++) {
+      final marker = phrase[i];
+      final len = tiles(marker);
+      var x = route?[i] ?? cursor;
+      while (x < width - 16 && !fits(marker, x)) {
+        x++;
       }
-      final fallbackStart = openingTutorial ? tutorialCursor : 16;
-      for (var x = fallbackStart; x < width - 16 - len; x++) {
-        if (!fits(x)) {
-          continue;
+      if (x >= width - 16) continue;
+      for (var j = 0; j < len; j++) {
+        grid[y][x + j] = marker;
+        if (tutorial && grid[y + 1][x + j] == '=') {
+          grid[y + 1][x + j] = ' ';
         }
-        for (var i = 0; i < len; i++) {
-          grid[y][x + i] = marker;
-          if (grid[y + 1][x + i] == '=') {
-            grid[y + 1][x + i] = ' ';
-          }
-        }
-        final coinX = x + len ~/ 2;
-        if (grid[y - 1][coinX] == ' ') {
-          grid[y - 1][coinX] = 'C';
-        }
-        placedAt = x;
-        break;
       }
-      if (openingTutorial && placedAt >= 0) {
-        tutorialCursor = placedAt + len + 1;
-      }
+      _coin(grid, x + len ~/ 2, y - 1);
+      cursor = x + len + 1;
     }
 
     if (level % 3 != 2) {

@@ -474,6 +474,23 @@ class SynthWav {
     beatsPerBar: 4,
   );
 
+  /// 首次拾取时如果原片还在解码，先播两小节原创进行曲。
+  static Uint8List marchCue() => _pieceLoop(
+    melody: const [
+      [67, 1],
+      [72, 1],
+      [76, 1],
+      [72, 1],
+      [74, 1],
+      [71, 1],
+      [67, 1],
+      [0, 1],
+    ],
+    roots: const [48, 43],
+    bpm: marchBpm,
+    beatsPerBar: 4,
+  );
+
   /// 口香糖道具的原创田园圆舞曲：3/4、96 BPM、8 小节，G 大调。
   static const List<List<double>> _gumMelody = [
     [67, 1],
@@ -501,6 +518,20 @@ class SynthWav {
 
   static Uint8List gumLoop() =>
       _pieceLoop(melody: _gumMelody, roots: _gumRoots, bpm: 96, beatsPerBar: 3);
+
+  /// 原音复用前的两小节短圆舞曲，避免首帧合成长曲。
+  static Uint8List gumCue() => _pieceLoop(
+    melody: const [
+      [67, 1],
+      [71, 1],
+      [74, 1],
+      [76, 2],
+      [74, 1],
+    ],
+    roots: const [43, 43],
+    bpm: 96,
+    beatsPerBar: 3,
+  );
 
   static Uint8List _pieceLoop({
     required List<List<double>> melody,

@@ -14,7 +14,7 @@ double variance(List<double> values) {
 }
 
 void main() {
-  testWidgets('phone camera zooms in while leaving more of the route ahead', (
+  testWidgets('phone camera keeps its framing when the player reverses', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -42,16 +42,31 @@ void main() {
       game.updateCameraForTesting(1 / 60);
     }
     expect(game.camera.viewfinder.zoom, closeTo(1.24, .001));
-    expect(game.camera.viewfinder.position.x, greaterThan(700));
+    final firstCameraX = game.camera.viewfinder.position.x;
+    expect(firstCameraX, closeTo(600 + .12 * 740 / 1.24, .05));
     game.player.facingRight = false;
     for (var tick = 0; tick < 120; tick++) {
       game.updateCameraForTesting(1 / 60);
     }
-    expect(game.camera.viewfinder.position.x, lessThan(500));
+    expect(game.camera.viewfinder.position.x, closeTo(firstCameraX, .05));
+    game.player.wantsRun = true;
+    game.updateCameraForTesting(1 / 60);
+    expect(game.camera.viewfinder.position.x, closeTo(firstCameraX, .05));
+    for (final x in [120.0, game.level.width * GameConstants.tileSize - 70]) {
+      game.player.position.x = x;
+      for (var tick = 0; tick < 160; tick++) {
+        game.updateCameraForTesting(1 / 60);
+      }
+      final screenX =
+          (game.player.position.x - game.camera.viewfinder.position.x) *
+              game.camera.viewfinder.zoom +
+          740 / 2;
+      expect(screenX, closeTo(740 * .38, .06), reason: 'map edge x=$x');
+    }
     for (final close in [false, true]) {
       game.player.position.y = 576;
       game.setCloseCamera(close);
-      expect(game.camera.viewfinder.zoom, closeTo(close ? 1.24 : .86, .001));
+      expect(game.camera.viewfinder.zoom, closeTo(close ? 1.24 : .76, .001));
       var speedY = -986.0;
       for (var tick = 0; tick < 28; tick++) {
         game.player.position.y += speedY / 60;
@@ -105,9 +120,12 @@ void main() {
       final nextLedge = game.player.position.y + 5 * GameConstants.tileSize;
       final screenY =
           (nextLedge - game.camera.viewfinder.position.y) * zoom + 160;
-      expect(320 / zoom, greaterThanOrEqualTo(504));
-      expect(568 / zoom, greaterThan(890));
+      expect(320 / zoom, greaterThanOrEqualTo(559));
+      expect(568 / zoom, greaterThan(990));
       expect(screenY, inInclusiveRange(0, 300));
+      expect(SaveService.instance.playerRole, PlayerRole.lumei);
+      await SaveService.instance.setPlayerRole(PlayerRole.girlfriend);
+      expect(SaveService.instance.playerRole, PlayerRole.girlfriend);
       await SaveService.instance.setCloseCamera(true);
       expect(SaveService.instance.closeCamera, isTrue);
       await tester.pumpWidget(const SizedBox.shrink());

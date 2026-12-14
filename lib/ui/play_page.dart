@@ -720,7 +720,9 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
                 valueListenable: _hudTick,
                 builder: (_, _, _) => _GameHudHeader(
                   game: game,
-                  title: levelTitle,
+                  title: game.playerRoleLabel == null
+                      ? levelTitle
+                      : '${game.playerRoleLabel} · $levelTitle',
                   onMusic:
                       AudioService.instance.musicNeedsTap &&
                           !game.userPaused &&
@@ -1077,7 +1079,9 @@ class _GameHudHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final boss = game.boss;
     final inFight = boss != null && !boss.dead;
-    final accent = game.songTheme.light;
+    final accent = game.role == PlayerRole.lumei
+        ? Color.lerp(game.songTheme.light, const Color(0xfff5a6b9), .30)!
+        : game.songTheme.light;
     final cue = inFight
         ? (boss.canReceiveProjectile
               ? '现在，打糖弹！'

@@ -6,6 +6,7 @@ import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/game/entities/entities.dart'
     show drawCarLabel;
 import 'package:macaron_girlfriend_run/game/player/hero_sprites.dart';
+import 'package:macaron_girlfriend_run/game/player/lumei_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 
 /// 甜妹平台跳跃主角
@@ -331,6 +332,35 @@ class GirlfriendPlayer extends PositionComponent {
       _drawPlane(canvas);
     } else if (isDriving) {
       _drawVehicle(canvas);
+    }
+
+    if (role == PlayerRole.lumei) {
+      canvas.save();
+      if (ridingWhiteHorse) {
+        canvas.translate(-8, -30);
+        canvas.scale(.7);
+      }
+      if (ducking) {
+        final fit = (crouchVisualClearance / LumeiArt.height).clamp(0.0, .70);
+        canvas.scale(1.08, fit / stretch);
+      }
+      LumeiArt.draw(
+        canvas,
+        phase: _anim,
+        running: running,
+        airborne: rising || falling,
+        blink: _anim % 5.4 > 5.26,
+      );
+      if (cosmeticId != 'pea_buddy' && cosmeticId != 'sunflower_buddy') {
+        _drawCosmetic(canvas);
+      }
+      if (holdingCandyGun) _drawCandyGun(canvas);
+      canvas.restore();
+      if (hasPlantBuddy) _drawPeaBuddy(canvas);
+      if (cosmeticId == 'sunflower_buddy') _drawSunflowerBuddy(canvas);
+      if (gumBubble) _drawGumBubble(canvas);
+      canvas.restore();
+      return;
     }
 
     if (role == PlayerRole.girlfriend && HeroSprites.hasPortrait) {

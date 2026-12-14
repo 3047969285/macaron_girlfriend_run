@@ -40,6 +40,7 @@ class TerrainRenderer extends PositionComponent {
     required this.sceneSeed,
     this.worldIndex,
     this.enableSyncedLyrics = false,
+    this.extendCameraEdges = false,
     this.lyricChapter,
     this.scenes = const [],
     this.songTheme,
@@ -52,6 +53,8 @@ class TerrainRenderer extends PositionComponent {
   final int sceneSeed;
   final int? worldIndex;
   final bool enableSyncedLyrics;
+  final bool extendCameraEdges;
+  static const double _edgeScenery = 2400;
   final LyricChapter? lyricChapter;
   final List<PlacedScene> scenes;
   final SongWorldTheme? songTheme;
@@ -239,6 +242,18 @@ class TerrainRenderer extends PositionComponent {
     _picture = recorder.endRecording();
   }
 
+  Rect _withCameraScenery(Rect span) {
+    if (!extendCameraEdges) return span;
+    // Frame outside the playable bounds at the course ends without adding
+    // collision tiles. The authored platform map and collectibles stay put.
+    return Rect.fromLTRB(
+      span.left < .5 ? -_edgeScenery : span.left,
+      span.top,
+      span.right > mapWidth - .5 ? mapWidth + _edgeScenery : span.right,
+      span.bottom,
+    );
+  }
+
   List<Rect> _makeFloorSpans() {
     final tiles =
         solids
@@ -260,7 +275,7 @@ class TerrainRenderer extends PositionComponent {
       }
     }
     spans.add(current);
-    return spans;
+    return spans.map(_withCameraScenery).toList(growable: false);
   }
 
   void _drawUnderground(Canvas canvas) {
@@ -269,8 +284,13 @@ class TerrainRenderer extends PositionComponent {
     final top = groundY - GameConstants.tileSize;
     final bottom = clip.bottom;
     if (bottom <= top || _floorSpans.isEmpty) return;
-    final left = math.max(0.0, clip.left);
-    final right = math.min(mapWidth, clip.right);
+    final left = math
+        .max(extendCameraEdges ? -_edgeScenery : 0, clip.left)
+        .toDouble();
+    final right = math.min(
+      extendCameraEdges ? mapWidth + _edgeScenery : mapWidth,
+      clip.right,
+    );
     if (right <= left) return;
     canvas.drawRect(Rect.fromLTRB(left, top, right, bottom), _pitPaint);
     final soilTop = groundY + GameConstants.tileSize;
@@ -317,7 +337,7 @@ class TerrainRenderer extends PositionComponent {
       var span = row.first;
       void drawSpan() {
         if (ground) {
-          _drawGround(canvas, span);
+          _drawGround(canvas, _withCameraScenery(span));
         } else {
           _drawPlatformCluster(canvas, span, duckCeiling: duck);
         }

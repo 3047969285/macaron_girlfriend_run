@@ -1,0 +1,57 @@
+import 'dart:typed_data';
+
+import 'package:macaron_girlfriend_run/data/synth_wav.dart';
+
+/// 合成器只在预热时运行。长片段保留原素材、截取点和合成后备。
+enum AudioCue {
+  power(SynthWav.powerUp, voices: 2),
+  vehicle(SynthWav.vehicle),
+  coin(SynthWav.coin, voices: 4),
+  click(SynthWav.click),
+  jump(SynthWav.jump, voices: 2),
+  stomp(SynthWav.stomp, voices: 2),
+  hurt(SynthWav.hurt),
+  win(SynthWav.win),
+  dash(SynthWav.skillDash),
+  shoot(SynthWav.shoot, voices: 2),
+  enemy(SynthWav.enemySkill),
+  march(SynthWav.marchLoop, asset: 'audio/meme_li_march.mp4', loop: true),
+  gum(SynthWav.gumLoop, asset: 'audio/meme_orchid.mp4', loop: true),
+  mamba(
+    SynthWav.mambaOut,
+    asset: 'audio/meme_mamba_out.mp4',
+    offset: Duration(seconds: 11),
+    length: Duration(milliseconds: 3500),
+  ),
+  kill(
+    null,
+    asset: 'audio/meme_gum.mp4',
+    offset: Duration(milliseconds: 2750),
+    length: Duration(milliseconds: 2750),
+  );
+
+  const AudioCue(
+    this.synthesize, {
+    this.voices = 1,
+    this.asset,
+    this.loop = false,
+    this.offset = Duration.zero,
+    this.length,
+  });
+
+  final Uint8List Function()? synthesize;
+  final int voices;
+  final String? asset;
+  final bool loop;
+  final Duration offset;
+  final Duration? length;
+}
+
+/// play 只派发已就绪的声音。没有资源时不排队，避免切关后补响。
+abstract interface class CueBank {
+  Future<void> warm();
+  void unlock();
+  void setVolumes(double sound, double music);
+  bool play(AudioCue cue);
+  void stopTheme();
+}

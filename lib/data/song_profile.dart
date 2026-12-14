@@ -5,6 +5,7 @@ class SongProfile {
     required this.bpm,
     required this.energy,
     required this.motif,
+    required this.platformPhrase,
   });
 
   /// 歌名，与 AudioService.songs 一致。
@@ -19,6 +20,9 @@ class SongProfile {
   /// 糖果造型：(dx, dk)，dx 从 0 起向右，dk 从 0 起向上（0 = 最底一行）。
   final List<(int, int)> motif;
 
+  /// 可选三连台的顺序：U 单向、X 碎裂、O 移动。跟歌曲走，不跟世界编号走。
+  final String platformPhrase;
+
   /// 世界 0–8 → 歌下标 0–5。
   static const List<int> worldSongs = [0, 1, 2, 3, 4, 5, 5, 1, 0];
 
@@ -26,6 +30,7 @@ class SongProfile {
   static const List<SongProfile> songs = [
     SongProfile(
       title: '素颜',
+      platformPhrase: 'UXO', // 先稳稳落脚，再起跳追移动台
       bpm: 84.5,
       energy: [
         0.00,
@@ -65,6 +70,7 @@ class SongProfile {
     ),
     SongProfile(
       title: '身骑白马',
+      platformPhrase: 'XOU', // 碎台起跑，借移动台冲向终点
       bpm: 130.5,
       energy: [
         0.00,
@@ -114,6 +120,7 @@ class SongProfile {
     ),
     SongProfile(
       title: '谁',
+      platformPhrase: 'OXU', // 从摆渡台跳向即将碎开的倒影
       bpm: 143.0,
       energy: [
         0.03,
@@ -153,6 +160,7 @@ class SongProfile {
     ),
     SongProfile(
       title: '静悄悄',
+      platformPhrase: 'UOX', // 等移动台靠近，末拍轻点即走
       bpm: 88.0,
       energy: [
         0.06,
@@ -192,6 +200,7 @@ class SongProfile {
     ),
     SongProfile(
       title: '5点20AM',
+      platformPhrase: 'XUO', // 第一拍跳离碎台，中段可以等车
       bpm: 125.0,
       energy: [
         0.03,
@@ -241,6 +250,7 @@ class SongProfile {
     ),
     SongProfile(
       title: 'Lost',
+      platformPhrase: 'OUX', // 摆渡、歇脚，再从碎台落回地面
       bpm: 136.0,
       energy: [
         0.03,

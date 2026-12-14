@@ -1683,6 +1683,15 @@ class _SettingsPageState extends State<SettingsPage> {
               spacing: 8,
               children: [
                 ChoiceChip(
+                  label: const Text('噜妹'),
+                  selected: role == PlayerRole.lumei,
+                  selectedColor: MacaronColors.blush,
+                  onSelected: (_) async {
+                    setState(() => role = PlayerRole.lumei);
+                    await SaveService.instance.setPlayerRole(PlayerRole.lumei);
+                  },
+                ),
+                ChoiceChip(
                   label: const Text('女友'),
                   selected: role == PlayerRole.girlfriend,
                   selectedColor: MacaronColors.blush,

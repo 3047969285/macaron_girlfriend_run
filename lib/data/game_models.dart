@@ -3,7 +3,7 @@ import 'package:macaron_girlfriend_run/data/enemy_kind.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 
 /// 可切换角色形态（联机预留男友，一期默认女友）
-enum PlayerRole { girlfriend, boyfriend }
+enum PlayerRole { girlfriend, boyfriend, lumei }
 
 /// 玩家可同时使用的主动技能。电脑键位见 [keyLabel]。
 enum HeroSkill { dash, shield, petalVolley, pound, airHop, grapple }
