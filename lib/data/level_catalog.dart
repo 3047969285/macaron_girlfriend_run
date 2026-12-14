@@ -13,6 +13,7 @@ import 'package:macaron_girlfriend_run/data/lost_turn.dart';
 import 'package:macaron_girlfriend_run/data/mist_rail_course.dart';
 import 'package:macaron_girlfriend_run/data/reflection_fountain.dart';
 import 'package:macaron_girlfriend_run/data/quiet_cloud.dart';
+import 'package:macaron_girlfriend_run/data/quiet_moon_bridge.dart';
 import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
@@ -303,6 +304,10 @@ class LevelCatalog {
       // 折页屋的台面要保留长跳、蹲降和上层柜子的净空。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
+    if (world == 3 && level == 3) {
+      // 月影石只有落脚时才点亮，保留它们之间的全高跳跃空间。
+      return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
+    }
     if (world == 3 && level == 2) {
       // 屏息浮岛由自己的种子和弹垫托起，只预留净空。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
@@ -586,6 +591,11 @@ class LevelCatalog {
 
     if (world == 5 && level == 2) {
       LostSeam.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 3 && level == 3) {
+      QuietMoonBridge.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -3754,57 +3764,6 @@ class LevelCatalog {
   static void _worldTaroStar(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 3: // 月影断桥 — 副歌A：月夜断桥，跳跃密集
-        _platform(g, 6, ground - 3, 3);
-        _coin(g, 7, ground - 4);
-        _coin(g, 8, ground - 4);
-        _gap(g, 14, 3);
-        _platform(g, 20, ground - 2, 4);
-        _coin(g, 21, ground - 3);
-        _put(g, 22, ground - 2, '?');
-        _enemy(g, 30, ground);
-        _gap(g, 36, 2);
-        _platform(g, 42, ground - 4, 3);
-        _put(g, 43, ground - 4, 'M');
-        _put(g, 50, ground, 'S');
-        _platform(g, 56, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 57 + i, ground - 4);
-        }
-        _gap(g, 66, 3);
-        _enemy(g, 74, ground);
-        _platform(g, 80, ground - 2, 4);
-        _coin(g, 81, ground - 3);
-        _coin(g, 82, ground - 3);
-        _gap(g, 90, 2);
-        _platform(g, 96, ground - 3, 3);
-        _put(g, 97, ground - 3, '?');
-        _put(g, 104, ground, 'S');
-        _platform(g, 110, ground - 4, 3);
-        _put(g, 111, ground - 5, 'H');
-        _enemy(g, 120, ground);
-        _gap(g, 126, 3);
-        _platform(g, 132, ground - 2, 5);
-        for (var i = 0; i < 5; i++) {
-          _coin(g, 132 + i, ground - 3);
-        }
-        _gap(g, 142, 2);
-        _platform(g, 148, ground - 3, 4);
-        _put(g, 150, ground - 3, '?');
-        _enemy(g, 158, ground);
-        _put(g, 164, ground, 'S');
-        _gap(g, 170, 3);
-        _platform(g, 176, ground - 4, 3);
-        _put(g, 177, ground - 4, 'M');
-        _platform(g, 188, ground - 2, 4);
-        _coin(g, 189, ground - 3);
-        _coin(g, 190, ground - 3);
-        _enemy(g, 200, ground);
-        _gap(g, 206, 2);
-        _platform(g, 212, ground - 3, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 213 + i, ground - 4);
-        }
       case 4: // 萤火平台 — 间奏：萤火虫点缀，舒缓
         _platform(g, 6, ground - 1, 5);
         for (var i = 0; i < 4; i++) {

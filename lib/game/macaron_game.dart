@@ -19,6 +19,7 @@ import 'package:macaron_girlfriend_run/data/mist_rail_course.dart';
 import 'package:macaron_girlfriend_run/data/lost_seam.dart';
 import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
 import 'package:macaron_girlfriend_run/data/quiet_cloud.dart';
+import 'package:macaron_girlfriend_run/data/quiet_moon_bridge.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/game/effects/fx_layer.dart';
 import 'package:macaron_girlfriend_run/game/effects/score_candy_burst.dart';
@@ -37,6 +38,7 @@ import 'package:macaron_girlfriend_run/game/render/lost_turn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_seam_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_steps_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_cloud_art.dart';
+import 'package:macaron_girlfriend_run/game/render/quiet_moon_bridge_art.dart';
 import 'package:macaron_girlfriend_run/game/render/song_backdrop.dart';
 import 'package:macaron_girlfriend_run/game/visual_frame_pacing.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
@@ -125,6 +127,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   final List<SpringPad> springs = [];
   final List<CheckpointPad> checkpoints = [];
   final List<StagePlatform> stagePlatforms = [];
+  final _moonLinks = <StagePlatform, StagePlatform>{};
   final List<MistRailSignal> _mistSignals = [];
   DawnAlarm? _dawnAlarm;
   QuietCloudBud? _quietBud;
@@ -297,6 +300,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     springs.clear();
     checkpoints.clear();
     stagePlatforms.clear();
+    _moonLinks.clear();
     _mistSignals.clear();
     _dawnAlarm = null;
     _quietBud = null;
@@ -622,6 +626,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       ],
     };
     final detour = switch ((worldIndex, levelIndex)) {
+      (3, 3) => const [
+        (BonusKind.gum, 12, 4),
+        (BonusKind.superman, 129, 6),
+        (BonusKind.plane, 237, 5),
+      ],
       (0, 2) => const [
         (BonusKind.gum, 12, 4),
         (BonusKind.superman, 101, 6),
@@ -1432,6 +1441,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.position.y <= (level.height - 4) * tile + 5) {
       return col < SuyanSlope.cartColumn ? '走到车后向右推' : '跳上车，顺坡去看风车';
     }
+    if (_moonLinks.isNotEmpty &&
+        col >= QuietMoonBridge.echoes.first.$1 - 7 &&
+        col < QuietMoonBridge.echoes.last.$1 &&
+        player.position.y < (level.height - 3) * tile) {
+      return '在月影上落脚，接亮下一块';
+    }
     final row = (player.position.y / tile).round();
     if (row < 0 || row >= level.height) return null;
     final alarm = _dawnAlarm;
@@ -1980,11 +1995,13 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   }
 
   void _collectStagePlatforms(double tile) {
+    final moonStones = <StagePlatform>[];
     for (var y = 0; y < level.height; y++) {
       var x = 0;
       while (x < level.width) {
         final marker = level.tileAt(x, y);
-        if (!'UXOI>'.contains(marker)) {
+        final moonStone = worldIndex == 3 && levelIndex == 3 && marker == '*';
+        if (!moonStone && !'UXOI>'.contains(marker)) {
           x++;
           continue;
         }
@@ -2005,46 +2022,63 @@ class MacaronGame extends FlameGame with VisualFramePacing {
             marker == 'I' &&
             start == LostTurn.liftStart;
         final slopeCart = worldIndex == 0 && levelIndex == 2 && marker == '>';
-        stagePlatforms.add(
-          StagePlatform(
-            position: Vector2(start * tile, y * tile),
-            tiles: x - start,
-            kind: kind,
-            pedalTravel: lostPedal ? LostTurn.liftDrop * tile : 0,
-            coastTravel: slopeCart
-                ? math.max(0, level.rows[y].indexOf('<', x) - start) * tile
-                : 0,
-            paintSurface: slopeCart
-                ? SuyanSlopeArt.drawCart
-                : lostPedal
-                ? LostTurnArt.drawLift
-                : worldIndex == 3 &&
-                      levelIndex == 2 &&
-                      marker == 'U' &&
-                      start == QuietCloud.islandStart
-                ? QuietCloudArt.drawIsland
-                : worldIndex == 3 &&
-                      levelIndex == 1 &&
-                      marker == 'U' &&
-                      QuietSteps.stairTreads.any((step) => step.$1 == start)
-                ? QuietStepsArt.drawTread
-                : null,
-            underlay:
-                worldIndex == 4 &&
-                    levelIndex == 0 &&
-                    marker == 'O' &&
-                    start == LevelCatalog.dawnTrain.start
-                ? DawnArt.train
-                : worldIndex == 1 && levelIndex == 2
-                ? WhiteReinArt.deckAt(start)
-                : worldIndex == 5 &&
-                      levelIndex == 2 &&
-                      marker == 'X' &&
-                      start == LostSeam.seam.$1
-                ? LostSeamArt.strands
-                : null,
-          ),
+        late final StagePlatform platform;
+        platform = StagePlatform(
+          position: Vector2(start * tile, y * tile),
+          tiles: x - start,
+          kind: kind,
+          pedalTravel: lostPedal ? LostTurn.liftDrop * tile : 0,
+          coastTravel: slopeCart
+              ? math.max(0, level.rows[y].indexOf('<', x) - start) * tile
+              : 0,
+          paintSurface: moonStone
+              ? (canvas, size) => QuietMoonBridgeArt.drawStone(
+                  canvas,
+                  size,
+                  solid: platform.solid,
+                )
+              : slopeCart
+              ? SuyanSlopeArt.drawCart
+              : lostPedal
+              ? LostTurnArt.drawLift
+              : worldIndex == 3 &&
+                    levelIndex == 2 &&
+                    marker == 'U' &&
+                    start == QuietCloud.islandStart
+              ? QuietCloudArt.drawIsland
+              : worldIndex == 3 &&
+                    levelIndex == 1 &&
+                    marker == 'U' &&
+                    QuietSteps.stairTreads.any((step) => step.$1 == start)
+              ? QuietStepsArt.drawTread
+              : null,
+          underlay:
+              worldIndex == 4 &&
+                  levelIndex == 0 &&
+                  marker == 'O' &&
+                  start == LevelCatalog.dawnTrain.start
+              ? DawnArt.train
+              : worldIndex == 1 && levelIndex == 2
+              ? WhiteReinArt.deckAt(start)
+              : worldIndex == 5 &&
+                    levelIndex == 2 &&
+                    marker == 'X' &&
+                    start == LostSeam.seam.$1
+              ? LostSeamArt.strands
+              : null,
         );
+        if (moonStone) {
+          platform.solid = false;
+          moonStones.add(platform);
+        }
+        stagePlatforms.add(platform);
+      }
+    }
+    if (moonStones.isNotEmpty) {
+      moonStones.sort((a, b) => a.origin.x.compareTo(b.origin.x));
+      moonStones.first.solid = true;
+      for (var i = 1; i < moonStones.length; i++) {
+        _moonLinks[moonStones[i - 1]] = moonStones[i];
       }
     }
   }
@@ -2081,6 +2115,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       player.position.x += landed.carriedDx;
     }
     landed.noteLanding(dt);
+    if (_moonLinks[landed] case final next? when !next.solid) {
+      next.solid = true;
+      AudioService.instance.coin();
+      fx.powerUp(next.position + Vector2(next.size.x * .5, 0));
+    }
     if (_pounding) {
       _landPound();
     }

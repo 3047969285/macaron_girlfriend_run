@@ -374,6 +374,13 @@ class LevelScenes {
       banned.fillRange(106, 115, true);
       banned.fillRange(163, 171, true);
     }
+    if (world == 3 && level == 3) {
+      // 四块月影及落回河岸的整段跳跃不要被自动场景改写。
+      banned.fillRange(51, 96, true);
+      banned.fillRange(97, 110, true);
+      banned.fillRange(134, 158, true);
+      banned.fillRange(234, 243, true);
+    }
     for (var r = 0; r < g; r++) {
       for (var c = 0; c < w; c++) {
         if (grid[r][c] == 'S') {

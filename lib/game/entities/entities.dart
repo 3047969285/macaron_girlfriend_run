@@ -16,6 +16,7 @@ import 'package:macaron_girlfriend_run/game/render/white_horse_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_garden_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_steps_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_cloud_art.dart';
+import 'package:macaron_girlfriend_run/game/render/quiet_moon_bridge_art.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'dart:math' as math;
 import 'dart:ui' show Picture;
@@ -348,6 +349,12 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   late final _cloudMouse =
       worldIndex == 3 && levelIndex == 2 && kind == EnemyKind.walker;
   late final _slopePeddler = SuyanSlopeArt.isPeddler(
+    worldIndex,
+    levelIndex,
+    kind,
+  );
+
+  late final _moonRiver = QuietMoonBridgeArt.isRiverVisitor(
     worldIndex,
     levelIndex,
     kind,
@@ -717,7 +724,8 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
             _whiteReins ||
             _lostCourier ||
             _cloudMouse ||
-            _slopePeddler
+            _slopePeddler ||
+            _moonRiver
         ? 1.0
         : visualSquash;
     canvas.save();
@@ -1153,6 +1161,17 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
         airborne: position.y < _baseY - 1,
         guarding: isGuarding,
         hp: hitPoints,
+      );
+      return;
+    }
+    if (_moonRiver) {
+      QuietMoonBridgeArt.drawRiverVisitor(
+        canvas,
+        kind,
+        size.toSize(),
+        _walkDistance,
+        _warningTimer > 0,
+        isGuarding,
       );
       return;
     }
