@@ -916,6 +916,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.superman, 193, 6),
         (BonusKind.plane, 301, 6),
       ],
+      (5, 10) => const [
+        (BonusKind.gum, 59, 6),
+        (BonusKind.superman, 265, 5),
+        (BonusKind.plane, 366, 6),
+      ],
       (5, 9) => const [
         (BonusKind.gum, 36, 7),
         (BonusKind.superman, 244, 7),

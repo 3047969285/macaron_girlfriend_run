@@ -21,6 +21,7 @@ import 'package:macaron_girlfriend_run/data/echo_hall.dart';
 import 'package:macaron_girlfriend_run/data/lost_maze_stairs.dart';
 import 'package:macaron_girlfriend_run/data/lost_wayfinder.dart';
 import 'package:macaron_girlfriend_run/data/lost_roof_return.dart';
+import 'package:macaron_girlfriend_run/data/lost_last_yard.dart';
 import 'package:macaron_girlfriend_run/data/lamp_steps.dart';
 import 'package:macaron_girlfriend_run/data/dawn_dew_course.dart';
 import 'package:macaron_girlfriend_run/data/white_river_course.dart';
@@ -895,6 +896,10 @@ class LevelCatalog {
       return [for (final row in grid) row.join()];
     }
 
+    if (world == 5 && level == 10) {
+      LostLastYard.build(grid);
+      return [for (final row in grid) row.join()];
+    }
     if (world == 5 && level == 9) {
       LostRoofReturn.build(grid);
       return [for (final row in grid) row.join()];
@@ -3618,30 +3623,7 @@ class LevelCatalog {
         for (var i = 0; i < 3; i++) {
           _coin(g, 345 + i, ground - 3);
         }
-      case 10: // 找回之心 — Boss战：最终Boss
-        _platform(g, 6, ground - 2, 4);
-        _coin(g, 7, ground - 3);
-        _coin(g, 8, ground - 3);
-        _put(g, 9, ground - 2, '?');
-        _enemy(g, 18, ground);
-        _gap(g, 24, 3);
-        _platform(g, 30, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 31 + i, ground - 4);
-        }
-        _put(g, 40, ground, 'S');
-        _platform(g, 46, ground - 4, 3);
-        _put(g, 47, ground - 4, 'M');
-        _enemy(g, 56, ground);
-        _gap(g, 62, 2);
-        _platform(g, 68, ground - 2, 4);
-        _coin(g, 69, ground - 3);
-        _coin(g, 70, ground - 3);
-        _put(g, 78, ground, 'S');
-        _platform(g, 84, ground - 3, 5);
-        _put(g, 86, ground - 3, '?');
-        _platform(g, 96, ground - 4, 3);
-        _put(g, 97, ground - 5, 'H');
+
     }
   }
 
