@@ -1,3 +1,4 @@
+import 'package:macaron_girlfriend_run/game/entities/canyon_mirror_gate.dart';
 import 'package:macaron_girlfriend_run/data/lamp_steps.dart';
 import 'package:macaron_girlfriend_run/game/render/lamp_steps_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_river_art.dart';
@@ -153,6 +154,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   final _moonLinks = <StagePlatform, StagePlatform>{};
   final List<MistRailSignal> _mistSignals = [];
   ShadowBubbleRelay? _shadowRelay;
+  CanyonMirrorGate? _canyonMirror;
   FogTowerWind? _towerWind;
   final List<BriarLatch> _briars = [];
   DawnAlarm? _dawnAlarm;
@@ -547,6 +549,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         ? FogTowerWind(groundY - tile)
         : null;
     if (_towerWind case final shaft?) world.add(shaft);
+    _canyonMirror = null;
     _collectStagePlatforms(tile);
     if (worldIndex == 3 && levelIndex == 5) {
       final roost = QuietHallRoost(
@@ -759,6 +762,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 11, 4),
         (BonusKind.superman, 111, 7),
         (BonusKind.plane, 153, 6),
+      ],
+      (2, 5) => const [
+        (BonusKind.gum, 19, 5),
+        (BonusKind.superman, 172, 4),
+        (BonusKind.plane, 259, 5),
       ],
       (2, 4) => const [
         (BonusKind.gum, 19, 5),
@@ -1527,6 +1535,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     if (_towerWind != null && col >= 71 && col <= 82) {
       return '跳进风柱，升高后向右走';
     }
+    if (_canyonMirror != null &&
+        col >= 66 &&
+        col <= 74 &&
+        player.position.y < (level.height - 4) * tile) {
+      return '跳入镜框，轻点左再向右';
+    }
     if (_shadowRelay != null && dir > 0 && col >= 54 && col <= 61) {
       return '跳过镜框点亮上泡，跑过去点亮下泡';
     }
@@ -1914,6 +1928,17 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         if (enemies.length > previous) world.add(enemies.last);
       }
     }
+    if (!player.dead &&
+        planeTimer <= 0 &&
+        (_canyonMirror?.look(
+              player.position,
+              facingRight: player.facingRight,
+              grounded: player.onGround,
+            ) ??
+            false)) {
+      AudioService.instance.powerUp();
+    }
+
     if (_sunMirrors case final mirrors?) {
       if (mirrors.advance(previousPlayerBox, _playerHitbox())) {
         AudioService.instance.coin();
@@ -2313,7 +2338,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
             (marker == QuietFirefly.amber || marker == QuietFirefly.jade);
         final dew =
             worldIndex == 0 && levelIndex == 4 && marker == SuyanDew.marker;
-        if (!lampNiche &&
+        final mirrorSpan = worldIndex == 2 && levelIndex == 5 && marker == 'q';
+        if (!mirrorSpan &&
+            !lampNiche &&
             !moonStone &&
             !bubble &&
             !firefly &&
@@ -2358,6 +2385,20 @@ class MacaronGame extends FlameGame with VisualFramePacing {
             marker == 'I' &&
             start == LostTurn.liftStart;
         final slopeCart = worldIndex == 0 && levelIndex == 2 && marker == '>';
+        if (mirrorSpan) {
+          late final CanyonMirrorGate gate;
+          final deck = StagePlatform(
+            position: Vector2(start * tile, y * tile),
+            tiles: x - start,
+            kind: StagePlatformKind.oneWay,
+            paintSurface: (canvas, size) => gate.drawSpan(canvas, size),
+          )..solid = false;
+          gate = CanyonMirrorGate((level.height - 2) * tile, deck);
+          world.add(gate);
+          _canyonMirror = gate;
+          stagePlatforms.add(deck);
+          continue;
+        }
         if (bubble) {
           late final StagePlatform deck;
           deck = StagePlatform(
@@ -3480,6 +3521,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     }
     onLoseLife?.call();
     _shadowRelay?.reset();
+    _canyonMirror?.reset();
     player.reviveAt(spawnPoint.clone());
     // 仅超时死亡才续时，防止摔坑刷时间
     if (_deathFromTimeout) {

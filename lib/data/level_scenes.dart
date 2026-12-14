@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/data/dawn_dike_course.dart';
+import 'package:macaron_girlfriend_run/data/canyon_mirror.dart';
 import 'package:macaron_girlfriend_run/data/lamp_steps.dart';
 import 'package:macaron_girlfriend_run/data/dawn_dew_course.dart';
 import 'package:macaron_girlfriend_run/data/white_river_course.dart';
@@ -338,6 +339,10 @@ class LevelScenes {
       }
     } else if (world == 2 && level == 4) {
       for (final (from, to) in LampSteps.clear) {
+        banned.fillRange(from, to, true);
+      }
+    } else if (world == 2 && level == 5) {
+      for (final (from, to) in CanyonMirror.clear) {
         banned.fillRange(from, to, true);
       }
     } else if (world == 4 && level == 0) {

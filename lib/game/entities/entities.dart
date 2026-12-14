@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/game/render/dawn_dike_art.dart';
+import 'package:macaron_girlfriend_run/game/entities/canyon_mirror_gate.dart';
 import 'package:macaron_girlfriend_run/game/render/lamp_steps_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_river_art.dart';
 import 'package:macaron_girlfriend_run/game/entities/fog_tower_wind.dart';
@@ -330,6 +331,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   late final _lostSeamArt = LostSeamArt.applies(worldIndex, levelIndex, kind);
   bool get _lampWatch => worldIndex == 2 && levelIndex == 4;
   bool get _towerGuardian => worldIndex == 5 && levelIndex == 4;
+  bool get _canyonGuard => worldIndex == 2 && levelIndex == 5;
   late final _briarArt = BriarArt.applies(worldIndex, levelIndex, kind);
   late final _lostArt = worldIndex == 5 && levelIndex == 0;
   late final _dawnArt = DawnArt.applies(worldIndex, levelIndex, kind);
@@ -762,6 +764,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
             _lostSeamArt ||
             _shadowBubbleArt ||
             _briarArt ||
+            _canyonGuard ||
             _lampWatch ||
             _towerGuardian ||
             _dawnArt ||
@@ -1064,6 +1067,17 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
         kind,
         _walkDistance,
         _warningTimer > 0 || _chargeTimer > 0,
+      );
+      return;
+    }
+    if (_canyonGuard) {
+      CanyonMirrorGate.drawGuard(
+        canvas,
+        size.toSize(),
+        kind,
+        _walkDistance,
+        _warningTimer > 0 || _chargeTimer > 0,
+        isGuarding,
       );
       return;
     }

@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/data/dawn_dike_course.dart';
+import 'package:macaron_girlfriend_run/data/canyon_mirror.dart';
 import 'package:macaron_girlfriend_run/data/lamp_steps.dart';
 import 'package:macaron_girlfriend_run/data/dawn_dew_course.dart';
 import 'package:macaron_girlfriend_run/data/white_river_course.dart';
@@ -297,7 +298,7 @@ class LevelCatalog {
   /// 通向一座空中岛屿（糖果弧线、生命心、能量马卡龙，岛上形状随世界不同）。
   /// 地面关卡本身一格都不动，只是整体下移 [skyRows] 行；找不到空地时不加。
   static List<String> _addSkyLayer(List<String> rows, int world, int level) {
-    if (world == 2 && (level == 3 || level == 4)) {
+    if (world == 2 && (level >= 3 && level <= 5)) {
       // 两层气泡的跳跃路线需保留，只有天空净空。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
@@ -578,6 +579,11 @@ class LevelCatalog {
 
     if (world == 2 && level == 4) {
       LampSteps.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 2 && level == 5) {
+      CanyonMirror.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -3132,60 +3138,6 @@ class LevelCatalog {
   static void _worldMint(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 5: // 回眸峡谷 — 主歌B：回望意象，中等难度
-        _platform(g, 6, ground - 1, 4);
-        _coin(g, 7, ground - 2);
-        _coin(g, 8, ground - 2);
-        _platform(g, 16, ground - 3, 3);
-        _put(g, 17, ground - 3, '?');
-        _coin(g, 17, ground - 4);
-        _enemy(g, 26, ground);
-        _gap(g, 32, 3);
-        _platform(g, 38, ground - 2, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 39 + i, ground - 3);
-        }
-        _put(g, 46, ground, 'S');
-        _platform(g, 52, ground - 4, 3);
-        _put(g, 53, ground - 4, 'M');
-        _gap(g, 60, 2);
-        _platform(g, 66, ground - 3, 4);
-        _coin(g, 67, ground - 4);
-        _coin(g, 68, ground - 4);
-        _enemy(g, 76, ground);
-        _platform(g, 82, ground - 1, 5);
-        _put(g, 84, ground - 1, '?');
-        _gap(g, 92, 3);
-        _platform(g, 98, ground - 4, 3);
-        _put(g, 99, ground - 5, 'H');
-        _put(g, 106, ground, 'S');
-        _platform(g, 112, ground - 2, 4);
-        _coin(g, 113, ground - 3);
-        _coin(g, 114, ground - 3);
-        _enemy(g, 122, ground);
-        _gap(g, 128, 2);
-        _platform(g, 134, ground - 3, 5);
-        for (var i = 0; i < 5; i++) {
-          _coin(g, 134 + i, ground - 4);
-        }
-        _platform(g, 146, ground - 1, 3);
-        _coin(g, 147, ground - 2);
-        _enemy(g, 156, ground);
-        _put(g, 162, ground, 'S');
-        _platform(g, 168, ground - 4, 3);
-        _put(g, 169, ground - 4, 'M');
-        _gap(g, 176, 3);
-        _platform(g, 182, ground - 2, 4);
-        _coin(g, 183, ground - 3);
-        _coin(g, 184, ground - 3);
-        _enemy(g, 194, ground);
-        _platform(g, 200, ground - 3, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 201 + i, ground - 4);
-        }
-        _put(g, 210, ground, 'S');
-        _platform(g, 218, ground - 2, 3);
-        _coin(g, 219, ground - 3);
       case 6: // 空白隧道 — 副歌B：空旷中爆发
         _platform(g, 6, ground - 2, 5);
         _coin(g, 7, ground - 3);
