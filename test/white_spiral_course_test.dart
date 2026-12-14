@@ -81,6 +81,8 @@ void main() {
           expect(hero.y, closeTo(floor - 10 * tile, 4));
           await run.advance(67.2);
           expect(game.hearts.single.collected, isTrue);
+          await run.advance(71.5, settle: .81);
+
         } else {
           await run.advance(67.2);
           expect(hero.y, closeTo(floor, 4));

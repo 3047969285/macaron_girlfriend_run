@@ -1630,8 +1630,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     if (worldIndex == 4 && levelIndex == 5 && col >= 54 && col < 65) {
       return '短跳落中间，或长按跳过去';
     }
-    if (worldIndex == 1 && levelIndex == 5 && col >= 49 && col < 68) {
+    if (worldIndex == 1 && levelIndex == 5 && col >= 49 && col < 73) {
       final rise = (level.height - 2) * tile - player.y;
+      if (rise >= 475 && col >= 66) return '从右边落回地面';
       if (rise >= 380) return '再往右跳';
       if (rise >= 235) return '向左跳上高台';
       return '连跳向上，或沿街走';

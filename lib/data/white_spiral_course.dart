@@ -4,8 +4,8 @@ abstract final class WhiteSpiralCourse {
   static const treads = [(53, 59, 1), (59, 65, 4), (53, 59, 7), (61, 70, 9)];
   static const clearSections = [
     (17, 23),
-    (41, 93),
-    (101, 146),
+    (41, 73),
+    (122, 146),
     (151, 168),
     (185, 218),
   ];
