@@ -34,6 +34,7 @@ import 'package:macaron_girlfriend_run/data/quiet_cloud.dart';
 import 'package:macaron_girlfriend_run/data/quiet_firefly.dart';
 import 'package:macaron_girlfriend_run/data/quiet_hall.dart';
 import 'package:macaron_girlfriend_run/data/quiet_comet.dart';
+import 'package:macaron_girlfriend_run/data/quiet_nap.dart';
 import 'package:macaron_girlfriend_run/data/quiet_moon_bridge.dart';
 import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
@@ -354,6 +355,10 @@ class LevelCatalog {
     }
     if (world == 5 && level == 1) {
       // 折页屋的台面要保留长跳、蹲降和上层柜子的净空。
+      return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
+    }
+    if (world == 3 && level == 7) {
+      // 云团浮在原有台阶之间，给护送路线保留净空。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
     if (world == 3 && level == 6) {
@@ -749,6 +754,11 @@ class LevelCatalog {
 
     if (world == 5 && level == 2) {
       LostSeam.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 3 && level == 7) {
+      QuietNap.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -3383,65 +3393,6 @@ class LevelCatalog {
   static void _worldTaroStar(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 7: // 安眠高台 — 桥段：安眠意象，高台俯瞰
-        _platform(g, 6, ground - 2, 5);
-        _coin(g, 7, ground - 3);
-        _coin(g, 8, ground - 3);
-        _coin(g, 9, ground - 3);
-        _put(g, 10, ground - 2, '?');
-        _gap(g, 18, 2);
-        _enemy(g, 26, ground);
-        _platform(g, 32, ground - 4, 3);
-        _put(g, 33, ground - 4, 'M');
-        _put(g, 40, ground, 'S');
-        _platform(g, 46, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 47 + i, ground - 4);
-        }
-        _gap(g, 56, 3);
-        _platform(g, 62, ground - 2, 4);
-        _enemy(g, 70, ground);
-        _platform(g, 76, ground - 3, 3);
-        _put(g, 77, ground - 3, '?');
-        _coin(g, 77, ground - 4);
-        _put(g, 84, ground, 'S');
-        _platform(g, 90, ground - 4, 3);
-        _put(g, 91, ground - 5, 'H');
-        _gap(g, 98, 2);
-        _enemy(g, 106, ground);
-        _platform(g, 112, ground - 2, 5);
-        _coin(g, 113, ground - 3);
-        _coin(g, 114, ground - 3);
-        _platform(g, 124, ground - 3, 4);
-        _put(g, 126, ground - 3, '?');
-        _put(g, 134, ground, 'S');
-        _gap(g, 140, 3);
-        _platform(g, 146, ground - 4, 3);
-        _put(g, 147, ground - 4, 'M');
-        _enemy(g, 156, ground);
-        _platform(g, 162, ground - 1, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 163 + i, ground - 2);
-        }
-        _gap(g, 174, 2);
-        _platform(g, 180, ground - 3, 4);
-        _coin(g, 181, ground - 4);
-        _coin(g, 182, ground - 4);
-        _enemy(g, 192, ground);
-        _put(g, 198, ground, 'S');
-        _platform(g, 204, ground - 4, 3);
-        _coin(g, 205, ground - 5);
-        _platform(g, 216, ground - 2, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 217 + i, ground - 3);
-        }
-        _gap(g, 228, 3);
-        _enemy(g, 236, ground);
-        _platform(g, 244, ground - 3, 4);
-        _put(g, 246, ground - 4, 'H');
-        _platform(g, 258, ground - 1, 5);
-        _coin(g, 259, ground - 2);
-        _coin(g, 260, ground - 2);
       case 8: // 耳语之桥 — 副歌C：耳语般强度
         _platform(g, 6, ground - 3, 4);
         _coin(g, 7, ground - 4);

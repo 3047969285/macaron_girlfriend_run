@@ -55,6 +55,7 @@ import 'package:macaron_girlfriend_run/data/quiet_moon_bridge.dart';
 import 'package:macaron_girlfriend_run/data/quiet_firefly.dart';
 import 'package:macaron_girlfriend_run/data/quiet_hall.dart';
 import 'package:macaron_girlfriend_run/data/quiet_comet.dart';
+import 'package:macaron_girlfriend_run/data/quiet_nap.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/game/effects/fx_layer.dart';
 import 'package:macaron_girlfriend_run/game/effects/score_candy_burst.dart';
@@ -85,6 +86,7 @@ import 'package:macaron_girlfriend_run/game/render/quiet_cloud_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_moon_bridge_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_hall_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_comet_art.dart';
+import 'package:macaron_girlfriend_run/game/render/quiet_nap_art.dart';
 import 'package:macaron_girlfriend_run/game/render/song_backdrop.dart';
 import 'package:macaron_girlfriend_run/game/visual_frame_pacing.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
@@ -187,6 +189,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   QuietCloudBud? _quietBud;
   QuietHallRoost? _hallRoost;
   CometStride? _cometStride;
+  NapCloud? _napCloud;
   Vector2? _quietSpringPoint;
   DawnTideSurge? _dawnTide;
   DawnSunMirrors? _sunMirrors;
@@ -390,6 +393,19 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     final sceneSeed = GameConstants.sceneSeedFor(worldIndex, levelIndex);
     spawnPoint = Vector2(tile * 2, tile * 8);
     final groundY = (level.height - 1) * tile;
+    _napCloud = worldIndex == 3 && levelIndex == 7
+        ? NapCloud(
+            Vector2(
+              (QuietNap.den.col + .5) * tile,
+              groundY - (1 + QuietNap.den.rise) * tile - 28,
+            ),
+            Vector2(
+              (QuietNap.pillow.col + .5) * tile,
+              groundY - (1 + QuietNap.pillow.rise) * tile - 34,
+            ),
+          )
+        : null;
+    if (_napCloud case final cloud?) world.add(cloud);
     _cometStride = worldIndex == 3 && levelIndex == 6
         ? CometStride(groundY - tile)
         : null;
@@ -764,6 +780,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       ],
     };
     final detour = switch ((worldIndex, levelIndex)) {
+      (3, 7) => const [
+        (BonusKind.gum, 17, 4),
+        (BonusKind.superman, 211, 7),
+        (BonusKind.plane, 300, 6),
+      ],
       (3, 6) => const [
         (BonusKind.gum, 18, 4),
         (BonusKind.superman, 175, 6),
@@ -1839,6 +1860,19 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.position.y <= (level.height - 4) * tile + 5) {
       return '等叶台亮，再跳过去';
     }
+    if (_napCloud case final cloud?
+        when player.position.y <= (level.height - 5) * tile) {
+      if (cloud.state == NapCloudState.sleeping &&
+          col >= QuietNap.den.col - 5 &&
+          col < QuietNap.den.col + 5) {
+        return '蹲下，带小云同行';
+      }
+      if (cloud.state == NapCloudState.following &&
+          col >= QuietNap.den.col &&
+          col <= QuietNap.pillow.col + 6) {
+        return '带小云到前面休息';
+      }
+    }
     if (_cometStride case final stride?
         when dir > 0 && stride.onTrack(player.position.x, player.position.y)) {
       return stride.charge >= CometStride.readyAt
@@ -2115,6 +2149,20 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     }
     final previousPlayerBox = _playerHitbox();
     _simulatePlayer(clampedDt);
+    if (_napCloud case final cloud?) {
+      if (cloud.guide(
+        clampedDt,
+        player.position,
+        player.facingRight,
+        beckon: duckPressed && player.visuallyGrounded,
+      )) {
+        final heart = LifeHeart(position: cloud.nest + Vector2(20, 13));
+        hearts.add(heart);
+        world.add(heart);
+        AudioService.instance.coin();
+        fx.powerUp(cloud.nest.clone());
+      }
+    }
     if (_hallRoost case final roost?) {
       final tile = GameConstants.tileSize;
       final col = (player.position.x / tile).floor();
@@ -3919,6 +3967,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   }
 
   void _afterDeath() {
+    _napCloud?.cancelEscort();
     _songMagnetTimer = 0;
     _clearEnemyShots();
     _clearEnemyTraps();
