@@ -515,12 +515,21 @@ void main() {
         if (map.contains('A')) {
           swooperWorlds.add(w);
         }
+        final handMadeSuyanOpening = w == 0 && l == 0;
         final modes = {'S', 'N', 'W', 'V'}.where(map.contains).toSet();
-        expect(
-          modes,
-          containsAll({'S', 'N', 'W', 'V'}),
-          reason: 'world $w level $l must include all four core gameplay modes',
-        );
+        if (handMadeSuyanOpening) {
+          // The introduction teaches route choice, not four mandatory modes.
+          expect(modes, isEmpty);
+          expect(map, contains('O'));
+          expect(map, contains('D'));
+        } else {
+          expect(
+            modes,
+            containsAll({'S', 'N', 'W', 'V'}),
+            reason:
+                'world $w level $l must include all four core gameplay modes',
+          );
+        }
         if (level.difficulty >= 4 && l < GameConstants.levelsPerWorld - 1) {
           final enemyKinds = {
             'A',
@@ -535,7 +544,7 @@ void main() {
             reason: 'world $w level $l should mix readable enemy skills',
           );
         }
-        if (l < GameConstants.levelsPerWorld - 1) {
+        if (!handMadeSuyanOpening && l < GameConstants.levelsPerWorld - 1) {
           final pickupPositions = <String, int>{};
           for (final pickup in const ['N', 'W', 'V']) {
             final columns = [
@@ -1531,7 +1540,7 @@ void main() {
     for (final jump in [false, true]) {
       final game = MacaronGame(
         worldIndex: 0,
-        levelIndex: 0,
+        levelIndex: 2,
         role: PlayerRole.girlfriend,
       );
       await tester.pumpWidget(GameWidget(game: game));
@@ -1668,7 +1677,7 @@ void main() {
       expect(marks['L'], greaterThan(0), reason: 'world $world shell');
       expect(marks['Y'], greaterThan(0), reason: 'world $world roller');
       expect(marks['J'], greaterThan(0), reason: 'world $world popper');
-      for (final level in [0, 2, 9]) {
+      for (final level in [if (world != 0) 0, 2, 9]) {
         final rows = LevelCatalog.load(world, level).rows.join();
         for (final marker in marks.keys) {
           expect(

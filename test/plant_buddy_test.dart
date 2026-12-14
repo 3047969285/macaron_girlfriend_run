@@ -8,10 +8,14 @@ import 'package:macaron_girlfriend_run/game/entities/entities.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Future<MacaronGame> _loadGame(WidgetTester tester, {bool boss = false}) async {
+Future<MacaronGame> _loadGame(
+  WidgetTester tester, {
+  bool boss = false,
+  int levelIndex = 0,
+}) async {
   final game = MacaronGame(
     worldIndex: 0,
-    levelIndex: boss ? GameConstants.levelsPerWorld - 1 : 0,
+    levelIndex: boss ? GameConstants.levelsPerWorld - 1 : levelIndex,
     role: PlayerRole.girlfriend,
   );
   await tester.pumpWidget(GameWidget(game: game));
@@ -80,7 +84,7 @@ void main() {
     tester,
   ) async {
     for (final clearTarget in [false, true]) {
-      final game = await _loadGame(tester);
+      final game = await _loadGame(tester, levelIndex: 1);
       final groundY = (game.level.height - 2) * GameConstants.tileSize;
       final wall = game.terrain
           .firstWhere(
