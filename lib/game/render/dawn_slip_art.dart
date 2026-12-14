@@ -143,8 +143,9 @@ abstract final class DawnSlipArt {
         height: h * (kind == EnemyKind.swooper ? .34 : .16),
       );
       canvas.drawOval(limb, _paint..color = _deep);
-      if (kind == EnemyKind.swooper)
+      if (kind == EnemyKind.swooper) {
         canvas.drawOval(limb.deflate(1.4), _paint..color = dye);
+      }
     }
     final shell = RRect.fromRectAndRadius(
       Rect.fromCenter(
