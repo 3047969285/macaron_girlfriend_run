@@ -68,9 +68,12 @@ abstract final class LostLanternArt {
       canvas.save();
       canvas.translate((x + .5) * tile, floor - rise * tile);
       if (turn) canvas.scale(-1, 1);
-      canvas.drawRect(const Rect.fromLTWH(-5, -89, 10, 89), _ink);
-      canvas.drawRect(const Rect.fromLTWH(-3, -80, 2, 62), _brass);
+      // 站到灯下施放糖线时，灯罩和铜扣都要留在噜妹头顶之上。
+      canvas.drawRect(const Rect.fromLTWH(-5, -119, 10, 119), _ink);
+      canvas.drawRect(const Rect.fromLTWH(-3, -110, 2, 92), _brass);
       canvas.drawOval(const Rect.fromLTWH(-13, -8, 26, 11), _ink);
+      canvas.save();
+      canvas.translate(0, -30);
       canvas.drawCircle(const Offset(0, -73), 7, _honey);
       canvas.drawCircle(const Offset(0, -108), 92, glow);
       canvas.drawRRect(
@@ -107,8 +110,9 @@ abstract final class LostLanternArt {
           _pen,
         );
       }
+      canvas.restore();
       for (var i = 0; i < 4; i++) {
-        final dot = Offset(36 + 13.0 * i, -109 - 4 * i - i * i * 2.1);
+        final dot = Offset(36 + 13.0 * i, -134 - 2 * i - i * i * .8);
         canvas.drawCircle(dot, 3.6, _ink);
         canvas.drawCircle(dot, 2.6, turn ? _rose : _honey);
       }
