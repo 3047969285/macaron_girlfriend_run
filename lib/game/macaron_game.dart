@@ -9,6 +9,9 @@ import 'package:macaron_girlfriend_run/game/render/white_spiral_art.dart';
 import 'package:macaron_girlfriend_run/game/entities/petal_bridge_bud.dart';
 import 'package:macaron_girlfriend_run/data/silent_tunnel.dart';
 import 'package:macaron_girlfriend_run/game/entities/silent_tunnel_membrane.dart';
+import 'package:macaron_girlfriend_run/data/echo_hall.dart';
+import 'package:macaron_girlfriend_run/game/entities/echo_hall_shell.dart';
+import 'package:macaron_girlfriend_run/game/render/echo_hall_art.dart';
 import 'package:macaron_girlfriend_run/data/lamp_steps.dart';
 import 'package:macaron_girlfriend_run/game/render/lamp_steps_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_river_art.dart';
@@ -173,6 +176,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   FogTowerWind? _towerWind;
   PetalBridgeBud? _petalBridge;
   SilentTunnelMembrane? _silentTunnel;
+  EchoHallShell? _echoShell;
   final List<BriarLatch> _briars = [];
   DawnAlarm? _dawnAlarm;
   QuietCloudBud? _quietBud;
@@ -585,6 +589,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         ? SilentTunnelMembrane(groundY - tile)
         : null;
     if (_silentTunnel case final membrane?) world.add(membrane);
+    _echoShell = worldIndex == 5 && levelIndex == 6
+        ? EchoHallShell(groundY - tile)
+        : null;
+    if (_echoShell case final shell?) world.add(shell);
     _collectStagePlatforms(tile);
     if (worldIndex == 3 && levelIndex == 5) {
       final roost = QuietHallRoost(
@@ -852,6 +860,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 12, 4),
         (BonusKind.superman, 145, 7),
         (BonusKind.plane, 223, 5),
+      ],
+      (5, 6) => const [
+        (BonusKind.gum, 14, 4),
+        (BonusKind.superman, 167, 4),
+        (BonusKind.plane, 251, 4),
       ],
       (5, 5) => const [
         (BonusKind.gum, 19, 5),
@@ -1606,6 +1619,14 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.position.y < (level.height - 4) * tile) {
       return '回头看灯下的小路';
     }
+    if (_echoShell case final shell?
+        when dir > 0 &&
+            col >= EchoHall.leftWall - 5 &&
+            col <= EchoHall.rightWall &&
+            player.position.y > shell.floor - 3 * tile) {
+      if (shell.returning) return '回声滚回来了，跳过去';
+      if (!shell.moving && !shell.spent) return '踩钟壳扫开小怪，或跳上窗台';
+    }
     if (_petalBridge case final bloom?) {
       if (!bloom.opened &&
           col >= 67 &&
@@ -2112,6 +2133,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     _resolveHearts();
     _resolveSprings();
     _resolveCheckpoints();
+    if (_echoShell case final shell?) {
+      _resolveEchoHall(shell, clampedDt, previousPlayerBox.bottom);
+    }
     _resolveEnemies(previousPlayerBottom: previousPlayerBox.bottom);
     _resolveEnemyTraps();
     _resolveMistSignals();
@@ -2670,6 +2694,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
                   marker == 'U' &&
                   (start == SilentTunnel.stair || start == SilentTunnel.roof)
               ? SilentTunnelMembrane.drawRoof
+              : _echoShell != null &&
+                  marker == 'U' &&
+                  (start == EchoHall.balcony || start == EchoHall.gallery)
+              ? EchoHallArt.drawBalcony
               : lampNiche && start == LampSteps.niche.$1
               ? LampStepsArt.draw
               : moonStone
@@ -3410,6 +3438,42 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     world.add(power);
   }
 
+  void _resolveEchoHall(EchoHallShell shell, double dt, double previousFeet) {
+    if (player.dead || shell.spent) return;
+    final before = shell.hitbox;
+    if (shell.roll(dt)) {
+      AudioService.instance.enemySkill();
+      fx.jumpDust(shell.position.clone(), tint: MacaronColors.lilac);
+    }
+    if (shell.moving) {
+      final swept = before.expandToInclude(shell.hitbox);
+      for (final enemy in List<SoftEnemy>.of(enemies)) {
+        if (enemy.dead || !swept.overlaps(_enemyHitbox(enemy))) continue;
+        final killed = enemy.takeStomp();
+        if (killed) {
+          enemy.removeWithFade();
+          enemies.remove(enemy);
+          _registerEnemyDefeat(enemy);
+          fx.stompKill(enemy.position.clone());
+        }
+      }
+    }
+    if (planeTimer > 0) return;
+    switch (shell.touch(_playerHitbox(), previousFeet)) {
+      case EchoShellAction.kicked:
+      case EchoShellAction.stompedReturn:
+        if (player.velocity.y > 0) {
+          player.velocity.y = GameConstants.jumpVelocity * .55;
+        }
+        AudioService.instance.stomp();
+        fx.stompKill(shell.position.clone());
+      case EchoShellAction.hit:
+        _hurtOrKill();
+      case EchoShellAction.none:
+        break;
+    }
+  }
+
   void _resolveEnemies({required double previousPlayerBottom}) {
     final box = _playerHitbox();
     for (final enemy in List<SoftEnemy>.from(enemies)) {
@@ -3774,6 +3838,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     onLoseLife?.call();
     _shadowRelay?.reset();
     _canyonMirror?.reset();
+    _echoShell?.reset();
     player.reviveAt(spawnPoint.clone());
     // 仅超时死亡才续时，防止摔坑刷时间
     if (_deathFromTimeout) {

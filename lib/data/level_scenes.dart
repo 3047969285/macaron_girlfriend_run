@@ -5,6 +5,7 @@ import 'package:macaron_girlfriend_run/data/dawn_dike_course.dart';
 import 'package:macaron_girlfriend_run/data/canyon_mirror.dart';
 import 'package:macaron_girlfriend_run/data/white_spiral_course.dart';
 import 'package:macaron_girlfriend_run/data/petal_bridge.dart';
+import 'package:macaron_girlfriend_run/data/echo_hall.dart';
 import 'package:macaron_girlfriend_run/data/lamp_steps.dart';
 import 'package:macaron_girlfriend_run/data/dawn_dew_course.dart';
 import 'package:macaron_girlfriend_run/data/white_river_course.dart';
@@ -400,6 +401,11 @@ class LevelScenes {
     }
     if (world == 5 && level == 2) {
       for (final (from, to) in LostSeam.clearSections) {
+        banned.fillRange(from, to, true);
+      }
+    }
+    if (world == 5 && level == 6) {
+      for (final (from, to) in EchoHall.clear) {
         banned.fillRange(from, to, true);
       }
     }
