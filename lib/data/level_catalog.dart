@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/data/dawn_beacon_course.dart';
+import 'package:macaron_girlfriend_run/data/white_hoop_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_slip_course.dart';
 import 'package:macaron_girlfriend_run/data/silent_tunnel.dart';
 import 'package:macaron_girlfriend_run/data/question_storm.dart';
@@ -341,7 +342,7 @@ class LevelCatalog {
       // 清水湾的二段跳起弧较高，只补净空，别在两张相片台之间另加阶梯。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
-    if (world == 1 && level >= 1 && level <= 6) {
+    if (world == 1 && level >= 1 && level <= 7) {
       // 手作白马中段只补上方净空，避免程序岛挤进已验证的起跳弧。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
@@ -729,6 +730,11 @@ class LevelCatalog {
 
     if (world == 1 && level == 2) {
       WhiteReinPasture.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 1 && level == 7) {
+      WhiteHoopCourse.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -2718,61 +2724,6 @@ class LevelCatalog {
   static void _worldStrawberry(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 7: // 追风环 — 桥段：风的意象，高速通过
-        _platform(g, 6, ground - 2, 5);
-        _coin(g, 7, ground - 3);
-        _coin(g, 8, ground - 3);
-        _coin(g, 9, ground - 3);
-        _put(g, 10, ground - 2, '?');
-        _enemy(g, 18, ground);
-        _gap(g, 24, 2);
-        _platform(g, 30, ground - 3, 4);
-        _coin(g, 31, ground - 4);
-        _coin(g, 32, ground - 4);
-        _put(g, 40, ground, 'S');
-        _platform(g, 46, ground - 4, 3);
-        _put(g, 47, ground - 4, 'M');
-        _gap(g, 54, 3);
-        _enemy(g, 62, ground);
-        _platform(g, 68, ground - 2, 5);
-        for (var i = 0; i < 5; i++) {
-          _coin(g, 68 + i, ground - 3);
-        }
-        _platform(g, 80, ground - 3, 3);
-        _put(g, 81, ground - 3, '?');
-        _gap(g, 88, 2);
-        _put(g, 96, ground, 'S');
-        _enemy(g, 104, ground);
-        _platform(g, 110, ground - 4, 3);
-        _put(g, 111, ground - 5, 'H');
-        _platform(g, 120, ground - 2, 4);
-        _coin(g, 121, ground - 3);
-        _coin(g, 122, ground - 3);
-        _gap(g, 130, 3);
-        _platform(g, 136, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 137 + i, ground - 4);
-        }
-        _enemy(g, 146, ground);
-        _put(g, 154, ground, 'S');
-        _gap(g, 160, 2);
-        _platform(g, 166, ground - 4, 3);
-        _put(g, 167, ground - 4, 'M');
-        _platform(g, 176, ground - 1, 4);
-        _coin(g, 177, ground - 2);
-        _enemy(g, 186, ground);
-        _platform(g, 192, ground - 3, 5);
-        _coin(g, 193, ground - 4);
-        _coin(g, 194, ground - 4);
-        _gap(g, 204, 3);
-        _platform(g, 210, ground - 2, 4);
-        _put(g, 212, ground - 2, '?');
-        _enemy(g, 222, ground);
-        _platform(g, 228, ground - 3, 3);
-        _coin(g, 229, ground - 4);
-        _put(g, 238, ground, 'S');
-        _platform(g, 244, ground - 4, 3);
-        _coin(g, 245, ground - 5);
       case 8: // 草原谷 — 副歌C：开阔草原，最后的奔驰
         _platform(g, 6, ground - 1, 5);
         for (var i = 0; i < 5; i++) {
