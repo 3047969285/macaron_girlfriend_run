@@ -39,6 +39,7 @@ import 'package:macaron_girlfriend_run/data/quiet_firefly.dart';
 import 'package:macaron_girlfriend_run/data/quiet_hall.dart';
 import 'package:macaron_girlfriend_run/data/quiet_comet.dart';
 import 'package:macaron_girlfriend_run/data/quiet_nap.dart';
+import 'package:macaron_girlfriend_run/data/quiet_whisper.dart';
 import 'package:macaron_girlfriend_run/data/quiet_moon_bridge.dart';
 import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
@@ -364,6 +365,9 @@ class LevelCatalog {
     }
     if (world == 5 && level == 1) {
       // 折页屋的台面要保留长跳、蹲降和上层柜子的净空。
+      return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
+    }
+    if (world == 3 && level == 8) {
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
     if (world == 3 && level == 7) {
@@ -786,6 +790,10 @@ class LevelCatalog {
       return [for (final row in grid) row.join()];
     }
 
+    if (world == 3 && level == 8) {
+      QuietWhisper.build(grid);
+      return [for (final row in grid) row.join()];
+    }
     if (world == 3 && level == 7) {
       QuietNap.build(grid);
       return [for (final row in grid) row.join()];
@@ -3310,69 +3318,6 @@ class LevelCatalog {
   static void _worldTaroStar(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 8: // 耳语之桥 — 副歌C：耳语般强度
-        _platform(g, 6, ground - 3, 4);
-        _coin(g, 7, ground - 4);
-        _coin(g, 8, ground - 4);
-        _put(g, 9, ground - 3, '?');
-        _gap(g, 16, 3);
-        _enemy(g, 24, ground);
-        _put(g, 30, ground, 'S');
-        _platform(g, 36, ground - 4, 3);
-        _put(g, 37, ground - 4, 'M');
-        _platform(g, 46, ground - 2, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 47 + i, ground - 3);
-        }
-        _gap(g, 56, 2);
-        _enemy(g, 64, ground);
-        _platform(g, 70, ground - 3, 4);
-        _coin(g, 71, ground - 4);
-        _coin(g, 72, ground - 4);
-        _put(g, 80, ground, 'S');
-        _platform(g, 86, ground - 4, 3);
-        _put(g, 87, ground - 5, 'H');
-        _gap(g, 94, 3);
-        _platform(g, 100, ground - 2, 5);
-        _put(g, 102, ground - 2, '?');
-        _coin(g, 103, ground - 3);
-        _enemy(g, 112, ground);
-        _put(g, 118, ground, 'S');
-        _platform(g, 124, ground - 3, 4);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 124 + i, ground - 4);
-        }
-        _gap(g, 134, 2);
-        _platform(g, 140, ground - 4, 3);
-        _put(g, 141, ground - 4, 'M');
-        _enemy(g, 150, ground);
-        _platform(g, 156, ground - 1, 5);
-        _coin(g, 157, ground - 2);
-        _coin(g, 158, ground - 2);
-        _gap(g, 168, 3);
-        _put(g, 176, ground, 'S');
-        _platform(g, 182, ground - 3, 4);
-        _coin(g, 183, ground - 4);
-        _coin(g, 184, ground - 4);
-        _put(g, 185, ground - 3, '?');
-        _enemy(g, 194, ground);
-        _platform(g, 200, ground - 2, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 201 + i, ground - 3);
-        }
-        _gap(g, 212, 2);
-        _put(g, 220, ground, 'S');
-        _platform(g, 226, ground - 4, 3);
-        _put(g, 227, ground - 5, 'H');
-        _enemy(g, 236, ground);
-        _platform(g, 242, ground - 2, 4);
-        _coin(g, 243, ground - 3);
-        _coin(g, 244, ground - 3);
-        _gap(g, 254, 3);
-        _platform(g, 260, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 261 + i, ground - 4);
-        }
       case 9: // 星尘之巅 — 高潮
         _platform(g, 6, ground - 3, 4);
         for (var i = 0; i < 3; i++) {

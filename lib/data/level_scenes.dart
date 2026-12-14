@@ -489,6 +489,12 @@ class LevelScenes {
       banned.fillRange(106, 115, true);
       banned.fillRange(163, 171, true);
     }
+    if (world == 3 && level == 8) {
+      banned.fillRange(4, 25, true);
+      banned.fillRange(76, 137, true);
+      banned.fillRange(176, 187, true);
+
+    }
     if (world == 3 && level == 7) {
       banned.fillRange(29, 43, true);
       banned.fillRange(64, 82, true);

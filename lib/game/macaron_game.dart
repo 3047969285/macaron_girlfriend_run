@@ -64,6 +64,7 @@ import 'package:macaron_girlfriend_run/data/quiet_firefly.dart';
 import 'package:macaron_girlfriend_run/data/quiet_hall.dart';
 import 'package:macaron_girlfriend_run/data/quiet_comet.dart';
 import 'package:macaron_girlfriend_run/data/quiet_nap.dart';
+import 'package:macaron_girlfriend_run/data/quiet_whisper.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/game/effects/fx_layer.dart';
 import 'package:macaron_girlfriend_run/game/effects/score_candy_burst.dart';
@@ -95,6 +96,7 @@ import 'package:macaron_girlfriend_run/game/render/quiet_moon_bridge_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_hall_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_comet_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_nap_art.dart';
+import 'package:macaron_girlfriend_run/game/render/quiet_whisper_art.dart';
 import 'package:macaron_girlfriend_run/game/render/song_backdrop.dart';
 import 'package:macaron_girlfriend_run/game/visual_frame_pacing.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
@@ -200,6 +202,8 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   QuietHallRoost? _hallRoost;
   CometStride? _cometStride;
   NapCloud? _napCloud;
+  QuietWhisperBells? _whisperBells;
+  SoftEnemy? _whisperGuard;
   Vector2? _quietSpringPoint;
   DawnTideSurge? _dawnTide;
   DawnSunMirrors? _sunMirrors;
@@ -387,6 +391,8 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     _quietBud = null;
     _hallRoost = null;
     _flowerWatcher = null;
+    _whisperGuard = null;
+    _whisperBells = null;
     _quietSpringPoint = null;
     _veilWind = null;
     _caughtVeilWind = false;
@@ -508,6 +514,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
                 x == SuyanFlowerField.watcher &&
                 enemies.length > count) {
               _flowerWatcher = enemies.last;
+            } else if (worldIndex == 3 && levelIndex == 8 &&
+                x == QuietWhisper.sentry && enemies.length > count) {
+              _whisperGuard = enemies.last;
             }
             break;
           case 'G':
@@ -677,6 +686,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       _mirrorBalance = MirrorBalancePair(west, east);
       stagePlatforms.addAll([west, east]);
     }
+    if (_whisperGuard case final guard?) {
+      final bells = QuietWhisperBells(guard.y);
+      _whisperBells = bells;
+      world.add(bells);
+    }
     _collectStagePlatforms(tile);
     if (worldIndex == 3 && levelIndex == 5) {
       final roost = QuietHallRoost(
@@ -829,6 +843,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       ],
     };
     final detour = switch ((worldIndex, levelIndex)) {
+      (3, 8) => const [
+        (BonusKind.gum, 39, 4),
+        (BonusKind.superman, 193, 6),
+        (BonusKind.plane, 301, 6),
+      ],
       (3, 7) => const [
         (BonusKind.gum, 17, 4),
         (BonusKind.superman, 211, 7),
@@ -1154,7 +1173,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         worldIndex == 0 &&
         levelIndex == 7 &&
         px == SuyanFlowerField.watcher * tile;
-    final (patrolLeftX, patrolRightX) = suspended || mazeWeight || flowerWatch
+    final whispers = worldIndex == 3 && levelIndex == 8 &&
+        kind == EnemyKind.walker && px == QuietWhisper.sentry * tile;
+    final (patrolLeftX, patrolRightX) = whispers
+        ? (px + .1 * tile, px + .87 * tile)
+        : suspended || mazeWeight || flowerWatch
         ? (px + .36 * tile, px + .64 * tile)
         : EnemyPatrol.boundsFor(level: level, spawnX: px, kind: kind);
     enemies.add(
@@ -1970,6 +1993,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.position.y <= (level.height - 4) * tile + 5) {
       return '等叶台亮，再跳过去';
     }
+    if (_whisperBells case final bells?
+        when col >= QuietWhisper.sender - 6 && col <= QuietWhisper.sentry &&
+            player.y <= bells.y + 15) {
+      return bells.received ? '对面听到了，向前跳' : '向铃发射，等怪物转身';
+    }
     if (_napCloud case final cloud?
         when player.position.y <= (level.height - 5) * tile) {
       if (cloud.state == NapCloudState.sleeping &&
@@ -2118,6 +2146,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     // 真暂停 / 结算：冻结实体（怪、Boss、粒子、玩家计时）
     if (userPaused || _finished) {
       return;
+    }
+    if (_whisperGuard case final guard?) {
+      guard.distractionX = _whisperBells?.diversionX ??
+          (guard.x > guard.rightBound
+              ? (QuietWhisper.sentry + .5) * GameConstants.tileSize
+              : null);
     }
     for (final enemy in enemies) {
       final obscured = identical(enemy, _flowerWatcher) && _inFlowerShadow;
@@ -3946,6 +3980,13 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         }
         if (shot.spent) continue;
       }
+      if (_whisperBells case final bells?
+          when !shot.fromPlant && bells.strike(hitbox)) {
+        shot.consume();
+        AudioService.instance.coin();
+        fx.heroCallout('耳语过桥了', bells.position - Vector2(0, 82));
+        continue;
+      }
       final bud = _quietBud;
       final springPoint = _quietSpringPoint;
       if (bud != null &&
@@ -4133,6 +4174,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
 
   void _afterDeath() {
     _napCloud?.cancelEscort();
+    _whisperBells?.reset();
     _songMagnetTimer = 0;
     _clearEnemyShots();
     _clearEnemyTraps();

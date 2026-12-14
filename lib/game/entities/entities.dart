@@ -48,6 +48,7 @@ import 'package:macaron_girlfriend_run/game/render/quiet_moon_bridge_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_hall_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_comet_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_nap_art.dart';
+import 'package:macaron_girlfriend_run/game/render/quiet_whisper_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_firefly_art.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 
@@ -477,6 +478,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
 
   double? targetX;
   double? targetY;
+  double? distractionX;
   bool _justLanded = true;
   bool _pouncing = false;
   bool _popperAirborne = false;
@@ -558,6 +560,16 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
     }
     _skillCooldown = (_skillCooldown - dt).clamp(0.0, 10.0);
 
+    if (distractionX case final goal?) {
+      _warningTimer = 0;
+      final remaining = goal - x;
+      if (remaining.abs() > .2) {
+        dir = remaining.sign;
+        final step = 238 * dt;
+        x += remaining.clamp(-step, step);
+      }
+      return;
+    }
     if (_warningTimer > 0) {
       _warningTimer = (_warningTimer - dt).clamp(0.0, 2.0);
       if (_warningTimer > 0) {
@@ -1341,6 +1353,10 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
         _walkDistance,
         _warningTimer > 0,
       );
+      return;
+    }
+    if (worldIndex == 3 && levelIndex == 8 && kind == EnemyKind.walker) {
+      QuietWhisperArt.drawVisitor(canvas, dir, math.sin(_walkDistance * .11) * 1.7);
       return;
     }
     if (_napVisitor) {
