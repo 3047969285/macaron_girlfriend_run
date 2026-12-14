@@ -51,9 +51,11 @@ class PhoneRun {
     bool duck = false,
     double settle = 0,
     bool walk = false,
+    bool left = false,
   }) async {
-    await _wheel.moveTo(_origin + Offset(walk ? 16 : 60, 0));
-    expect(game.rightPressed, isTrue);
+    final reach = walk ? 16.0 : 60.0;
+    await _wheel.moveTo(_origin + Offset(left ? -reach : reach, 0));
+    expect(left ? game.leftPressed : game.rightPressed, isTrue);
     expect(game.runPressed, !walk);
     final held = (jump || duck)
         ? await tester.startGesture(
@@ -64,7 +66,9 @@ class PhoneRun {
       var i = 0;
       i < hz * 8 &&
           !game.player.reachedGoal &&
-          game.player.position.x < column * GameConstants.tileSize;
+          (left
+              ? game.player.position.x > column * GameConstants.tileSize
+              : game.player.position.x < column * GameConstants.tileSize);
       i++
     ) {
       game.update(1 / hz);
@@ -102,13 +106,13 @@ class PhoneRun {
     );
   }
 
-  Future<void> cast() async {
+  Future<void> cast({bool left = false}) async {
     final skill = game.songTheme.signatureSkill;
     final pointer = await tester.startGesture(
       tester.getCenter(find.text(skill.shortLabel).hitTestable()),
     );
     expect(game.cooldownRatioOf(skill), greaterThan(0));
-    expect(game.rightPressed, isTrue);
+    expect(left ? game.leftPressed : game.rightPressed, isTrue);
     await pointer.up();
     game.update(1 / hz);
   }

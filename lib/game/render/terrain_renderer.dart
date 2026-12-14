@@ -12,6 +12,7 @@ import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/level_scenes.dart';
 import 'package:macaron_girlfriend_run/data/lyric_world.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
+import 'package:macaron_girlfriend_run/game/render/lost_lantern_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_horse_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 
@@ -340,6 +341,9 @@ class TerrainRenderer extends PositionComponent {
     } else if (worldIndex == 1 &&
         sceneSeed == GameConstants.sceneSeedFor(1, 0)) {
       WhiteHorseArt.drawPasses(canvas, groundY - GameConstants.tileSize);
+    } else if (worldIndex == 5 &&
+        sceneSeed == GameConstants.sceneSeedFor(5, 0)) {
+      LostLanternArt.drawTrail(canvas, groundY - GameConstants.tileSize);
     }
     final rows = <(double, bool, bool), List<Rect>>{};
     for (final tile in solids) {

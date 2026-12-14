@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/level_names.dart';
 import 'package:macaron_girlfriend_run/data/level_scenes.dart';
+import 'package:macaron_girlfriend_run/data/lost_opening.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 
@@ -270,7 +271,7 @@ class LevelCatalog {
   /// 通向一座空中岛屿（糖果弧线、生命心、能量马卡龙，岛上形状随世界不同）。
   /// 地面关卡本身一格都不动，只是整体下移 [skyRows] 行；找不到空地时不加。
   static List<String> _addSkyLayer(List<String> rows, int world, int level) {
-    if ((world <= 1 && level == 0) ||
+    if (((world <= 1 || world == 5) && level == 0) ||
         level == GameConstants.levelsPerWorld - 1) {
       // 手作分岔已有完整上层路线，不能再向中间插入随机弹簧岛。
       return rows;
@@ -457,6 +458,11 @@ class LevelCatalog {
 
     if (world == 1 && level == 0) {
       _buildWhiteHorseOpening(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 5 && level == 0) {
+      LostOpening.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -4944,59 +4950,6 @@ class LevelCatalog {
   static void _worldRoseCastle(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 0: // 迷途门廊 — 前奏：迷失入口，哥特门廊
-        _platform(g, 6, ground - 1, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 7 + i, ground - 2);
-        }
-        _platform(g, 18, ground - 2, 3);
-        _put(g, 19, ground - 2, '?');
-        _enemy(g, 28, ground);
-        _platform(g, 36, ground - 3, 4);
-        _coin(g, 37, ground - 4);
-        _coin(g, 38, ground - 4);
-        _gap(g, 46, 2);
-        _platform(g, 52, ground - 1, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 53 + i, ground - 2);
-        }
-        _put(g, 62, ground, 'S');
-        _platform(g, 68, ground - 3, 3);
-        _put(g, 69, ground - 3, 'M');
-        _enemy(g, 78, ground);
-        _platform(g, 86, ground - 2, 4);
-        _coin(g, 87, ground - 3);
-        _coin(g, 88, ground - 3);
-        _platform(g, 98, ground - 1, 5);
-        _put(g, 100, ground - 1, '?');
-        _gap(g, 108, 2);
-        _platform(g, 114, ground - 3, 3);
-        _coin(g, 115, ground - 4);
-        _enemy(g, 124, ground);
-        _platform(g, 132, ground - 2, 4);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 133 + i, ground - 3);
-        }
-        _put(g, 142, ground, 'S');
-        _platform(g, 148, ground - 4, 3);
-        _put(g, 149, ground - 5, 'H');
-        _platform(g, 160, ground - 1, 5);
-        _coin(g, 161, ground - 2);
-        _coin(g, 162, ground - 2);
-        _enemy(g, 174, ground);
-        _platform(g, 182, ground - 3, 4);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 182 + i, ground - 4);
-        }
-        _platform(g, 196, ground - 2, 3);
-        _coin(g, 197, ground - 3);
-        _gap(g, 206, 2);
-        _platform(g, 212, ground - 1, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 213 + i, ground - 2);
-        }
-        _platform(g, 224, ground - 3, 3);
-        _put(g, 225, ground - 3, '?');
       case 1: // 回旋台阶 — 主歌A：螺旋上升
         _platform(g, 6, ground - 2, 4);
         _coin(g, 7, ground - 3);

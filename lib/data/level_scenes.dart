@@ -285,6 +285,11 @@ class LevelScenes {
       banned.fillRange(37, 71, true);
       // 灯关的震波靠起跳躲避，两边都不能在玩家的跳跃弧线上补砖。
       banned.fillRange(116, 133, true);
+    } else if (world == 5 && level == 0) {
+      // 糖线按最近实台吸附。保留去程、折返和渡口的净空，避免新砖截走糖线。
+      banned.fillRange(9, 31, true);
+      banned.fillRange(100, 119, true);
+      banned.fillRange(153, 182, true);
     }
     for (var r = 0; r < g; r++) {
       for (var c = 0; c < w; c++) {

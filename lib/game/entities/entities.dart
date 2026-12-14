@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/game/render/suyan_enemy_art.dart';
+import 'package:macaron_girlfriend_run/game/render/lost_lantern_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_horse_art.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'dart:math' as math;
@@ -288,6 +289,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   final int? worldIndex;
   final int? levelIndex;
   bool get _suyanArt => SuyanEnemyArt.applies(worldIndex, levelIndex, kind);
+  late final _lostArt = worldIndex == 5 && levelIndex == 0;
   late final _whiteHorseArt = WhiteHorseArt.applies(
     worldIndex,
     levelIndex,
@@ -640,7 +642,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
     if (_flash > 0 && (_flash * 18).floor().isOdd) {
       return;
     }
-    final squash = _suyanArt || _whiteHorseArt ? 1.0 : visualSquash;
+    final squash = _suyanArt || _whiteHorseArt || _lostArt ? 1.0 : visualSquash;
     canvas.save();
     canvas.translate(size.x / 2, size.y);
     // 落地阴影：飞行、弹跳时留在地面上，和人物的阴影一致。
@@ -878,8 +880,11 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
       );
       return;
     }
-    if (_whiteHorseArt) {
-      WhiteHorseArt.drawEnemy(
+    if (_whiteHorseArt || _lostArt) {
+      final drawEnemy = _lostArt
+          ? LostLanternArt.drawEnemy
+          : WhiteHorseArt.drawEnemy;
+      drawEnemy(
         canvas,
         kind: kind,
         hitSize: size.toSize(),
