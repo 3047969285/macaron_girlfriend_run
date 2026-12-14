@@ -798,6 +798,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     world.add(
       TerrainRenderer(
         solids: terrain,
+        isSongDepth: levelIndex == GameConstants.depthLevelIndex,
         extendCameraEdges: enableWiderMapCamera,
         enableSyncedLyrics: enableSyncedLyrics,
         worldIndex: worldIndex,

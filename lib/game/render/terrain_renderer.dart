@@ -98,6 +98,7 @@ class TerrainRenderer extends PositionComponent {
     required this.groundY,
     required this.sceneSeed,
     this.worldIndex,
+    this.isSongDepth = false,
     this.enableSyncedLyrics = false,
     this.extendCameraEdges = false,
     this.lyricChapter,
@@ -111,6 +112,7 @@ class TerrainRenderer extends PositionComponent {
   final double groundY;
   final int sceneSeed;
   final int? worldIndex;
+  final bool isSongDepth;
   final bool enableSyncedLyrics;
   final bool extendCameraEdges;
   static const double _edgeScenery = 2400;
@@ -550,10 +552,10 @@ class TerrainRenderer extends PositionComponent {
     if (worldIndex == 0 && sceneSeed == GameConstants.sceneSeedFor(0, 6)) {
       SuyanLightBridgeArt.drawBridge(canvas, groundY - GameConstants.tileSize);
     }
-    if (worldIndex == 3 && sceneSeed == GameConstants.sceneSeedFor(3, GameConstants.depthLevelIndex)) {
+    if (isSongDepth && worldIndex == 3) {
       QuietDepthGardenArt.draw(canvas);
     }
-    if (worldIndex == 3 && sceneSeed == GameConstants.sceneSeedFor(3, 10)) {
+    if (!isSongDepth && worldIndex == 3 && sceneSeed == GameConstants.sceneSeedFor(3, 10)) {
       QuietThroneArt.draw(canvas, groundY - GameConstants.tileSize, mapWidth / 2);
     }
     if (worldIndex == 3 && sceneSeed == GameConstants.sceneSeedFor(3, 9)) {
