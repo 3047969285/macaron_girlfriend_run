@@ -65,6 +65,7 @@ class GirlfriendPlayer extends PositionComponent {
   final HeroPoseAnimator spriteAnimator = HeroPoseAnimator()
     ..advance(HeroPose.stand, 0);
   double? _lastSpriteX;
+  LumeiAnimator? _lumeiAnimator;
 
   void plantFired({required bool toRight}) {
     plantFacingRight = toRight;
@@ -146,6 +147,7 @@ class GirlfriendPlayer extends PositionComponent {
     plantBuddyActive = false;
     plantFacingRight = facingRight;
     _plantShotTimer = 0;
+    _lumeiAnimator = null;
     invincibleTimer = GameConstants.invincibleDuration;
   }
 
@@ -169,12 +171,21 @@ class GirlfriendPlayer extends PositionComponent {
     final lastX = _lastSpriteX ?? position.x;
     final dx = position.x - lastX;
     _lastSpriteX = position.x;
-    final running = velocity.x.abs() > 10 && visuallyGrounded && !ducking;
-    spriteAnimator.move(
-      dx.abs() <= HeroPoseAnimator.strideLength * 4 ? dx : 0,
-      dt,
-      running: running,
-    );
+    final grounded = visuallyGrounded;
+    final running = velocity.x.abs() > 10 && grounded && !ducking;
+    final stepDistance = dx.abs() <= HeroPoseAnimator.strideLength * 4
+        ? dx
+        : 0.0;
+    if (role == PlayerRole.lumei) {
+      (_lumeiAnimator ??= LumeiAnimator()).advance(
+        dt: dt,
+        distance: stepDistance,
+        grounded: grounded,
+        running: running && !isDriving && !ridingWhiteHorse,
+        facingRight: facingRight,
+      );
+    }
+    spriteAnimator.move(stepDistance, dt, running: running);
     final pose = ducking
         ? HeroPose.duck
         : pounding || (!visuallyGrounded && velocity.y > 90 && !skillDashing)
@@ -265,8 +276,11 @@ class GirlfriendPlayer extends PositionComponent {
     canvas.translate(size.x / 2, size.y + visualLift);
     canvas.scale(facingRight ? 1.0 : -1.0, 1.0);
     canvas.scale(squash, stretch);
-    canvas.translate(0, bodyBob);
-    canvas.rotate(bodyLean);
+    // 噜妹有脚底固定的局部形变，避免再叠加长腿角色的整身摆动。
+    if (role != PlayerRole.lumei) {
+      canvas.translate(0, bodyBob);
+      canvas.rotate(bodyLean);
+    }
 
     if (skillDashing) {
       final pulse = math.sin(_anim * 1.4) * 2;
@@ -346,10 +360,14 @@ class GirlfriendPlayer extends PositionComponent {
       }
       LumeiArt.draw(
         canvas,
-        phase: _anim,
-        running: running,
-        airborne: rising || falling,
-        blink: _anim % 5.4 > 5.26,
+        pose: isDriving || ridingWhiteHorse || flying || ducking
+            ? const LumeiPose(LumeiAction.idle)
+            : (_lumeiAnimator ??= LumeiAnimator()).pose(
+                grounded: grounded,
+                velocityY: velocity.y,
+                stride: running,
+              ),
+        blink: _eyesClosed,
       );
       if (cosmeticId != 'pea_buddy' && cosmeticId != 'sunflower_buddy') {
         _drawCosmetic(canvas);
