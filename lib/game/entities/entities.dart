@@ -1,3 +1,4 @@
+import 'package:macaron_girlfriend_run/game/render/dawn_slip_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_dike_art.dart';
 import 'package:macaron_girlfriend_run/game/entities/canyon_mirror_gate.dart';
 import 'package:macaron_girlfriend_run/game/render/white_spiral_art.dart';
@@ -341,6 +342,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   late final _lostArt = worldIndex == 5 && levelIndex == 0;
   late final _dawnArt = DawnArt.applies(worldIndex, levelIndex, kind);
   late final _dawnWorkshop = DawnAlarmArt.applies(worldIndex, levelIndex, kind);
+  bool get _slipVisitor => worldIndex == 4 && levelIndex == 6;
   bool get _dikeVisitor => worldIndex == 4 && levelIndex == 5;
   bool get _dewVisitor => worldIndex == 4 && levelIndex == 4;
   late final _sunVisitor = DawnSunArt.applies(worldIndex, levelIndex, kind);
@@ -787,6 +789,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
             _sunVisitor ||
             _dewVisitor ||
             _dikeVisitor ||
+            _slipVisitor ||
             _whiteManeCave ||
             _whiteReins ||
             _riverVisitor ||
@@ -1324,6 +1327,10 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
         _walkDistance,
         _warningTimer > 0,
       );
+      return;
+    }
+    if (_slipVisitor) {
+      DawnSlipArt.drawVisitor(canvas, kind, size.toSize(), _wobble);
       return;
     }
     if (_dikeVisitor) {

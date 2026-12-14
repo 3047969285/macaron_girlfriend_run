@@ -1,3 +1,5 @@
+import 'package:macaron_girlfriend_run/game/render/dawn_slip_art.dart';
+import 'package:macaron_girlfriend_run/data/dawn_slip_course.dart';
 import 'package:macaron_girlfriend_run/game/entities/canyon_mirror_gate.dart';
 import 'package:macaron_girlfriend_run/data/white_spiral_course.dart';
 import 'package:macaron_girlfriend_run/game/render/white_spiral_art.dart';
@@ -173,6 +175,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   Vector2? _quietSpringPoint;
   DawnTideSurge? _dawnTide;
   DawnSunMirrors? _sunMirrors;
+  StagePlatform? _seaSlide;
   GoalFlag? goal;
   MacaronBoss? boss;
   late FxLayer fx;
@@ -853,6 +856,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 13, 4),
         (BonusKind.superman, 89, 8),
         (BonusKind.plane, 195, 5),
+      ],
+      (4, 6) => const [
+        (BonusKind.gum, 8, 3),
+        (BonusKind.superman, 151, 7),
+        (BonusKind.plane, 227, 5),
       ],
       (4, 5) => const [
         (BonusKind.gum, 8, 3),
@@ -1679,6 +1687,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       if (rise >= 235) return '向左跳上高台';
       return '连跳向上，或沿街走';
     }
+    if (_seaSlide case final slide? when col >= 50 && col < 73) {
+      return player.y <= slide.y + 3 ? '蹲下稳住，再跳上岸' : '走沙路，或跳上海风滑道';
+    }
     if (_sunMirrors case final mirrors?
         when dir > 0 && mirrors.litCount < DawnSunCourse.mirrors.length) {
       for (final (i, (x, _)) in DawnSunCourse.mirrors.indexed) {
@@ -1967,6 +1978,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         lowering: wasStandingOnLift && (duckPressed || downPressed),
         nudge: nudge,
       );
+      if (identical(platform, _seaSlide) && !duckPressed && !downPressed) {
+        platform.carriedDx = DawnSlipCourse.drift * clampedDt;
+      }
       if (wasStandingOnLift) {
         player.position.y += platform.carriedDy;
       }
@@ -2450,11 +2464,13 @@ class MacaronGame extends FlameGame with VisualFramePacing {
             (marker == QuietFirefly.amber || marker == QuietFirefly.jade);
         final dew =
             worldIndex == 0 && levelIndex == 4 && marker == SuyanDew.marker;
+        final seaSlide = worldIndex == 4 && levelIndex == 6 && marker == 'j';
         final mirrorSpan = worldIndex == 2 && levelIndex == 5 && marker == 'q';
         final petal = _petalBridge;
         final petalLeaf = petal != null && marker == 'p';
         final cometTrack = _cometStride != null && marker == QuietComet.marker;
         if (!cometTrack &&
+            !seaSlide &&
             !mirrorSpan &&
             !petalLeaf &&
             !lampNiche &&
@@ -2487,6 +2503,17 @@ class MacaronGame extends FlameGame with VisualFramePacing {
               tiles: x - start,
             ),
           );
+          continue;
+        }
+        if (seaSlide) {
+          final platform = StagePlatform(
+            position: Vector2(start * tile, y * tile),
+            tiles: x - start,
+            kind: StagePlatformKind.oneWay,
+            paintSurface: DawnSlipArt.drawBoard,
+          );
+          _seaSlide = platform;
+          stagePlatforms.add(platform);
           continue;
         }
         final kind = switch (marker) {
