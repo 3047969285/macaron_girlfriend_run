@@ -123,8 +123,9 @@ Future<void> _descend(_Touch touch, int from, {double? stopAt}) async {
     if (stopAt == null && touch.on(nextRow)) return;
     if (stopAt != null &&
         (touch.on(row) || touch.on(row - 1)) &&
-        (column - target).abs() < .4)
+        (column - target).abs() < .4) {
       return;
+    }
     final distance = target - column;
     if (touch.on(row) && frame >= jumpUntil && !game.jumpHeld) {
       final avoidGum =
