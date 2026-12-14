@@ -271,6 +271,11 @@ class LevelCatalog {
   /// 通向一座空中岛屿（糖果弧线、生命心、能量马卡龙，岛上形状随世界不同）。
   /// 地面关卡本身一格都不动，只是整体下移 [skyRows] 行；找不到空地时不加。
   static List<String> _addSkyLayer(List<String> rows, int world, int level) {
+    if (world == 4 && level == 0) {
+      // 站梯最高接近八格，再起跳仍要留出完整人物和镜头的高度。
+      // 只加净空，不向车顶插入程序生成的弹簧岛。
+      return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
+    }
     if (((world <= 1 || world == 5) && level == 0) ||
         level == GameConstants.levelsPerWorld - 1) {
       // 手作分岔已有完整上层路线，不能再向中间插入随机弹簧岛。
@@ -458,6 +463,11 @@ class LevelCatalog {
 
     if (world == 1 && level == 0) {
       _buildWhiteHorseOpening(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 4 && level == 0) {
+      _buildDawnOpening(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -4313,6 +4323,65 @@ class LevelCatalog {
         _put(g, 96, ground, 'S');
         _platform(g, 102, ground - 4, 3);
         _put(g, 103, ground - 5, 'H');
+    }
+  }
+
+  /// 《5点20AM》破晓海岸。晨班车的车顶本身就是往返台，车身与轨道共用坐标。
+  static const dawnTrain = (start: 71, length: 13, rise: 6);
+
+  static void _buildDawnOpening(List<List<String>> grid) {
+    final g = grid.length - 3;
+    for (final x in [32, 48, 101, 122, 147, 165, 192, 205]) {
+      grid[g][x] = 'K';
+    }
+    // 钟楼未亮：双铃守卫可用本曲的下砸一次破壳，也能跳过。
+    grid[g - 2].fillRange(7, 16, 'U');
+    grid[g - 3][9] = 'N';
+    grid[g][25] = 'L';
+    _gap(grid, 39, 2);
+
+    // 赶晨班车：X → U → O 是原曲的三拍。趁碎台没塌跃上站梯，
+    // 再跳到车顶。八枚标记全部落在列车往返两端的交集，任何相位都能收齐。
+    grid[g - 3].fillRange(55, 59, 'X');
+    grid[g - 3].fillRange(60, 63, 'U');
+    grid[g - 3].fillRange(66, 68, 'O');
+    grid[g - 6].fillRange(61, 68, 'I');
+    final car = dawnTrain;
+    grid[g + 1 - car.rise].fillRange(car.start, car.start + car.length, 'O');
+    final lights = car.start + 2;
+    for (var i = 0; i < SongWorldTheme.rewardInterval; i++) {
+      _coin(grid, lights + i, g - car.rise);
+    }
+    grid[g - 6].fillRange(86, 93, 'X');
+
+    // 错过列车也不折返：走拱廊，蹲过站台拿心，出口看滚轮蓄力后跳或砸。
+    grid[g - 2].fillRange(73, 79, 'D');
+    grid[g][76] = 'H';
+    grid[g][89] = 'Y';
+
+    // 离站后的街道：穿过俯冲线、跳开钟摆震波，踏过潮沟再回到终点站。
+    grid[g][112] = 'A';
+    grid[g - 2].fillRange(124, 132, 'U');
+    grid[g - 3][126] = 'W';
+    grid[g][140] = 'J';
+    grid[g - 2].fillRange(149, 154, 'U');
+    grid[g - 3][151] = 'S';
+    grid[g][160] = 'T';
+    _gap(grid, 170, 1);
+    grid[g][182] = 'G';
+    grid[g - 2].fillRange(190, 197, 'U');
+    grid[g - 3][191] = 'V';
+    _gap(grid, 199, 2);
+
+    for (final x in [
+      5, 8, 11, 14, 17, 20, 29, 31, 35, 43, 46, 50, 53, 62, 67, 70,
+      74, 78, 83, 96, 99, 105, 110, 116, 119, 125, 128, 131, 134, 145,
+      149, 152, 155, 164, 167, 174, 177, 189, 193, 196, 203, 206, 208,
+    ]) {
+      _coin(grid, x, g);
+    }
+    for (final x in [39, 40, 170, 199, 200]) {
+      _coin(grid, x, g - 3);
     }
   }
 

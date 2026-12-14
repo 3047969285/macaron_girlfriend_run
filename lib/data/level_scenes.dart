@@ -285,6 +285,11 @@ class LevelScenes {
       banned.fillRange(37, 71, true);
       // 灯关的震波靠起跳躲避，两边都不能在玩家的跳跃弧线上补砖。
       banned.fillRange(116, 133, true);
+    } else if (world == 4 && level == 0) {
+      // 从起跳标记到下车落地留整段净空，随机砖不能截断两层之间的跳跃。
+      banned.fillRange(48, 101, true);
+      // 保持末班站的两件自选道具可从支路抵达。
+      banned.fillRange(188, 198, true);
     } else if (world == 5 && level == 0) {
       // 糖线按最近实台吸附。保留去程、折返和渡口的净空，避免新砖截走糖线。
       banned.fillRange(9, 31, true);
