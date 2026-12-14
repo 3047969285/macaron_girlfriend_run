@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:macaron_girlfriend_run/data/game_models.dart';
+import 'package:macaron_girlfriend_run/data/lost_seam.dart';
 import 'package:macaron_girlfriend_run/data/lyric_world.dart';
 import 'package:macaron_girlfriend_run/data/mist_rail_course.dart';
 import 'package:macaron_girlfriend_run/data/reflection_fountain.dart';
@@ -333,6 +334,11 @@ class LevelScenes {
       banned.fillRange(9, 31, true);
       banned.fillRange(100, 119, true);
       banned.fillRange(153, 182, true);
+    }
+    if (world == 5 && level == 2) {
+      for (final (from, to) in LostSeam.clearSections) {
+        banned.fillRange(from, to, true);
+      }
     }
     if (world == 3 && level == 0) {
       // 保留缓步引花的视线、渡台的完整行程，以及终点相拥的花瓣轮廓。

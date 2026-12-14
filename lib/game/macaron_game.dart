@@ -16,6 +16,7 @@ import 'package:macaron_girlfriend_run/data/white_mane_cave.dart';
 import 'package:macaron_girlfriend_run/data/white_rein_pasture.dart';
 import 'package:macaron_girlfriend_run/data/lost_turn.dart';
 import 'package:macaron_girlfriend_run/data/mist_rail_course.dart';
+import 'package:macaron_girlfriend_run/data/lost_seam.dart';
 import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
 import 'package:macaron_girlfriend_run/data/quiet_cloud.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
@@ -33,6 +34,7 @@ import 'package:macaron_girlfriend_run/game/render/white_rein_art.dart';
 import 'package:macaron_girlfriend_run/game/render/terrain_renderer.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_slope_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_turn_art.dart';
+import 'package:macaron_girlfriend_run/game/render/lost_seam_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_steps_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_cloud_art.dart';
 import 'package:macaron_girlfriend_run/game/render/song_backdrop.dart';
@@ -660,6 +662,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 12, 4),
         (BonusKind.superman, 145, 7),
         (BonusKind.plane, 223, 5),
+      ],
+      (5, 2) => const [
+        (BonusKind.gum, 17, 5),
+        (BonusKind.superman, 126, 5),
+        (BonusKind.plane, 217, 8),
       ],
       (3, 1) => const [
         (BonusKind.gum, 13, 4),
@@ -2030,6 +2037,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
                 ? DawnArt.train
                 : worldIndex == 1 && levelIndex == 2
                 ? WhiteReinArt.deckAt(start)
+                : worldIndex == 5 &&
+                      levelIndex == 2 &&
+                      marker == 'X' &&
+                      start == LostSeam.seam.$1
+                ? LostSeamArt.strands
                 : null,
           ),
         );

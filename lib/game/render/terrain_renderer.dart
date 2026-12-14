@@ -16,6 +16,7 @@ import 'package:macaron_girlfriend_run/game/render/reflection_fountain_art.dart'
 import 'package:macaron_girlfriend_run/game/render/mist_rail_art.dart';
 import 'package:macaron_girlfriend_run/game/render/reflection_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_lantern_art.dart';
+import 'package:macaron_girlfriend_run/game/render/lost_seam_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_turn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_alarm_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_bay_art.dart';
@@ -401,6 +402,9 @@ class TerrainRenderer extends PositionComponent {
     }
     if (worldIndex == 5 && sceneSeed == GameConstants.sceneSeedFor(5, 1)) {
       LostTurnArt.drawCourse(canvas, groundY - GameConstants.tileSize);
+    }
+    if (worldIndex == 5 && sceneSeed == GameConstants.sceneSeedFor(5, 2)) {
+      LostSeamArt.drawScenery(canvas, groundY - GameConstants.tileSize);
     }
     if (worldIndex == 3 && sceneSeed == GameConstants.sceneSeedFor(3, 0)) {
       QuietGardenArt.drawOpening(canvas, groundY - GameConstants.tileSize);
