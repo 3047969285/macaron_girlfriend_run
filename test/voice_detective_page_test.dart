@@ -33,6 +33,7 @@ class _DetectiveAudio implements AudioService {
     int levelIndex = 0,
     bool boss = false,
     Object? owner,
+    bool rememberPosition = true,
   }) async {
     world = worldIndex;
     this.owner = owner;
