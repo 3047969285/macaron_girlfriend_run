@@ -590,6 +590,8 @@ class TerrainRenderer extends PositionComponent {
     }
     if (worldIndex == 1 && sceneSeed == GameConstants.sceneSeedFor(1, 8)) {
       WhiteMeadowArt.drawGrassTrim(canvas, groundY - GameConstants.tileSize);
+    } else if (worldIndex == 1 && sceneSeed == GameConstants.sceneSeedFor(1, 9)) {
+      WhiteSnowArt.drawSnowline(canvas, groundY - GameConstants.tileSize);
     }
   }
 

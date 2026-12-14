@@ -104,6 +104,36 @@ abstract final class WhiteSnowArt {
     );
   }
 
+  static void drawSnowline(Canvas canvas, double floor) {
+    // Stone shutters below the tread bind snowy scenery to the actual path.
+    for (final (from, to) in [(0, 41), (42, 94), (96, 128)]) {
+      final edge = Path()..moveTo(from * _tile, floor + 1);
+      for (var x = from; x < to; x++) {
+        final left = x * _tile;
+        edge.quadraticBezierTo(
+          left + 23,
+          floor - (x % 4 + 1) * 1.5,
+          left + _tile,
+          floor + 1,
+        );
+      }
+      edge.lineTo(to * _tile, floor + 13);
+      edge.lineTo(from * _tile, floor + 17);
+      edge.close();
+      canvas.drawPath(edge, _p..color = const Color(0xeef8fafd));
+      for (var x = from; x < to; x += 2) {
+        final ridge = x * _tile + 21;
+        final shard = Path()
+          ..moveTo(ridge, floor + 11)
+          ..lineTo(ridge + 18, floor + 11)
+          ..lineTo(ridge + 11, floor + 27)
+          ..lineTo(ridge + 5, floor + 22)
+          ..close();
+        canvas.drawPath(shard, _p..color = const Color(0xa8a7ccd9));
+      }
+    }
+  }
+
   static void drawBridge(Canvas canvas, Size size, bool lit) {
     final outer = RRect.fromLTRBR(
       0,
