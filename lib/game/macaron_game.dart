@@ -1,3 +1,4 @@
+import 'package:macaron_girlfriend_run/data/suyan_depth_eaves.dart';
 import 'package:macaron_girlfriend_run/data/dawn_finale_course.dart';
 import 'package:macaron_girlfriend_run/data/answer_court.dart';
 import 'package:macaron_girlfriend_run/game/render/answer_court_art.dart';
@@ -802,6 +803,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         extendCameraEdges: enableWiderMapCamera,
         enableSyncedLyrics: enableSyncedLyrics,
         worldIndex: worldIndex,
+        isSongDepth: level.levelIndex == GameConstants.depthLevelIndex,
         lyricChapter: levelIndex < GameConstants.depthLevelIndex
             ? LyricWorld.chapterFor(worldIndex, levelIndex)
             : null,
@@ -1951,6 +1953,16 @@ class MacaronGame extends FlameGame with VisualFramePacing {
             !rival.dead && (rival.x - player.x).abs() < 12 * tile) {
       final high = player.y < (level.height - 3) * tile;
       return high ? '从高台落下踩头' : '看它跳开，再跳起来踩头';
+    }
+    if (worldIndex == 0 && levelIndex == GameConstants.depthLevelIndex) {
+      if (col >= 23 && col <= 29 && (player.y - LevelCatalog.depthFirstRow * tile).abs() < 4) {
+        return '走下去，或空中二段到粉色台';
+      }
+      if (col >= SuyanDepthEaves.left &&
+          col < SuyanDepthEaves.right &&
+          (player.y - SuyanDepthEaves.row * tile).abs() < 4) {
+        return '右边落回下一层';
+      }
     }
     if (worldIndex == 2 &&
         levelIndex == 10 &&

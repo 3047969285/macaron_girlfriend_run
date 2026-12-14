@@ -1,3 +1,4 @@
+import 'package:macaron_girlfriend_run/game/render/suyan_depth_eaves_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_finale_art.dart';
 import 'package:macaron_girlfriend_run/game/render/answer_court_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_finale_art.dart';
@@ -102,6 +103,7 @@ class TerrainRenderer extends PositionComponent {
     this.enableSyncedLyrics = false,
     this.extendCameraEdges = false,
     this.lyricChapter,
+    this.isSongDepth = false,
     this.scenes = const [],
     this.songTheme,
   }) : super(priority: 0);
@@ -115,6 +117,7 @@ class TerrainRenderer extends PositionComponent {
   final bool isSongDepth;
   final bool enableSyncedLyrics;
   final bool extendCameraEdges;
+  final bool isSongDepth;
   static const double _edgeScenery = 2400;
   final LyricChapter? lyricChapter;
   final List<PlacedScene> scenes;
@@ -442,13 +445,16 @@ class TerrainRenderer extends PositionComponent {
     if (worldIndex == 4 && sceneSeed == GameConstants.sceneSeedFor(4, 8)) {
       DawnSandArt.drawSandworks(canvas, groundY - GameConstants.tileSize);
     }
-    if (worldIndex == 0 && sceneSeed == GameConstants.sceneSeedFor(0, 8)) {
+    if (isSongDepth && worldIndex == 0) {
+      SuyanDepthEavesArt.draw(canvas);
+    } else if (worldIndex == 0 && sceneSeed == GameConstants.sceneSeedFor(0, 8)) {
       PalePhotoArt.drawGallery(canvas, groundY - GameConstants.tileSize);
     } else if (worldIndex == 0 && sceneSeed == GameConstants.sceneSeedFor(0, 9)) {
       SuyanBellArt.drawGallery(canvas, groundY - GameConstants.tileSize);
     } else if (worldIndex == 0 &&
         sceneSeed == GameConstants.sceneSeedFor(0, 10)) {
       SuyanHeartGardenArt.drawGarden(canvas, groundY - GameConstants.tileSize);
+
     }
     if (worldIndex == 1 && sceneSeed == GameConstants.sceneSeedFor(1, 8)) {
       WhiteMeadowArt.drawValley(canvas, groundY - GameConstants.tileSize);
