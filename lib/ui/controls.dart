@@ -71,6 +71,7 @@ class TouchControls extends StatefulWidget {
     this.onVertical,
     this.onShoot,
     this.skillCooldown = 0,
+    this.skillTint = MacaronColors.lilac,
     this.skillLabel = '冲刺',
     this.scale = 1,
   });
@@ -90,6 +91,7 @@ class TouchControls extends StatefulWidget {
   final ValueChanged<int>? onVertical;
   final ValueChanged<bool>? onShoot;
   final double skillCooldown;
+  final Color skillTint;
   final String skillLabel;
   final double scale;
 
@@ -199,7 +201,11 @@ class _TouchControlsState extends State<TouchControls> {
           label: '跳',
           onChanged: widget.onJumpHeld,
           onInteract: widget.onInteract,
-          fill: MacaronColors.blush.withValues(alpha: 0.95),
+          fill: Color.lerp(
+            widget.skillTint,
+            Colors.white,
+            .36,
+          )!.withValues(alpha: .91),
           size: _runSize * s,
         ),
       ),
@@ -224,6 +230,7 @@ class _TouchControlsState extends State<TouchControls> {
             onInteract: widget.onInteract,
             cooldown: widget.skillCooldown,
             label: widget.skillLabel,
+            tint: widget.skillTint,
             size: 58 * s,
           ),
         ),
@@ -559,6 +566,7 @@ class _SkillButton extends StatefulWidget {
   const _SkillButton({
     required this.onPressed,
     required this.cooldown,
+    required this.tint,
     required this.label,
     this.onInteract,
     required this.size,
@@ -567,6 +575,7 @@ class _SkillButton extends StatefulWidget {
   final VoidCallback onPressed;
   final VoidCallback? onInteract;
   final double cooldown;
+  final Color tint;
   final String label;
   final double size;
 
@@ -607,7 +616,11 @@ class _SkillButtonState extends State<_SkillButton> {
             width: widget.size,
             height: widget.size,
             decoration: BoxDecoration(
-              color: MacaronColors.lilac.withValues(alpha: 0.94),
+              color: Color.lerp(
+                widget.tint,
+                Colors.white,
+                .48,
+              )!.withValues(alpha: .94),
               shape: BoxShape.circle,
               border: Border.all(
                 color: Colors.white.withValues(alpha: 0.9),
@@ -633,9 +646,7 @@ class _SkillButtonState extends State<_SkillButton> {
                     backgroundColor: MacaronColors.cocoa.withValues(
                       alpha: 0.12,
                     ),
-                    valueColor: const AlwaysStoppedAnimation<Color>(
-                      MacaronColors.lemon,
-                    ),
+                    valueColor: AlwaysStoppedAnimation<Color>(widget.tint),
                   ),
                 ),
                 Column(

@@ -25,7 +25,7 @@ class InputModeRules {
   static const List<String> touchLines = [
     '推动摇杆移动，推到底加速，「蹲」下蹲',
     '「跳」按住跳更高',
-    '「撞击」冲过去撞开怪',
+    '右侧技能随歌曲变化',
     '看头顶预警再出手',
   ];
 
@@ -33,7 +33,7 @@ class InputModeRules {
   static const List<String> keyboardLines = [
     'A/D 或方向键移动，Shift 跑，S 蹲',
     '空格 / W 跳，长按更高',
-    'J 撞击 · F 射击',
+    'J 歌曲技能 · F 射击',
     'Esc / P 暂停',
   ];
 

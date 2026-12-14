@@ -8,6 +8,7 @@ import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/game/player/girlfriend_player.dart';
+import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 import 'package:macaron_girlfriend_run/ui/controls.dart';
 import 'package:macaron_girlfriend_run/ui/input_mode.dart';
@@ -18,6 +19,13 @@ import 'package:macaron_girlfriend_run/ui/shop_page.dart';
 /// 首页
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
+
+  static (int, int) get playTarget {
+    final target = SaveService.instance.continuePlayTarget();
+    return target.$1 < SongProfile.songs.length
+        ? target
+        : (SongProfile.songs.length - 1, GameConstants.levelsPerWorld - 1);
+  }
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -44,13 +52,8 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _continue() async {
     await AudioService.instance.click();
-    if (!mounted) {
-      return;
-    }
-    final target = SaveService.instance.continuePlayTarget();
-    final pos = target.$1 < SongProfile.songs.length
-        ? target
-        : (SongProfile.songs.length - 1, GameConstants.levelsPerWorld - 1);
+    if (!mounted) return;
+    final pos = HomePage.playTarget;
     await Navigator.push(
       context,
       CupertinoPageRoute<void>(
@@ -70,17 +73,20 @@ class _HomePageState extends State<HomePage> {
     final visibleLevels =
         SongProfile.songs.length * GameConstants.levelsPerWorld;
     final unlockedLevels = (unlocked + 1).clamp(0, visibleLevels);
-    final progress = (unlockedLevels / visibleLevels).clamp(0.0, 1.0);
+    final (world, level) = HomePage.playTarget;
 
     return Scaffold(
       body: LayoutBuilder(
         builder: (context, constraints) {
           final landscape = constraints.maxWidth >= constraints.maxHeight * 1.1;
           final menu = _HomeMenu(
-            progress: progress,
+            level: level,
+            unlocked: unlockedLevels,
+            total: visibleLevels,
+            world: world,
             compact: constraints.maxHeight < 420,
             onContinue: _continue,
-            onMap: () => _open(const WorldMapPage()),
+            onMap: () => _open(WorldMapPage(initialWorld: world)),
             onShop: () => _open(const ShopPage()),
             onHow: () => _open(const HowToPlayPage()),
             onTasks: () => _open(const AchievementsPage()),
@@ -93,7 +99,32 @@ class _HomePageState extends State<HomePage> {
           return Stack(
             fit: StackFit.expand,
             children: [
-              const CustomPaint(painter: _HomeScenePainter()),
+              Image(
+                image: songLandscape(world),
+                fit: BoxFit.cover,
+                alignment: Alignment.centerLeft,
+                errorBuilder: (_, _, _) =>
+                    const ColoredBox(color: MacaronColors.cream),
+              ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: landscape
+                        ? Alignment.centerLeft
+                        : Alignment.topCenter,
+                    end: landscape
+                        ? Alignment.centerRight
+                        : Alignment.bottomCenter,
+                    colors: const [
+                      Color(0x00fff9f5),
+                      Color(0x33fff9f5),
+                      Color(0xf5fff9f5),
+                      Color(0xfffff9f5),
+                    ],
+                    stops: const [0, .26, .57, 1],
+                  ),
+                ),
+              ),
               SafeArea(
                 child: landscape
                     ? Row(
@@ -103,10 +134,15 @@ class _HomePageState extends State<HomePage> {
                             flex: 6,
                             child: Center(
                               child: SingleChildScrollView(
-                                padding: const EdgeInsets.fromLTRB(8, 8, 28, 8),
+                                padding: const EdgeInsets.fromLTRB(
+                                  10,
+                                  8,
+                                  22,
+                                  8,
+                                ),
                                 child: ConstrainedBox(
                                   constraints: const BoxConstraints(
-                                    maxWidth: 420,
+                                    maxWidth: 388,
                                   ),
                                   child: menu,
                                 ),
@@ -125,7 +161,7 @@ class _HomePageState extends State<HomePage> {
                               child: Center(
                                 child: ConstrainedBox(
                                   constraints: const BoxConstraints(
-                                    maxWidth: 420,
+                                    maxWidth: 388,
                                   ),
                                   child: menu,
                                 ),
@@ -143,10 +179,13 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-/// 极简首页菜单：标题、一条细进度线、一个主按钮，下面一行纯文字入口。
+/// 标题与当前进度使用同一首歌的配色。
 class _HomeMenu extends StatelessWidget {
   const _HomeMenu({
-    required this.progress,
+    required this.level,
+    required this.unlocked,
+    required this.total,
+    required this.world,
     required this.compact,
     required this.onContinue,
     required this.onMap,
@@ -156,7 +195,8 @@ class _HomeMenu extends StatelessWidget {
     required this.onSettings,
   });
 
-  final double progress;
+  final int level, unlocked, total;
+  final int world;
   final bool compact;
   final VoidCallback onContinue;
   final VoidCallback onMap;
@@ -167,69 +207,180 @@ class _HomeMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = SongWorldTheme.forWorld(world);
+    final accent = theme.dark;
+    final ink = Color.lerp(accent, MacaronColors.cocoa, .42)!;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          '马卡龙跑酷',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: compact ? 28 : 34,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 3,
-            color: MacaronColors.cocoa,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            children: [
+              CustomPaint(
+                size: Size.square(compact ? 54 : 68),
+                painter: MacaronMark(theme),
+              ),
+              const SizedBox(width: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '马卡龙跑酷',
+                    style: TextStyle(
+                      fontSize: compact ? 32 : 40,
+                      height: 1.2,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 3,
+                      color: ink,
+                    ),
+                  ),
+                  Text(
+                    'MACARON RUN',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      height: 1.5,
+                      letterSpacing: compact ? 6 : 8,
+                      fontSize: compact ? 10 : 12,
+                      color: accent,
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
-        SizedBox(height: compact ? 10 : 16),
-        Center(
-          child: SizedBox(
-            width: 120,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(2),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 3,
-                backgroundColor: MacaronColors.cocoa.withValues(alpha: 0.1),
-                color: MacaronColors.rose,
+        SizedBox(height: compact ? 18 : 30),
+        Row(
+          children: [
+            Icon(Icons.graphic_eq_rounded, color: accent, size: 19),
+            const SizedBox(width: 5),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '${SongProfile.of(world).title}   ·   ${(level + 1).toString().padLeft(2, "0")}  ${LevelNames.of(world, level)}',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: ink,
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
+            const SizedBox(width: 6),
+            Text(
+              '已解锁 $unlocked / $total',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: accent,
+              ),
+            ),
+          ],
         ),
-        SizedBox(height: compact ? 20 : 30),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            for (var i = 0; i < SongProfile.songs.length; i++) ...[
+              if (i > 0) const SizedBox(width: 4),
+              Expanded(
+                child: LinearProgressIndicator(
+                  value: (unlocked / GameConstants.levelsPerWorld - i).clamp(
+                    0.0,
+                    1.0,
+                  ),
+                  minHeight: 4,
+                  borderRadius: BorderRadius.circular(3),
+                  backgroundColor: accent.withValues(alpha: .13),
+                  color: accent,
+                ),
+              ),
+            ],
+          ],
+        ),
+        SizedBox(height: compact ? 13 : 20),
         CupertinoButton(
           padding: EdgeInsets.zero,
           minimumSize: Size.zero,
           onPressed: onContinue,
           child: Container(
-            height: compact ? 50 : 56,
-            alignment: Alignment.center,
+            height: compact ? 52 : 60,
             decoration: BoxDecoration(
-              color: MacaronColors.rose,
-              borderRadius: BorderRadius.circular(14),
+              gradient: LinearGradient(colors: [ink, accent]),
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [
+                BoxShadow(
+                  color: accent.withValues(alpha: .24),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
-            child: Text(
-              '开始摸鱼',
-              style: TextStyle(
-                fontSize: compact ? 18 : 20,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 2,
-                color: Colors.white,
-              ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.play_arrow_rounded,
+                  size: 28,
+                  color: Colors.white,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  '开始摸鱼',
+                  style: TextStyle(
+                    fontSize: compact ? 18 : 20,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 3,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
-        SizedBox(height: compact ? 12 : 18),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 4,
-          runSpacing: 0,
+        SizedBox(height: compact ? 10 : 18),
+        Row(
           children: [
-            _TextLink('选关地图', onMap),
-            _TextLink('糖果商店', onShop),
-            _TextLink('玩法', onHow),
-            _TextLink('任务', onTasks),
-            _TextLink('设置', onSettings),
+            for (final (label, icon, tap) in [
+              ('选关地图', Icons.map_outlined, onMap),
+              ('糖果商店', Icons.shopping_bag_outlined, onShop),
+              ('玩法', Icons.sports_esports_outlined, onHow),
+              ('任务', Icons.emoji_events_outlined, onTasks),
+              ('设置', Icons.settings_outlined, onSettings),
+            ])
+              Expanded(
+                child: CupertinoButton(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 2,
+                    vertical: 5,
+                  ),
+                  minimumSize: const Size(0, 48),
+                  onPressed: tap,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, size: 21, color: accent),
+                      const SizedBox(height: 4),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: ink,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
           ],
         ),
       ],
@@ -237,32 +388,43 @@ class _HomeMenu extends StatelessWidget {
   }
 }
 
-/// 没有底色和图标的文字入口。
-class _TextLink extends StatelessWidget {
-  const _TextLink(this.label, this.onTap);
-
-  final String label;
-  final VoidCallback onTap;
+/// 马卡龙与夹心组成音符的符头，按歌曲换色。
+class MacaronMark extends CustomPainter {
+  const MacaronMark(this.theme);
+  final SongWorldTheme theme;
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 64);
+    final ink = Paint()..color = theme.dark;
+    canvas.drawPath(
+      Path()
+        ..moveTo(38, 39)
+        ..lineTo(38, 5)
+        ..quadraticBezierTo(60, 7, 60, 22)
+        ..quadraticBezierTo(54, 15, 43, 15)
+        ..lineTo(43, 39)
+        ..close(),
+      ink,
+    );
+    canvas.translate(24, 42);
+    canvas.rotate(-.32);
+    void shell(Rect rect, Color color) => canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(17)),
+      Paint()..color = color,
+    );
+    shell(const Rect.fromLTWH(-22, -16, 44, 34), theme.dark);
+    shell(const Rect.fromLTWH(-20, -14, 40, 29), theme.light);
+    shell(const Rect.fromLTWH(-22, -3, 44, 9), theme.dark);
+    shell(const Rect.fromLTWH(-20, -1, 40, 5), Colors.white);
+    shell(const Rect.fromLTWH(-10, -10, 12, 3), Colors.white);
+    canvas.restore();
+  }
 
   @override
-  Widget build(BuildContext context) {
-    return CupertinoButton(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      minimumSize: Size.zero,
-      onPressed: onTap,
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
-          color: MacaronColors.cocoa.withValues(alpha: 0.72),
-        ),
-      ),
-    );
-  }
+  bool shouldRepaint(MacaronMark old) => old.theme != theme;
 }
 
-/// 首页主角：安静站着的立绘（不更新，所以不会乱动）。
 class _HeroFigure extends StatefulWidget {
   const _HeroFigure({required this.role, required this.cosmeticId});
 
@@ -274,7 +436,7 @@ class _HeroFigure extends StatefulWidget {
 }
 
 class _HeroFigureState extends State<_HeroFigure> {
-  late final GirlfriendPlayer _player;
+  late GirlfriendPlayer _player;
 
   @override
   void initState() {
@@ -390,33 +552,7 @@ class _HeroPainter extends CustomPainter {
   bool shouldRepaint(_HeroPainter oldDelegate) => true;
 }
 
-/// 极简背景：奶油色到极淡粉色的竖向渐变，加一个只露出一角的粉色大圆。
-class _HomeScenePainter extends CustomPainter {
-  const _HomeScenePainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFFF8F5F7), Color(0xFFEFE6EB)],
-        ).createShader(Offset.zero & size),
-    );
-    canvas.drawCircle(
-      Offset(size.width * 0.18, size.height * 0.62),
-      size.shortestSide * 0.52,
-      Paint()..color = const Color(0xFFE6D3DB).withValues(alpha: 0.7),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_HomeScenePainter oldDelegate) => false;
-}
-
-/// 九大世界选关
+/// 选关反馈
 class LevelTileFeedback extends StatefulWidget {
   const LevelTileFeedback({super.key, required this.child, this.onTap});
   final Widget child;
@@ -498,6 +634,7 @@ class _WorldMapPageState extends State<WorldMapPage> {
       body:
           '${SongProfile.of(selectedWorld).title} · ${chapter.name}\n'
           '$name\n'
+          '${SongWorldTheme.forWorld(selectedWorld).signatureSkill.shortLabel} · ${SongWorldTheme.forWorld(selectedWorld).skillTip}\n'
           '$starLine\n'
           '${isBoss ? '先踩扁 Boss 才能摸旗\n' : ''}'
           '进关后可暂停查看三星条件',
@@ -531,301 +668,453 @@ class _WorldMapPageState extends State<WorldMapPage> {
   @override
   Widget build(BuildContext context) {
     final unlocked = SaveService.instance.unlockedGlobalIndex;
-    final palette = WorldCatalog.paletteOf(world);
-    final songTheme = SongWorldTheme.forWorld(world);
+    final theme = SongWorldTheme.forWorld(world);
     final chapters = LyricWorld.chaptersFor(world);
-    final levelsByChapter = [
+    final levels = [
       for (final chapter in chapters)
         [
           for (var level = 0; level < GameConstants.levelsPerWorld; level++)
             if (LyricWorld.chapterFor(world, level) == chapter) level,
+          if (chapter == chapters.last) GameConstants.depthLevelIndex,
         ],
     ];
     return Scaffold(
-      backgroundColor: MacaronColors.cream,
+      backgroundColor: Color.lerp(theme.light, MacaronColors.softWhite, .92),
       body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 4, 16, 0),
-              child: Row(
-                children: [
-                  CupertinoButton(
-                    padding: const EdgeInsets.all(8),
-                    onPressed: () => Navigator.pop(context),
-                    child: const Icon(
-                      CupertinoIcons.back,
-                      color: MacaronColors.cocoa,
-                    ),
-                  ),
-                  Expanded(
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      child: Text(
-                        '${palette.displayName} · 选关',
-                        key: ValueKey(world),
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: MacaronColors.cocoa,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(
-              height: 58,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: SongProfile.songs.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
-                itemBuilder: (_, i) {
-                  final selected = i == world;
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () => setState(() => world = i),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? SongWorldTheme.forWorld(i).dark
-                            : Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            SongProfile.of(i).title,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: selected
-                                  ? Colors.white
-                                  : MacaronColors.cocoa,
-                            ),
-                          ),
-                          Text(
-                            WorldCatalog.paletteOf(i).displayName,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: selected
-                                  ? Colors.white
-                                  : MacaronColors.cocoa,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: CustomScrollView(
-                key: ValueKey(world),
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                      child: Text(
-                        songTheme.rewardDescription,
-                        style: TextStyle(
-                          color: songTheme.dark,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                  for (var i = 0; i < chapters.length; i++) ...[
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                        child: Text(
-                          chapters[i].name,
-                          style: TextStyle(
-                            color: songTheme.dark,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1200, maxHeight: 740),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final wide = box.maxWidth >= 620 && box.maxHeight >= 260;
+                final spacing = box.maxWidth >= 800 ? 14.0 : 8.0;
+                final contentHeight = box.maxHeight - 44 - spacing * 3;
+                final height = wide
+                    ? (contentHeight / chapters.length).clamp(76.0, 222.0)
+                    : 109.0;
+                final cover = _TrackCover(world);
+                final list = SingleChildScrollView(
+                  key: ValueKey(world),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (!wide) SizedBox(height: 186, child: cover),
+                      for (var i = 0; i < chapters.length; i++)
+                        SizedBox(
+                          height: height,
+                          child: Column(
+                            children: [
+                              SizedBox(
+                                height: height < 94 ? 22 : 30,
+                                child: Row(
+                                  children: [
+                                    Text(
+                                      chapters[i].name,
+                                      style: TextStyle(
+                                        fontSize: height < 94 ? 13 : 15,
+                                        fontWeight: FontWeight.w800,
+                                        color: theme.dark,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Divider(
+                                        color: theme.dark.withValues(
+                                          alpha: .15,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Expanded(
+                                child: Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    for (final level in levels[i]) ...[
+                                      if (level != levels[i].first)
+                                        SizedBox(width: spacing * .6),
+                                      Expanded(
+                                        child: _levelTile(
+                                          level,
+                                          unlocked,
+                                          theme,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                            ],
                           ),
                         ),
+                    ],
+                  ),
+                );
+                return Padding(
+                  padding: EdgeInsets.all(spacing),
+                  child: Column(
+                    children: [
+                      _trackTabs(theme),
+                      SizedBox(height: spacing),
+                      Expanded(
+                        child: wide
+                            ? Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(flex: 34, child: cover),
+                                  SizedBox(width: spacing),
+                                  Expanded(flex: 66, child: list),
+                                ],
+                              )
+                            : list,
                       ),
-                    ),
-                    SliverPadding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      sliver: SliverGrid.builder(
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 4,
-                              mainAxisSpacing: 8,
-                              crossAxisSpacing: 8,
-                              mainAxisExtent: 100,
-                            ),
-                        itemCount:
-                            levelsByChapter[i].length +
-                            (i == chapters.length - 1 ? 1 : 0),
-                        itemBuilder: (_, index) => _levelTile(
-                          index < levelsByChapter[i].length
-                              ? levelsByChapter[i][index]
-                              : GameConstants.depthLevelIndex,
-                          unlocked,
-                          palette,
-                        ),
-                      ),
-                    ),
-                  ],
-                  const SliverToBoxAdapter(child: SizedBox(height: 20)),
-                ],
-              ),
+                    ],
+                  ),
+                );
+              },
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _levelTile(int level, int unlocked, WorldPalette palette) {
-    if (level == GameConstants.depthLevelIndex) {
-      // 第 12 格：通关本世界 Boss 后解锁的「歌曲深处」（向下的纵向关）。
-      final open = unlocked >= (world + 1) * GameConstants.levelsPerWorld;
-      return LevelTileFeedback(
-        onTap: open
-            ? () =>
-                  Navigator.push(
-                    context,
-                    CupertinoPageRoute<void>(
-                      builder: (_) => PlayPage(
-                        worldIndex: world,
-                        levelIndex: GameConstants.depthLevelIndex,
+  Widget _trackTabs(SongWorldTheme theme) => Row(
+    children: [
+      CupertinoButton(
+        minimumSize: const Size(44, 44),
+        padding: EdgeInsets.zero,
+        onPressed: () => Navigator.pop(context),
+        child: Icon(CupertinoIcons.back, color: theme.dark),
+      ),
+      Expanded(
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final tabWidth = (box.maxWidth / SongProfile.songs.length).clamp(
+              85.0,
+              200.0,
+            );
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (var i = 0; i < SongProfile.songs.length; i++)
+                    SizedBox(width: tabWidth, child: _trackTab(i, theme)),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    ],
+  );
+
+  Widget _trackTab(int index, SongWorldTheme theme) {
+    final active = index == world;
+    final ink = active ? Colors.white : MacaronColors.cocoa;
+    return Semantics(
+      selected: active,
+      button: true,
+      child: Builder(
+        builder: (context) => InkWell(
+          onTap: () {
+            Scrollable.ensureVisible(
+              context,
+              duration: const Duration(milliseconds: 180),
+              alignment: .5,
+            );
+            setState(() => world = index);
+          },
+          borderRadius: BorderRadius.circular(14),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            height: 44,
+            margin: const EdgeInsets.symmetric(horizontal: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            decoration: BoxDecoration(
+              color: active ? theme.dark : Colors.white,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      SongProfile.of(index).title,
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.3,
+                        fontWeight: FontWeight.w800,
+                        color: ink,
                       ),
                     ),
-                  ).then((_) {
-                    if (mounted) {
-                      setState(() {});
-                    }
-                  })
-            : null,
-        child: Opacity(
-          opacity: open ? 1 : 0.4,
-          child: Container(
+                    Text(
+                      WorldCatalog.paletteOf(index).displayName,
+                      style: TextStyle(
+                        fontSize: 10,
+                        height: 1.4,
+                        color: ink.withValues(alpha: active ? .9 : .72),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openDepth() async {
+    await Navigator.push(
+      context,
+      CupertinoPageRoute<void>(
+        builder: (_) => PlayPage(
+          worldIndex: world,
+          levelIndex: GameConstants.depthLevelIndex,
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  Widget _levelTile(int level, int unlocked, SongWorldTheme theme) {
+    final depth = level == GameConstants.depthLevelIndex;
+    final boss = level == GameConstants.levelsPerWorld - 1;
+    final global = SaveService.toGlobal(world, level);
+    final locked = depth
+        ? unlocked < (world + 1) * GameConstants.levelsPerWorld
+        : global > unlocked;
+    final current = !depth && global == unlocked;
+    final stars = locked || depth ? 0 : SaveService.instance.starsOf(global);
+    final best = locked || depth ? 0 : SaveService.instance.bestScoreOf(global);
+    final title = depth ? '歌曲深处' : LevelNames.of(world, level);
+    final color = current
+        ? Colors.white
+        : locked
+        ? const Color(0xff716875)
+        : theme.dark;
+    final symbol = depth
+        ? Icons.south_rounded
+        : boss
+        ? Icons.emoji_events_rounded
+        : null;
+    return Semantics(
+      button: true,
+      enabled: !locked,
+      hint: locked ? (depth ? '通关 Boss 解锁' : '尚未解锁') : null,
+      child: LevelTileFeedback(
+        onTap: locked
+            ? null
+            : depth
+            ? _openDepth
+            : () => _openLevel(level),
+        child: Container(
+          decoration: BoxDecoration(
+            color: current
+                ? theme.dark
+                : locked
+                ? Colors.white.withValues(alpha: .59)
+                : Colors.white,
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(
+              color: theme.dark.withValues(alpha: locked ? .09 : .24),
+            ),
+            boxShadow: locked
+                ? null
+                : [
+                    BoxShadow(
+                      color: theme.dark.withValues(alpha: .13),
+                      blurRadius: 6,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (symbol != null) Icon(symbol, color: color, size: 17),
+                    if (!depth)
+                      Text(
+                        (level + 1).toString().padLeft(2, '0'),
+                        style: TextStyle(
+                          fontSize: 17,
+                          height: 1.15,
+                          fontWeight: FontWeight.w900,
+                          color: color,
+                        ),
+                      ),
+                    if (locked || stars == 0) ...[
+                      const SizedBox(width: 4),
+                      Icon(
+                        locked
+                            ? Icons.lock_outline_rounded
+                            : Icons.play_arrow_rounded,
+                        size: 15,
+                        color: color,
+                      ),
+                    ] else
+                      for (var i = 0; i < stars; i++)
+                        const Icon(
+                          Icons.star_rounded,
+                          color: Color(0xffcd841d),
+                          size: 14,
+                        ),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                    height: 1.3,
+                    color: color,
+                  ),
+                ),
+                if (best > 0 || depth)
+                  Text(
+                    depth ? (locked ? '通关 Boss 解锁' : '一路向下') : '纪录 $best',
+                    style: TextStyle(fontSize: 10, height: 1.3, color: color),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TrackCover extends StatelessWidget {
+  const _TrackCover(this.world);
+  final int world;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SongWorldTheme.forWorld(world);
+    final shade = Color.lerp(theme.dark, Colors.black, .42)!;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(color: theme.dark),
+          Image(
+            image: songLandscape(world),
+            fit: BoxFit.cover,
+            alignment: Alignment.center,
+            errorBuilder: (_, _, _) => ColoredBox(color: theme.light),
+          ),
+          DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  Colors.white,
-                  Color.lerp(palette.ground, Colors.white, 0.2)!,
+                  shade.withValues(alpha: .48),
+                  Colors.transparent,
+                  shade.withValues(alpha: .88),
+                  shade,
                 ],
+                stops: const [0, .28, .78, 1],
               ),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: palette.accent.withValues(alpha: 0.6)),
             ),
-            padding: const EdgeInsets.all(8),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(14),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  open ? '↓' : '🔒',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                    color: MacaronColors.cocoa,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.graphic_eq_rounded,
+                        size: 16,
+                        color: Colors.white,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'TRACK  0${world + 1}    /    ${SongProfile.of(world).bpm} BPM',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          letterSpacing: 1,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                Text(
-                  '歌曲深处',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: MacaronColors.cocoa,
-                  ),
-                ),
-                Text(
-                  open ? '一路向下' : '通关 Boss 解锁',
-                  style: TextStyle(
-                    fontSize: 9,
-                    color: MacaronColors.cocoa.withValues(alpha: 0.5),
+                const SizedBox(height: 6),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.bottomLeft,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.bottomLeft,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 200),
+                            child: Text(
+                              '${WorldCatalog.paletteOf(world).displayName} · 选关',
+                              key: ValueKey(world),
+                              style: const TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
+                                shadows: [
+                                  Shadow(blurRadius: 6, color: Colors.black54),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 9),
+                          Text(
+                            '${theme.signatureSkill.shortLabel}   ·   ${theme.skillTip}',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          SizedBox(
+                            width: 206,
+                            child: Text(
+                              theme.rewardDescription,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-        ),
-      );
-    }
-    final global = SaveService.toGlobal(world, level);
-    final locked = global > unlocked;
-    final stars = SaveService.instance.starsOf(global);
-    final best = SaveService.instance.bestScoreOf(global);
-    final name = LevelNames.of(world, level);
-    return LevelTileFeedback(
-      onTap: locked ? null : () => _openLevel(level),
-      child: Opacity(
-        opacity: locked ? 0.4 : 1,
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                Color.lerp(palette.ground, Colors.white, 0.45)!,
-                Colors.white,
-              ],
-            ),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: palette.accent.withValues(alpha: 0.35)),
-          ),
-          padding: const EdgeInsets.all(8),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                locked ? '🔒' : '${level + 1}',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                  color: MacaronColors.cocoa,
-                ),
-              ),
-              if (!locked) ...[
-                Text(
-                  name,
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: MacaronColors.cocoa,
-                  ),
-                ),
-                if (stars > 0)
-                  Text(
-                    List.filled(stars, '★').join(),
-                    style: const TextStyle(
-                      fontSize: 10,
-                      color: MacaronColors.rose,
-                    ),
-                  ),
-                if (best > 0)
-                  Text(
-                    '纪录 $best',
-                    style: TextStyle(
-                      fontSize: 9,
-                      color: MacaronColors.cocoa.withValues(alpha: 0.45),
-                    ),
-                  ),
-              ],
-            ],
-          ),
-        ),
+        ],
       ),
     );
   }

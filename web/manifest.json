@@ -1,11 +1,11 @@
 {
-    "name": "马卡龙",
+    "name": "马卡龙跑酷",
     "short_name": "马卡龙",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#FFF6F0",
-    "theme_color": "#FFB4C8",
-    "description": "马卡龙甜蜜平台跳跃 · 99关单机",
+    "background_color": "#FFF9F5",
+    "theme_color": "#815568",
+    "description": "六首歌，66 关音乐跑酷",
     "orientation": "landscape",
     "prefer_related_applications": false,
     "icons": [

@@ -56,6 +56,55 @@ class PlayPage extends StatefulWidget {
 class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   late final MacaronGame game;
   late final ValueNotifier<int> _hudTick;
+  late final _controls = ValueNotifier((false, 0.0));
+  final _keyboardControls = ValueNotifier((false, 0.0));
+  Record? _lastHeader;
+  // 常规跑动时只有秒数会变。冷却进度只更新触控区。
+  void _refreshHud() {
+    if (!mounted) return;
+    final controls = (
+      game.weaponVisible,
+      (game.cooldownRatioOf(game.songTheme.signatureSkill) * 100).ceil() / 100,
+    );
+    if (_inputMode == InputMode.keyboard) {
+      _keyboardControls.value = controls;
+    }
+    // 隐藏中的触控区只同步技能可用状态，避免每帧重建摇杆。
+    if (_inputMode == InputMode.touch ||
+        (controls.$2 == 0) != (_controls.value.$2 == 0)) {
+      _controls.value = controls;
+    }
+    final boss = game.boss;
+    final next = (
+      game.levelReady,
+      game.lives,
+      game.totalCoins,
+      game.collected,
+      game.score,
+      game.timeLeft.ceil(),
+      game.timeLeft < 30,
+      game.comboCount,
+      game.poweredUpVisible,
+      game.gunTimer.ceil(),
+      game.superTimer.ceil(),
+      game.planeTimer.ceil(),
+      game.gumTimer.ceil(),
+      game.plantBuddyTimer.ceil(),
+      game.vehicleTimer.ceil(),
+      game.vehicleBoosting,
+      (game.vehicleChargeRatio * 100).round(),
+      game.userPaused,
+      boss?.hp,
+      boss?.maxHp,
+      boss?.dead,
+      boss?.enraged,
+      boss?.canReceiveProjectile,
+    );
+    if (next == _lastHeader) return;
+    _lastHeader = next;
+    _hudTick.value++;
+  }
+
   final FocusNode _focus = FocusNode();
   bool _busy = false;
   bool _showTutorial = false;
@@ -81,17 +130,9 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       worldIndex: widget.worldIndex,
       levelIndex: widget.levelIndex,
       role: SaveService.instance.playerRole,
-      onHudChanged: () {
-        if (mounted) {
-          _hudTick.value++;
-        }
-      },
+      onHudChanged: _refreshHud,
       onWin: _handleWin,
-      onLoseLife: () {
-        if (mounted) {
-          _hudTick.value++;
-        }
-      },
+      onLoseLife: _refreshHud,
       onGameOver: _handleGameOver,
     );
     if (_showTutorial) {
@@ -118,6 +159,8 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     AudioService.instance.stopBgm(owner: this);
     _focus.dispose();
     _hudTick.dispose();
+    _controls.dispose();
+    _keyboardControls.dispose();
     super.dispose();
   }
 
@@ -171,6 +214,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   void _setInputMode(InputMode mode) {
     if (_inputMode != mode) {
       setState(() => _inputMode = mode);
+      _refreshHud();
     }
   }
 
@@ -201,10 +245,25 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     if (!down && !up) {
       return KeyEventResult.ignored;
     }
-    if (down) {
+    final key = event.logicalKey;
+    if (down &&
+        const [
+          LogicalKeyboardKey.keyA,
+          LogicalKeyboardKey.keyD,
+          LogicalKeyboardKey.keyS,
+          LogicalKeyboardKey.keyW,
+          LogicalKeyboardKey.arrowLeft,
+          LogicalKeyboardKey.arrowRight,
+          LogicalKeyboardKey.arrowUp,
+          LogicalKeyboardKey.arrowDown,
+          LogicalKeyboardKey.space,
+          LogicalKeyboardKey.keyJ,
+          LogicalKeyboardKey.keyF,
+          LogicalKeyboardKey.shiftLeft,
+          LogicalKeyboardKey.shiftRight,
+        ].contains(key)) {
       _setInputMode(InputMode.keyboard);
     }
-    final key = event.logicalKey;
     if (down &&
         (key == LogicalKeyboardKey.escape || key == LogicalKeyboardKey.keyP)) {
       if (!_showTutorial && !_busy) {
@@ -220,12 +279,9 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       game.setShootPressed(down);
       return KeyEventResult.handled;
     }
-    if (down) {
-      final skill = key == LogicalKeyboardKey.keyJ ? HeroSkill.dash : null;
-      if (skill != null) {
-        game.activateSkill(skill);
-        return KeyEventResult.handled;
-      }
+    if (down && key == LogicalKeyboardKey.keyJ) {
+      game.activateSkill(game.songTheme.signatureSkill);
+      return KeyEventResult.handled;
     }
     final pressed = down;
     if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.keyA) {
@@ -588,32 +644,36 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
           children: [
             ColoredBox(color: sky),
             RepaintBoundary(
-              child: GameWidget(
-                game: game,
-                loadingBuilder: (_) => Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const CupertinoActivityIndicator(),
-                      const SizedBox(height: 12),
-                      Text(
-                        '加载关卡…',
-                        style: TextStyle(
-                          color: MacaronColors.cocoa.withValues(alpha: 0.7),
+              child: Listener(
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: (_) => _setInputMode(InputMode.touch),
+                child: GameWidget(
+                  game: game,
+                  loadingBuilder: (_) => Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const CupertinoActivityIndicator(),
+                        const SizedBox(height: 12),
+                        Text(
+                          '加载关卡…',
+                          style: TextStyle(
+                            color: MacaronColors.cocoa.withValues(alpha: 0.7),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                errorBuilder: (_, error) => const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text(
-                      '关卡加载失败\n请返回重试',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: MacaronColors.cocoa,
-                        fontWeight: FontWeight.w700,
+                  errorBuilder: (_, error) => const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        '关卡加载失败\n请返回重试',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: MacaronColors.cocoa,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
@@ -693,24 +753,51 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
                 left: 0,
                 right: 0,
                 bottom: 0,
-                child: ValueListenableBuilder<int>(
-                  valueListenable: _hudTick,
-                  builder: (_, __, ___) => TouchControls(
-                    scale: SaveService.instance.controlScale,
-                    onInteract: _onControlInteract,
-                    onLeft: (v) => game.leftPressed = v,
-                    onRight: (v) => game.rightPressed = v,
-                    onRun: (v) => game.runPressed = v,
-                    onDuck: game.setDuckPressed,
-                    onJumpHeld: game.setJumpHeld,
-                    onVertical: (v) {
-                      game.upPressed = v < 0;
-                      game.downPressed = v > 0;
-                    },
-                    onSkill: () => game.activateSkill(HeroSkill.dash),
-                    onShoot: game.weaponVisible ? game.setShootPressed : null,
-                    skillCooldown: game.cooldownRatioOf(HeroSkill.dash),
-                    skillLabel: '撞击',
+                child: IgnorePointer(
+                  ignoring: _inputMode == InputMode.keyboard,
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 140),
+                    opacity: _inputMode == InputMode.keyboard ? 0 : 1,
+                    child: ValueListenableBuilder<(bool, double)>(
+                      valueListenable: _controls,
+                      builder: (_, state, _) => TouchControls(
+                        scale: SaveService.instance.controlScale,
+                        onInteract: _onControlInteract,
+                        onLeft: (v) => game.leftPressed = v,
+                        onRight: (v) => game.rightPressed = v,
+                        onRun: (v) => game.runPressed = v,
+                        onDuck: game.setDuckPressed,
+                        onJumpHeld: game.setJumpHeld,
+                        onVertical: (v) {
+                          game.upPressed = v < 0;
+                          game.downPressed = v > 0;
+                        },
+                        onSkill: () =>
+                            game.activateSkill(game.songTheme.signatureSkill),
+                        onShoot: state.$1 ? game.setShootPressed : null,
+                        skillCooldown: state.$2,
+                        skillTint: game.songTheme.light,
+                        skillLabel: game.songTheme.signatureSkill.shortLabel,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (!game.userPaused &&
+                !_showTutorial &&
+                _inputMode == InputMode.keyboard)
+              Positioned(
+                left: pad.left + 14,
+                bottom: pad.bottom + 12,
+                child: RepaintBoundary(
+                  child: ValueListenableBuilder<(bool, double)>(
+                    valueListenable: _keyboardControls,
+                    builder: (_, state, _) => _KeyboardSkill(
+                      theme: game.songTheme,
+                      cooldown: state.$2,
+                      extra: state.$1,
+                      onTap: () => _setInputMode(InputMode.touch),
+                    ),
                   ),
                 ),
               ),
@@ -749,22 +836,107 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   );
 }
 
+class _KeyboardSkill extends StatelessWidget {
+  const _KeyboardSkill({
+    required this.theme,
+    required this.cooldown,
+    required this.extra,
+    required this.onTap,
+  });
+  final SongWorldTheme theme;
+  final double cooldown;
+  final bool extra;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: '显示触控按键',
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xd92e2433),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox.square(
+                dimension: 19,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Positioned.fill(
+                      child: CircularProgressIndicator(
+                        value: 1 - cooldown,
+                        strokeWidth: 2,
+                        color: theme.light,
+                        backgroundColor: Colors.white24,
+                      ),
+                    ),
+                    const Text(
+                      'J',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                theme.signatureSkill.shortLabel,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (extra)
+                const Text(
+                  '   F  射击',
+                  style: TextStyle(color: Colors.white, fontSize: 13),
+                ),
+              const SizedBox(width: 10),
+              const Icon(
+                Icons.touch_app_outlined,
+                color: Colors.white70,
+                size: 17,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class GameHudTitle extends StatelessWidget {
   const GameHudTitle({
     super.key,
     required this.worldName,
     required this.levelTitle,
     required this.difficulty,
+    this.tint,
   });
 
   final String worldName;
   final String levelTitle;
   final String difficulty;
+  final Color? tint;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: 0.6),
+      color: Colors.white.withValues(alpha: .9),
+      border: tint == null
+          ? null
+          : Border(left: BorderSide(color: tint!, width: 4)),
       borderRadius: BorderRadius.circular(10),
     ),
     child: Padding(
@@ -822,7 +994,14 @@ class _GameHudHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final compact = constraints.maxWidth < 760;
+      final compact =
+          constraints.maxWidth < 640 ||
+          (game.vehicleTimer > 0 ||
+              game.weaponVisible ||
+              game.superTimer > 0 ||
+              game.planeTimer > 0 ||
+              game.gumTimer > 0 ||
+              game.plantBuddyTimer > 0);
       const style = TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w700,
@@ -842,26 +1021,52 @@ class _GameHudHeader extends StatelessWidget {
       final stats = <Widget>[
         if (equipment.isNotEmpty)
           _HudChip(child: Text(equipment.join(' '), style: style)),
-        _HudChip(child: Text('❤️×${game.lives}', style: style)),
         _HudChip(
-          child: Text('🍬${game.collected}/${game.totalCoins}', style: style),
-        ),
-        _HudChip(
-          child: Text(
-            '${game.songTheme.collectibleName} ${game.songRewardProgress}/'
-            '${SongWorldTheme.rewardInterval}',
-            style: style.copyWith(color: game.songTheme.dark),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.favorite_rounded,
+                size: 15,
+                color: MacaronColors.rose,
+              ),
+              Text(' ${game.lives}', style: style),
+              const SizedBox(width: 13),
+              Icon(Icons.stars_rounded, size: 16, color: game.songTheme.dark),
+              Text(' ${game.collected}/${game.totalCoins}', style: style),
+              const SizedBox(width: 13),
+              Text(
+                '${game.songTheme.collectibleName} ${game.songRewardProgress}/${SongWorldTheme.rewardInterval}',
+                style: style.copyWith(color: game.songTheme.dark),
+              ),
+            ],
           ),
         ),
-        _HudChip(child: Text('${game.score}', style: style)),
         _HudChip(
-          child: Text(
-            '${game.timeLeft.ceil()}s',
-            style: style.copyWith(
-              color: game.timeLeft < 30
-                  ? MacaronColors.rose
-                  : MacaronColors.cocoa,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.emoji_events_outlined,
+                size: 16,
+                color: MacaronColors.cocoa,
+              ),
+              Text(' ${game.score}', style: style),
+              const SizedBox(width: 13),
+              const Icon(
+                Icons.timer_outlined,
+                size: 15,
+                color: MacaronColors.cocoa,
+              ),
+              Text(
+                ' ${game.timeLeft.ceil()}s',
+                style: style.copyWith(
+                  color: game.timeLeft < 30
+                      ? MacaronColors.rose
+                      : MacaronColors.cocoa,
+                ),
+              ),
+            ],
           ),
         ),
       ];
@@ -876,6 +1081,7 @@ class _GameHudHeader extends StatelessWidget {
                   child: GameHudTitle(
                     worldName: worldName,
                     levelTitle: levelTitle,
+                    tint: game.songTheme.light,
                     difficulty: GameConstants.difficultyLabel(
                       game.levelReady ? game.level.difficulty : 1,
                     ),
@@ -923,9 +1129,12 @@ class _HudChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final box = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: EdgeInsets.symmetric(
+        horizontal: onTap == null ? 10 : 13,
+        vertical: onTap == null ? 7 : 13,
+      ),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.78),
+        color: Colors.white.withValues(alpha: .92),
         borderRadius: BorderRadius.circular(16),
         boxShadow: const [
           BoxShadow(

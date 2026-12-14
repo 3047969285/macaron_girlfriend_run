@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:macaron_girlfriend_run/data/game_models.dart';
+import 'package:macaron_girlfriend_run/data/save_service.dart';
+import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
+import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 import 'package:macaron_girlfriend_run/ui/home_page.dart';
 
@@ -10,86 +14,70 @@ class SplashPage extends StatefulWidget {
   State<SplashPage> createState() => _SplashPageState();
 }
 
-class _SplashPageState extends State<SplashPage>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1200),
-  );
+class _SplashPageState extends State<SplashPage> {
+  late final int world = HomePage.playTarget.$1;
 
   @override
   void initState() {
     super.initState();
-    _c.forward();
-    Future<void>.delayed(const Duration(milliseconds: 1600), () {
-      if (!mounted) {
-        return;
-      }
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      // 只预载即将显示的画面。慢网和资源错误由首页的占位背景接手。
+      Future<void> warm(ImageProvider image) =>
+          precacheImage(image, context, onError: (_, _) {});
+      await Future.wait([
+        warm(songLandscape(world)),
+        if (SaveService.instance.playerRole == PlayerRole.girlfriend)
+          warm(const AssetImage('assets/character/hero.webp')),
+      ]).timeout(const Duration(milliseconds: 1500), onTimeout: () => []);
+      if (!mounted) return;
       Navigator.pushReplacement(
         context,
         PageRouteBuilder<void>(
-          pageBuilder: (_, __, ___) => const HomePage(),
-          transitionsBuilder: (_, anim, __, child) => FadeTransition(
-            opacity: CurvedAnimation(
-              parent: anim,
-              curve: Curves.easeInOutCubic,
-            ),
-            child: child,
-          ),
-          transitionDuration: const Duration(milliseconds: 450),
+          pageBuilder: (_, _, _) => const HomePage(),
+          transitionsBuilder: (_, animation, _, child) =>
+              FadeTransition(opacity: animation, child: child),
+          transitionDuration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 280),
         ),
       );
     });
   }
 
   @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final theme = SongWorldTheme.forWorld(world);
     return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              MacaronColors.blush,
-              MacaronColors.cream,
-              MacaronColors.mint,
-            ],
-          ),
-        ),
-        child: FadeTransition(
-          opacity: _c,
-          child: const Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text('🍬', style: TextStyle(fontSize: 56)),
-              SizedBox(height: 12),
-              Text(
-                '马卡龙跑酷',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w900,
-                  color: MacaronColors.cocoa,
-                ),
+      backgroundColor: const Color(0xfffff9f5),
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CustomPaint(
+              size: const Size.square(64),
+              painter: MacaronMark(theme),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              '马卡龙跑酷',
+              style: TextStyle(
+                fontSize: 25,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 3,
+                color: MacaronColors.cocoa,
               ),
-              SizedBox(height: 8),
-              Text(
-                'Macaron Girlfriend Run',
-                style: TextStyle(
-                  letterSpacing: 1.5,
-                  color: MacaronColors.cocoa,
-                ),
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: 124,
+              child: LinearProgressIndicator(
+                minHeight: 3,
+                color: theme.dark,
+                backgroundColor: theme.light.withValues(alpha: .24),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

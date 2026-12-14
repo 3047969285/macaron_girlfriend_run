@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
-import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 
 import 'package:flame/components.dart' show CameraComponent, PositionComponent;
 import 'package:flutter/material.dart';
@@ -59,8 +58,26 @@ class TerrainRenderer extends PositionComponent {
 
   ui.Picture? _picture;
   late final List<Rect> _floorSpans = _makeFloorSpans();
-  ui.Image? _soilTile;
-  late final Paint _soilPaint = Paint()..color = _subsoilColor;
+  late final SongWorldTheme? _theme =
+      songTheme ??
+      (worldIndex == null ? null : SongWorldTheme.forWorld(worldIndex!));
+  late final Color _base = _theme?.dark ?? palette.groundDark;
+  // 横向的轻微色差延伸到屏幕底边，地坑处留空。
+  late final Paint _soilPaint = Paint()
+    ..shader = ui.Gradient.linear(
+      Offset.zero,
+      const Offset(48, 0),
+      [
+        _base,
+        _base,
+        Color.lerp(_base, Colors.white, .06)!,
+        Color.lerp(_base, Colors.white, .06)!,
+        _base,
+        _base,
+      ],
+      const [0, .16, .39, .61, .84, 1],
+      TileMode.repeated,
+    );
   late final Paint _depthShade = Paint()
     ..shader = ui.Gradient.linear(
       Offset(0, groundY + GameConstants.tileSize),
@@ -73,8 +90,6 @@ class TerrainRenderer extends PositionComponent {
       Offset(0, groundY + GameConstants.tileSize / 3),
       [Colors.transparent, Color.lerp(palette.groundDark, Colors.black, .55)!],
     );
-  Color get _subsoilColor =>
-      Color.lerp(palette.groundDark, palette.skyBottom, .16)!;
   List<LyricLine> _lyrics = const [];
   List<Rect> _lyricAreas = const [];
   TextPainter? _lyricPainter;
@@ -86,14 +101,6 @@ class TerrainRenderer extends PositionComponent {
   Future<void> onLoad() async {
     await super.onLoad();
     _rebuildPicture();
-    final terrainLoading = WorldArt.terrainLoading;
-    if (!WorldArt.ready && terrainLoading != null) {
-      unawaited(
-        terrainLoading.then((_) {
-          if (!_removed && WorldArt.ready) _rebuildPicture();
-        }),
-      );
-    }
     if (enableSyncedLyrics && worldIndex != null) {
       _lyricAreas = _makeLyricAreas();
       // 字体和歌词并行加载；字体没注册前不要画歌词，否则引擎会去挨个下载
@@ -189,30 +196,26 @@ class TerrainRenderer extends PositionComponent {
     }
     final painter = _lyricPainter!;
     final clip = _visibleBounds(canvas);
+    // 每次只在最宽的可见落脚点上排一句，短平台不挤字。
+    Rect? target;
     for (final area in _lyricAreas) {
-      if (!area.overlaps(clip) || area.width < 24) continue;
-      canvas.save();
-      canvas.clipRect(area);
-      final segment = math.min(300.0, area.width);
-      final scale = math.min(1.0, (segment - 8) / math.max(1, painter.width));
-      final first = math.max(0, ((clip.left - area.left) / segment).floor());
-      for (
-        var x = area.left + first * segment;
-        x < area.right && x < clip.right;
-        x += segment
-      ) {
-        final width = math.min(segment, area.right - x);
-        canvas.save();
-        canvas.translate(
-          x + (width - painter.width * scale) / 2,
-          area.center.dy - painter.height * scale / 2,
-        );
-        canvas.scale(scale);
-        painter.paint(canvas, Offset.zero);
-        canvas.restore();
+      if (!area.overlaps(clip) || area.height < 20) continue;
+      final visible = area.intersect(clip);
+      if (visible.height < 20 || visible.width < painter.width * .82 + 24) {
+        continue;
       }
-      canvas.restore();
+      if (target == null || visible.width > target.width) target = visible;
     }
+    if (target == null) return;
+    final scale = math.min(1.0, (target.width - 24) / painter.width);
+    canvas.save();
+    canvas.translate(
+      target.center.dx - painter.width * scale / 2,
+      target.center.dy - painter.height * scale / 2,
+    );
+    canvas.scale(scale);
+    painter.paint(canvas, Offset.zero);
+    canvas.restore();
   }
 
   @override
@@ -222,45 +225,18 @@ class TerrainRenderer extends PositionComponent {
     _picture?.dispose();
     _picture = null;
     _soilPaint.shader?.dispose();
-    _soilTile?.dispose();
     _depthShade.shader?.dispose();
     _pitPaint.shader?.dispose();
     super.onRemove();
   }
 
   void _rebuildPicture() {
-    final world = worldIndex;
-    if (world != null && WorldArt.ready && _soilTile == null) {
-      _cacheSoilTile(world);
-    }
     _picture?.dispose();
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
     _drawTerrain(canvas);
-    _drawScenery(canvas);
+    if (_theme == null) _drawScenery(canvas);
     _picture = recorder.endRecording();
-  }
-
-  void _cacheSoilTile(int world) {
-    const size = GameConstants.tileSize;
-    const rect = Rect.fromLTWH(0, 0, size, size);
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder)..drawRect(rect, _soilPaint);
-    WorldArt.draw(canvas, world, 1, rect);
-    final picture = recorder.endRecording();
-    final tile = picture.toImageSync(size.toInt(), size.toInt());
-    picture.dispose();
-    _soilTile = tile;
-    // 在接缝处镜像最后一行像素，整段土层共用一张地砖。
-    _soilPaint
-      ..color = Colors.white
-      ..shader = ui.ImageShader(
-        tile,
-        TileMode.repeated,
-        TileMode.mirror,
-        Matrix4.translationValues(0, groundY, 0).storage,
-        filterQuality: FilterQuality.none,
-      );
   }
 
   List<Rect> _makeFloorSpans() {
@@ -323,24 +299,40 @@ class TerrainRenderer extends PositionComponent {
       return;
     }
     _drawTerrain(canvas);
-    _drawScenery(canvas);
+    if (_theme == null) _drawScenery(canvas);
     if (enableSyncedLyrics) _drawLiveLyrics(canvas);
   }
 
   void _drawTerrain(Canvas canvas) {
     _drawLyricLandmarks(canvas);
-    final platformRows = <double, List<Rect>>{};
-    final duckCeilingRows = <double, List<Rect>>{};
+    final rows = <(double, bool, bool), List<Rect>>{};
     for (final tile in solids) {
-      if (tile.isGround) {
-        _drawGroundBlock(canvas, tile.rect);
-      } else {
-        final rows = tile.isDuckCeiling ? duckCeilingRows : platformRows;
-        rows.putIfAbsent(tile.rect.top, () => []).add(tile.rect);
-      }
+      (rows[(tile.rect.top, tile.isGround, tile.isDuckCeiling)] ??= []).add(
+        tile.rect,
+      );
     }
-    _drawPlatformRows(canvas, platformRows);
-    _drawPlatformRows(canvas, duckCeilingRows, duckCeiling: true);
+    for (final entry in rows.entries) {
+      final (_, ground, duck) = entry.key;
+      final row = entry.value..sort((a, b) => a.left.compareTo(b.left));
+      var span = row.first;
+      void drawSpan() {
+        if (ground) {
+          _drawGround(canvas, span);
+        } else {
+          _drawPlatformCluster(canvas, span, duckCeiling: duck);
+        }
+      }
+
+      for (final next in row.skip(1)) {
+        if (next.left <= span.right + .5 && next.bottom == span.bottom) {
+          span = span.expandToInclude(next);
+        } else {
+          drawSpan();
+          span = next;
+        }
+      }
+      drawSpan();
+    }
   }
 
   void _drawLyricLandmarks(Canvas canvas) {
@@ -352,24 +344,25 @@ class TerrainRenderer extends PositionComponent {
       ..strokeWidth = 6
       ..strokeCap = StrokeCap.round;
     final light = Paint()..color = palette.accent.withValues(alpha: 0.35);
-    final world = worldIndex;
     for (var i = 0; i < scenes.length; i++) {
       final scene = scenes[i];
       final x = (scene.x + scene.width / 2) * GameConstants.tileSize;
       final y = groundY - 95;
       canvas.save();
       canvas.translate(x, y);
+      if (_theme != null) {
+        // 章节插画仅在剧情路径的起点出现，避开跑道和跳跃提示。
+        if (scene.lyricRoute != null) {
+          canvas.translate(0, -82);
+          canvas.scale(.65);
+          _drawChapterStory(canvas, chapter, scene.mirrored);
+        }
+        canvas.restore();
+        continue;
+      }
       if (scene.lyricRoute != null) {
         _drawWorldSetPiece(canvas);
         _drawChapterStory(canvas, chapter, scene.mirrored);
-        if (WorldArt.ready && world != null) {
-          WorldArt.draw(
-            canvas,
-            world,
-            6,
-            Rect.fromLTWH(scene.mirrored ? 115 : -195, -30, 80, 80),
-          );
-        }
       }
       // 建筑远景只参与绘制，不改变实体碰撞或可通过路线。
       final distant = Paint()
@@ -805,167 +798,118 @@ class TerrainRenderer extends PositionComponent {
     }
   }
 
-  void _drawPlatformRows(
-    Canvas canvas,
-    Map<double, List<Rect>> rows, {
-    bool duckCeiling = false,
-  }) {
-    // 把同一高度相连的瓦片画成整片软边浮台，去掉逐块描边的砖阶感。
-    for (final row in rows.values) {
-      row.sort((a, b) => a.left.compareTo(b.left));
-      var left = row.first.left;
-      var right = row.first.right;
-      var top = row.first.top;
-      var bottom = row.first.bottom;
-      for (final rect in row.skip(1)) {
-        if (rect.left <= right + 0.5) {
-          right = right > rect.right ? right : rect.right;
-          bottom = bottom > rect.bottom ? bottom : rect.bottom;
-          continue;
-        }
-        _drawPlatformCluster(
-          canvas,
-          Rect.fromLTRB(left, top, right, bottom),
-          duckCeiling: duckCeiling,
-        );
-        left = rect.left;
-        right = rect.right;
-        top = rect.top;
-        bottom = rect.bottom;
-      }
-      _drawPlatformCluster(
-        canvas,
-        Rect.fromLTRB(left, top, right, bottom),
-        duckCeiling: duckCeiling,
-      );
-    }
-  }
-
-  void _drawGroundBlock(Canvas canvas, Rect r) {
-    final isSurface = r.bottom <= groundY + 0.5;
-    final body = Paint()
-      ..color = isSurface
-          ? Color.lerp(palette.ground, palette.groundDark, 0.3)!
-          : _subsoilColor;
-    canvas.drawRect(r, body);
-    final world = worldIndex;
-    if (WorldArt.ready && world != null) {
-      WorldArt.draw(canvas, world, isSurface ? 0 : 1, r);
+  void _drawGround(Canvas canvas, Rect r) {
+    if (r.bottom > groundY + .5) {
+      canvas.drawRect(r, _soilPaint);
       return;
     }
-    final crumbs = Paint()..color = palette.accent.withValues(alpha: 0.22);
-    final tileX = (r.left / r.width).round();
-    for (var i = 0; i < 2; i++) {
-      final x = r.left + 8 + _sceneValue(sceneSeed, tileX, i + 7) % 32;
-      final y = r.top + 16 + _sceneValue(sceneSeed, tileX, i + 11) % 24;
-      canvas.drawOval(
-        Rect.fromCenter(center: Offset(x, y), width: 3.5, height: 2.5),
-        crumbs,
-      );
-    }
-    if (!isSurface) return;
-
-    if (songTheme != null) {
-      _drawSongSurface(canvas, r, songTheme!);
-      return;
-    }
-    if (_drawThemedSurface(canvas, r)) {
-      return;
-    }
-
-    final grass = Paint()..color = palette.ground;
-    canvas.drawRect(Rect.fromLTWH(r.left, r.top, r.width, 8), grass);
-    final softEdge = Paint()
-      ..color = Color.lerp(palette.ground, Colors.white, 0.18)!;
-    for (var x = r.left + 8; x < r.right; x += 16) {
-      canvas.drawOval(
-        Rect.fromCenter(center: Offset(x, r.top + 5), width: 12, height: 8),
-        softEdge,
-      );
-    }
-    canvas.drawLine(
-      Offset(r.left, r.top),
-      Offset(r.right, r.top),
-      Paint()
-        ..color = Colors.white.withValues(alpha: 0.38)
-        ..strokeWidth = 1.2,
+    final accent = _theme?.light ?? palette.ground;
+    final glaze = Color.lerp(accent, Colors.white, .67)!;
+    final shader = ui.Gradient.linear(
+      r.topCenter,
+      r.bottomCenter,
+      [glaze, Color.lerp(accent, Colors.white, .42)!, accent, _base, _base],
+      const [0, .16, .19, .92, 1],
     );
+    canvas.drawRect(r, Paint()..shader = shader);
+    shader.dispose();
+    canvas.drawRect(
+      Rect.fromLTWH(r.left, r.top, r.width, 2),
+      Paint()..color = Colors.white,
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(r.left, r.top + 10, r.width, 2),
+      Paint()..color = _base.withValues(alpha: .42),
+    );
+    // 沿跑道压出一圈糖霜。一次录入地形缓存，在坑口处收边。
+    final trim = Path();
+    final beads = Path();
+    for (var x = r.left; x + 24 <= r.right + .1; x += 24) {
+      trim.moveTo(x, r.top + 8);
+      trim.relativeQuadraticBezierTo(12, 13, 24, 0);
+      trim.close();
+      beads.addOval(
+        Rect.fromCircle(center: Offset(x + 12, r.top + 19), radius: 1.5),
+      );
+    }
+    canvas.drawPath(trim, Paint()..color = glaze);
+    canvas.drawPath(
+      beads,
+      Paint()..color = Colors.white.withValues(alpha: .55),
+    );
+    // 明确标记坑边，不跨过间隙。
+    final edge = Paint()
+      ..color = const Color(0xbffffbea)
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    for (final x in [r.left + 3, r.right - 3]) {
+      canvas.drawLine(Offset(x, r.top + 3), Offset(x, r.top + 16), edge);
+    }
   }
 
   void _drawPlatformCluster(Canvas canvas, Rect r, {bool duckCeiling = false}) {
+    final accent = _theme?.light ?? palette.ground;
+    final rim = duckCeiling ? const Color(0xffd87b4f) : _base;
     final radius = Radius.circular(
-      duckCeiling
-          ? 8
-          : switch (palette.name) {
-              '草莓甜点' || '蜜月彩虹' => 12,
-              '薄荷汽水' => 9,
-              '玫瑰城堡' || '蓝莓峡谷' || '焦糖矿山' => 4,
-              _ => 6,
-            },
+      duckCeiling ? 6 : math.min(r.height * .32, 14),
     );
     final rrect = RRect.fromRectAndRadius(r, radius);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(r.shift(const Offset(0, 4)), radius),
-      Paint()..color = palette.groundDark.withValues(alpha: 0.34),
+      rrect.shift(const Offset(0, 3)),
+      Paint()..color = rim.withValues(alpha: .56),
     );
-    final material = switch (palette.name) {
-      '奶油草地' => const Color(0xFFC79C79),
-      '草莓甜点' => const Color(0xFFEAA5BA),
-      '薄荷汽水' => const Color(0xFF87CFC7),
-      '香芋星空' => const Color(0xFF7760AC),
-      '柠檬沙滩' => const Color(0xFFCBA672),
-      '玫瑰城堡' => const Color(0xFFCC9CAE),
-      '蓝莓峡谷' => const Color(0xFF738CB1),
-      '焦糖矿山' => const Color(0xFFAE784F),
-      '蜜月彩虹' => const Color(0xFFD8E9F6),
-      _ => palette.accent,
-    };
+    final shader = ui.Gradient.linear(
+      r.topCenter,
+      r.bottomCenter,
+      [
+        Colors.white,
+        Color.lerp(accent, Colors.white, .74)!,
+        Color.lerp(accent, Colors.white, .42)!,
+        accent,
+        rim,
+      ],
+      const [0, .13, .76, .8, 1],
+    );
+    canvas.drawRRect(rrect, Paint()..shader = shader);
+    shader.dispose();
     canvas.drawRRect(
       rrect,
       Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Color.lerp(material, Colors.white, 0.3)!,
-            material,
-            Color.lerp(material, palette.groundDark, 0.32)!,
-          ],
-        ).createShader(r),
-    );
-    if (!duckCeiling) {
-      canvas.save();
-      canvas.clipRRect(rrect);
-      final world = worldIndex;
-      if (WorldArt.ready && world != null) {
-        for (var x = r.left; x < r.right; x += GameConstants.tileSize) {
-          WorldArt.draw(
-            canvas,
-            world,
-            2,
-            Rect.fromLTWH(x, r.top, GameConstants.tileSize, r.height),
-          );
-        }
-      } else {
-        _drawPlatformMaterial(canvas, r);
-      }
-      canvas.restore();
-    }
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..color = Colors.white.withValues(alpha: 0.52)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6,
+        ..strokeWidth = 1.6
+        ..color = rim,
     );
     canvas.drawLine(
       Offset(r.left + radius.x, r.top + 3),
       Offset(r.right - radius.x, r.top + 3),
       Paint()
-        ..color = Colors.white.withValues(alpha: 0.48)
+        ..color = Colors.white
         ..strokeWidth = 2.4
         ..strokeCap = StrokeCap.round,
     );
+    if (!duckCeiling) {
+      // 一层浅色夹心，上下壳保留完整的落脚边界。
+      final filling = RRect.fromRectAndRadius(
+        Rect.fromLTWH(r.left + 1, r.center.dy - 3.5, r.width - 2, 8),
+        const Radius.circular(4),
+      );
+      canvas.drawRRect(
+        filling.shift(const Offset(0, 1.6)),
+        Paint()..color = rim.withValues(alpha: .38),
+      );
+      canvas.drawRRect(filling, Paint()..color = const Color(0xfffff8e9));
+      canvas.drawRRect(filling.deflate(1.5), Paint()..color = Colors.white);
+      final glaze = Paint()
+        ..color = Colors.white.withValues(alpha: .85)
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(
+        Offset(r.left + 9, r.top + 9),
+        Offset(r.left + 16, r.top + 9),
+        glaze,
+      );
+      canvas.drawCircle(Offset(r.left + 21, r.top + 9), 1.4, glaze);
+    }
     if (duckCeiling) {
       final marker = Paint()
         ..color = palette.accent.withValues(alpha: 0.76)
@@ -981,418 +925,7 @@ class TerrainRenderer extends PositionComponent {
     }
   }
 
-  void _drawPlatformMaterial(Canvas canvas, Rect r) {
-    if (songTheme != null) {
-      _drawSongPlatform(canvas, r, songTheme!);
-      return;
-    }
-    final seam = Paint()
-      ..color = palette.groundDark.withValues(alpha: 0.42)
-      ..strokeWidth = 1.5
-      ..style = PaintingStyle.stroke;
-    final cream = Paint()..color = const Color(0xFFFFF3DB);
-    final center = r.center;
-    switch (palette.name) {
-      case '奶油草地':
-        for (var x = r.left - r.height; x < r.right; x += 18) {
-          canvas.drawLine(
-            Offset(x, r.bottom),
-            Offset(x + r.height, r.top),
-            seam,
-          );
-          canvas.drawLine(
-            Offset(x, r.top),
-            Offset(x + r.height, r.bottom),
-            seam,
-          );
-        }
-        _drawMeadowTurf(canvas, r);
-      case '草莓甜点':
-        canvas.drawRect(Rect.fromLTWH(r.left, r.top + 20, r.width, 7), cream);
-        canvas.drawRect(Rect.fromLTWH(r.left, r.top, r.width, 9), cream);
-        for (var x = r.left + 8; x < r.right; x += 22) {
-          canvas.drawCircle(Offset(x, r.top + 8), 5, cream);
-          canvas.drawOval(
-            Rect.fromCenter(
-              center: Offset(x + 5, r.bottom - 10),
-              width: 2.5,
-              height: 4,
-            ),
-            Paint()..color = const Color(0xFFFFE6A7),
-          );
-        }
-      case '薄荷汽水':
-        for (var i = 0; i < (r.width / 23).ceil(); i++) {
-          final x = r.left + 12 + i * 23;
-          final y = r.top + 20 + (i % 2) * 12;
-          canvas.drawCircle(
-            Offset(x, y),
-            4 + i % 3,
-            Paint()
-              ..color = Colors.white.withValues(alpha: 0.75)
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 1.5,
-          );
-        }
-        canvas.drawLine(
-          Offset(r.left + 8, r.bottom - 6),
-          Offset(r.left + 19, r.top + 13),
-          Paint()
-            ..color = Colors.white.withValues(alpha: 0.55)
-            ..strokeWidth = 3,
-        );
-        _drawCap(canvas, r, const Color(0xFFDFFFF5), Colors.white);
-      case '香芋星空':
-        for (var x = r.left; x < r.right; x += 40) {
-          canvas.drawPath(
-            Path()
-              ..moveTo(x, r.bottom)
-              ..lineTo(x + 20, r.top)
-              ..lineTo(x + 40, r.bottom)
-              ..close(),
-            Paint()..color = const Color(0xFFC7A9EA).withValues(alpha: 0.3),
-          );
-        }
-        for (var x = r.left + 23; x < r.right; x += 48) {
-          final star = Path()
-            ..moveTo(x, center.dy - 7)
-            ..lineTo(x + 2, center.dy - 2)
-            ..lineTo(x + 7, center.dy)
-            ..lineTo(x + 2, center.dy + 2)
-            ..lineTo(x, center.dy + 7)
-            ..lineTo(x - 2, center.dy + 2)
-            ..lineTo(x - 7, center.dy)
-            ..lineTo(x - 2, center.dy - 2)
-            ..close();
-          canvas.drawPath(star, Paint()..color = const Color(0xFFFFE8AA));
-        }
-      case '柠檬沙滩':
-        for (var x = r.left + 24; x < r.right; x += 24) {
-          canvas.drawLine(Offset(x, r.top), Offset(x, r.bottom), seam);
-        }
-        for (final y in [r.top + 12, r.bottom - 10]) {
-          canvas.drawLine(Offset(r.left + 7, y), Offset(r.right - 7, y), seam);
-        }
-        for (var x = r.left + 12; x < r.right; x += 24) {
-          canvas.drawCircle(
-            Offset(x, r.top + 6),
-            1.8,
-            Paint()..color = const Color(0xFF856746),
-          );
-        }
-      case '玫瑰城堡':
-        canvas.drawLine(
-          Offset(r.left, center.dy),
-          Offset(r.right, center.dy),
-          seam,
-        );
-        for (var x = r.left + 24; x < r.right; x += 48) {
-          canvas.drawLine(Offset(x, r.top), Offset(x, center.dy), seam);
-          canvas.drawLine(
-            Offset(x + 24, center.dy),
-            Offset(x + 24, r.bottom),
-            seam,
-          );
-        }
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(center: center, width: 17, height: 24),
-            const Radius.circular(8),
-          ),
-          cream,
-        );
-        canvas.drawCircle(center, 4, Paint()..color = palette.accent);
-      case '蓝莓峡谷':
-        for (var i = 0; i < 3; i++) {
-          final y = r.top + 13 + i * 12;
-          canvas.drawPath(
-            Path()
-              ..moveTo(r.left, y)
-              ..lineTo(r.left + r.width * 0.35, y - 5)
-              ..lineTo(r.left + r.width * 0.7, y + 2)
-              ..lineTo(r.right, y - 3),
-            seam,
-          );
-        }
-        canvas.drawPath(
-          Path()
-            ..moveTo(center.dx + 8, r.top + 4)
-            ..lineTo(center.dx, center.dy)
-            ..lineTo(center.dx + 5, r.bottom),
-          seam,
-        );
-      case '焦糖矿山':
-        canvas.drawRect(Rect.fromLTWH(r.left, r.top, r.width, 7), cream);
-        for (var x = r.left + 7; x < r.right; x += 36) {
-          canvas.drawLine(
-            Offset(x, r.top + 10),
-            Offset(x + 26, r.bottom - 5),
-            seam,
-          );
-          canvas.drawLine(
-            Offset(x + 26, r.top + 10),
-            Offset(x, r.bottom - 5),
-            seam,
-          );
-        }
-        final gem = Path()
-          ..moveTo(center.dx, r.top + 11)
-          ..lineTo(center.dx + 7, center.dy)
-          ..lineTo(center.dx, r.bottom - 7)
-          ..lineTo(center.dx - 7, center.dy)
-          ..close();
-        canvas.drawPath(gem, Paint()..color = const Color(0xFFFFD98A));
-      case '蜜月彩虹':
-        _drawRainbowCap(canvas, Rect.fromLTWH(r.left, r.top + 18, r.width, 10));
-        for (var x = r.left + 9; x < r.right; x += 19) {
-          canvas.drawCircle(
-            Offset(x, r.top + 7),
-            9,
-            Paint()..color = Colors.white,
-          );
-        }
-      default:
-        _drawCap(canvas, r, palette.ground, palette.accent);
-    }
-  }
-
-  void _drawSongSurface(Canvas canvas, Rect r, SongWorldTheme theme) {
-    canvas.drawRect(
-      Rect.fromLTWH(r.left, r.top, r.width, 7),
-      Paint()..color = theme.light,
-    );
-    final ink = Paint()
-      ..color = theme.dark.withValues(alpha: .6)
-      ..strokeWidth = 1.5
-      ..style = PaintingStyle.stroke;
-    for (var x = r.left + 8; x < r.right; x += 16) {
-      switch (theme) {
-        case SongWorldTheme.firstLove:
-          canvas.drawArc(
-            Rect.fromCenter(center: Offset(x, r.top + 6), width: 11, height: 7),
-            0,
-            math.pi,
-            false,
-            ink,
-          );
-        case SongWorldTheme.whiteHorse:
-          canvas.drawLine(
-            Offset(x - 5, r.top + 12),
-            Offset(x + 5, r.top + 12),
-            ink,
-          );
-        case SongWorldTheme.reflection:
-          canvas.drawPath(
-            Path()
-              ..moveTo(x, r.top + 8)
-              ..lineTo(x + 4, r.top + 13)
-              ..lineTo(x, r.top + 18)
-              ..lineTo(x - 4, r.top + 13)
-              ..close(),
-            ink,
-          );
-        case SongWorldTheme.quietLove:
-          canvas.drawCircle(Offset(x, r.top + 11), 3, ink);
-        case SongWorldTheme.dawn:
-          canvas.drawLine(Offset(x, r.top + 7), Offset(x, r.top + 15), ink);
-        case SongWorldTheme.lost:
-          canvas.drawCircle(
-            Offset(x, r.top + 12),
-            2,
-            Paint()..color = theme.light,
-          );
-      }
-    }
-  }
-
-  void _drawSongPlatform(Canvas canvas, Rect r, SongWorldTheme theme) {
-    final ink = Paint()
-      ..color = theme.dark.withValues(alpha: .55)
-      ..strokeWidth = 1.7
-      ..style = PaintingStyle.stroke;
-    canvas.drawRect(
-      Rect.fromLTWH(r.left, r.top, r.width, 7),
-      Paint()..color = theme.light.withValues(alpha: .85),
-    );
-    for (var x = r.left + 12; x < r.right - 4; x += 28) {
-      switch (theme) {
-        case SongWorldTheme.firstLove:
-          break;
-        case SongWorldTheme.whiteHorse:
-          canvas.drawRect(
-            Rect.fromCenter(
-              center: Offset(x, r.center.dy),
-              width: 25,
-              height: 16,
-            ),
-            ink,
-          );
-          canvas.drawLine(
-            Offset(x, r.center.dy - 8),
-            Offset(x, r.center.dy + 8),
-            ink,
-          );
-        case SongWorldTheme.reflection:
-          canvas.drawLine(
-            Offset(x - 10, r.bottom - 7),
-            Offset(x + 8, r.top + 8),
-            ink,
-          );
-        case SongWorldTheme.quietLove:
-          canvas.drawCircle(Offset(x, r.center.dy), 5, ink);
-          for (final dx in [-7.0, 7.0]) {
-            canvas.drawCircle(Offset(x + dx, r.center.dy), 3, ink);
-          }
-        case SongWorldTheme.dawn:
-          canvas.drawCircle(Offset(x, r.center.dy), 8, ink);
-          canvas.drawLine(
-            Offset(x, r.center.dy),
-            Offset(x, r.center.dy - 6),
-            ink,
-          );
-          canvas.drawLine(
-            Offset(x, r.center.dy),
-            Offset(x + 5, r.center.dy + 3),
-            ink,
-          );
-        case SongWorldTheme.lost:
-          canvas.drawPath(
-            Path()
-              ..moveTo(x - 8, r.center.dy - 5)
-              ..lineTo(x, r.center.dy)
-              ..lineTo(x - 8, r.center.dy + 5),
-            ink,
-          );
-          canvas.drawLine(
-            Offset(x, r.center.dy),
-            Offset(x + 8, r.center.dy),
-            ink,
-          );
-      }
-    }
-  }
-
-  void _drawMeadowTurf(Canvas canvas, Rect r) {
-    canvas.drawRect(
-      Rect.fromLTWH(r.left, r.top, r.width, 10),
-      Paint()..color = const Color(0xFFB6F0C8),
-    );
-    final blade = Paint()
-      ..color = const Color(0xFF3E9A62)
-      ..strokeWidth = 1.6
-      ..strokeCap = StrokeCap.round;
-    final tileX = (r.left / r.width).round();
-    for (var i = 0; i < 4; i++) {
-      final x = r.left + 6 + (i * 11 + _sceneValue(sceneSeed, tileX, i) % 8);
-      final h = 7.0 + _sceneValue(sceneSeed, tileX, i + 3) % 6;
-      canvas.drawLine(
-        Offset(x, r.top + 8),
-        Offset(x - 2, r.top + 8 - h),
-        blade,
-      );
-      if (i == 1 && _sceneValue(sceneSeed, tileX, 9) % 3 == 0) {
-        canvas.drawCircle(
-          Offset(x, r.top - 2),
-          3.2,
-          Paint()..color = const Color(0xFFFF8FB5),
-        );
-        canvas.drawCircle(
-          Offset(x, r.top - 2),
-          1.3,
-          Paint()..color = const Color(0xFFFFF1B8),
-        );
-      }
-    }
-  }
-
-  /// 九个世界各有自己的地表。名字对不上时退回下面的通用草皮。
-  bool _drawThemedSurface(Canvas canvas, Rect r) {
-    switch (palette.name) {
-      case '奶油草地':
-        _drawMeadowTurf(canvas, r);
-      case '草莓甜点':
-        _drawCap(canvas, r, const Color(0xFFFFF4F8), const Color(0xFFE23D5C));
-      case '薄荷汽水':
-        _drawCap(canvas, r, const Color(0xFFF4FFFC), Colors.white);
-        _drawFoam(canvas, r);
-      case '香芋星空':
-        _drawCap(canvas, r, const Color(0xFF6E5A96), const Color(0xFFFFF6C8));
-      case '柠檬沙滩':
-        _drawCap(canvas, r, const Color(0xFFFFF3C4), const Color(0xFFE6C35C));
-      case '玫瑰城堡':
-        _drawCap(canvas, r, const Color(0xFFFFD0E0), const Color(0xFFFF8FB5));
-      case '蓝莓峡谷':
-        _drawCap(canvas, r, const Color(0xFF5A7BC4), const Color(0xFFD6E4FF));
-      case '焦糖矿山':
-        _drawCap(canvas, r, const Color(0xFFC48A52), const Color(0xFFFFE6A7));
-        canvas.drawRect(
-          Rect.fromLTWH(r.left, r.top + 6, r.width, 3),
-          Paint()..color = palette.groundDark.withValues(alpha: 0.55),
-        );
-      case '蜜月彩虹':
-        _drawRainbowCap(canvas, r);
-      default:
-        return false;
-    }
-    return true;
-  }
-
-  void _drawCap(Canvas canvas, Rect r, Color cap, Color speck) {
-    canvas.drawRect(
-      Rect.fromLTWH(r.left, r.top, r.width, 10),
-      Paint()..color = cap,
-    );
-    final tileX = (r.left / r.width).round();
-    final paint = Paint()..color = speck;
-    for (var i = 0; i < 3; i++) {
-      final x = r.left + 8 + _sceneValue(sceneSeed, tileX, i + 2) % 32;
-      canvas.drawCircle(Offset(x.toDouble(), r.top + 5), 1.7, paint);
-    }
-  }
-
-  void _drawFoam(Canvas canvas, Rect r) {
-    final foam = Paint()..color = Colors.white.withValues(alpha: 0.85);
-    final tileX = (r.left / r.width).round();
-    for (var i = 0; i < 2; i++) {
-      final x = r.left + 10 + _sceneValue(sceneSeed, tileX, i + 5) % 28;
-      canvas.drawCircle(Offset(x.toDouble(), r.top - 2), 3.2, foam);
-    }
-  }
-
-  void _drawRainbowCap(Canvas canvas, Rect r) {
-    const bands = <Color>[
-      MacaronColors.rose,
-      MacaronColors.lemon,
-      MacaronColors.mint,
-      MacaronColors.sky,
-    ];
-    for (var i = 0; i < bands.length; i++) {
-      canvas.drawRect(
-        Rect.fromLTWH(r.left, r.top + i * 2.5, r.width, 2.5),
-        Paint()..color = bands[i],
-      );
-    }
-  }
-
   void _drawScenery(Canvas canvas) {
-    if (songTheme case final theme?) {
-      switch (theme) {
-        case SongWorldTheme.firstLove:
-          _alongGround(canvas, 240, _drawFlowerGarden);
-        case SongWorldTheme.whiteHorse:
-          _alongGround(canvas, 330, _drawHorseshoeLamp);
-        case SongWorldTheme.reflection:
-          _alongGround(canvas, 360, _drawCloudQuestion);
-        case SongWorldTheme.quietLove:
-          _alongGround(canvas, 240, _drawTaroLantern);
-        case SongWorldTheme.dawn:
-          _alongGround(canvas, 400, _drawDawnClock);
-        case SongWorldTheme.lost:
-          _alongGround(canvas, 360, _drawForkSign);
-      }
-      if (groundY > 700) _drawSkySong(canvas);
-      return;
-    }
     switch (palette.name) {
       case '奶油草地':
         _drawMeadowSet(canvas);
@@ -2096,185 +1629,5 @@ class TerrainRenderer extends PositionComponent {
           ..strokeCap = StrokeCap.round,
       );
     }
-  }
-}
-
-/// 远景云与山（缓存 Picture）
-class WorldBackdrop extends PositionComponent {
-  WorldBackdrop({
-    required this.palette,
-    required this.mapWidth,
-    required this.sceneSeed,
-    this.worldIndex,
-    this.skyShift = 0,
-  }) : super(priority: -30);
-
-  final WorldPalette palette;
-  final double mapWidth;
-  final int sceneSeed;
-  final int? worldIndex;
-  final double skyShift;
-  ui.Picture? _picture;
-  ui.Image? _songBackground;
-  bool _removed = false;
-  static final Map<int, Future<ui.Image?>> _backgrounds = {};
-  static const _backgroundNames = [
-    'firstLove',
-    'whiteHorse',
-    'reflection',
-    'quietLove',
-    'dawn',
-    'lost',
-  ];
-  final _backgroundPaint = Paint()..filterQuality = FilterQuality.medium;
-
-  @override
-  Future<void> onLoad() async {
-    await super.onLoad();
-    _rebuild();
-    if (worldIndex case final world?) {
-      unawaited(_loadBackground(world));
-    }
-  }
-
-  Future<void> _loadBackground(int world) async {
-    final song = SongProfile.songIndexOf(world);
-    final image = await _backgrounds.putIfAbsent(song, () async {
-      try {
-        final bytes = await rootBundle.load(
-          'assets/worlds/${_backgroundNames[song]}.webp',
-        );
-        final codec = await ui.instantiateImageCodec(
-          bytes.buffer.asUint8List(),
-        );
-        try {
-          return (await codec.getNextFrame()).image;
-        } finally {
-          codec.dispose();
-        }
-      } catch (_) {
-        return null;
-      }
-    });
-    if (!_removed && image != null) {
-      _songBackground = image.clone();
-      _picture?.dispose();
-      _picture = null;
-    }
-  }
-
-  @override
-  void onRemove() {
-    _removed = true;
-    _songBackground?.dispose();
-    _picture?.dispose();
-    _picture = null;
-    super.onRemove();
-  }
-
-  void _rebuild() {
-    _picture?.dispose();
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    _drawSceneTints(canvas);
-    _drawHills(canvas);
-    _drawClouds(canvas);
-    _picture = recorder.endRecording();
-  }
-
-  @override
-  void render(Canvas canvas) {
-    final image = _songBackground;
-    if (image != null) {
-      final height = 640.0 + math.max(0.0, skyShift);
-      final width = height * image.width / image.height;
-      final top = 640.0 - height;
-      final clip = canvas.getLocalClipBounds();
-      if (clip.bottom <= top || clip.top >= 640) return;
-      final first = (math.max(0.0, clip.left) / width).floor() * width;
-      final end = math.min(mapWidth, clip.right);
-      final src = Rect.fromLTWH(
-        0,
-        0,
-        image.width.toDouble(),
-        image.height.toDouble(),
-      );
-      for (var x = first; x < end; x += width) {
-        canvas.drawImageRect(
-          image,
-          src,
-          Rect.fromLTWH(x, top, width, height),
-          _backgroundPaint,
-        );
-      }
-      return;
-    }
-    final pic = _picture;
-    if (pic != null) {
-      canvas.drawPicture(pic);
-      return;
-    }
-    _drawSceneTints(canvas);
-    _drawHills(canvas);
-    _drawClouds(canvas);
-  }
-
-  void _drawSceneTints(Canvas canvas) {
-    final tints = [
-      palette.skyTop,
-      palette.accent,
-      palette.parallaxMid,
-      MacaronColors.lemon,
-    ];
-    final sectionWidth = mapWidth / 4;
-    for (var section = 0; section < 4; section++) {
-      final tint = tints[_sceneValue(sceneSeed, section, 4) % tints.length];
-      final alpha = 0.045 + (_sceneValue(sceneSeed, section, 5) % 36) / 1000;
-      canvas.drawRect(
-        Rect.fromLTWH(section * sectionWidth, 0, sectionWidth, 640),
-        Paint()..color = tint.withValues(alpha: alpha),
-      );
-    }
-  }
-
-  void _drawHills(Canvas canvas) {
-    final hill = Paint()..color = palette.ground.withValues(alpha: 0.45);
-    var x = -180.0 + _sceneValue(sceneSeed, 0, 6) % 240;
-    for (var index = 0; x < mapWidth + 400; index++) {
-      final peak = 235.0 + _sceneValue(sceneSeed, index, 7) % 86;
-      canvas.drawPath(
-        Path()
-          ..moveTo(x, 380)
-          ..quadraticBezierTo(x + 90, peak, x + 180, 380)
-          ..quadraticBezierTo(x + 260, 460, x + 360, 380)
-          ..lineTo(x + 360, 560)
-          ..lineTo(x, 560)
-          ..close(),
-        hill,
-      );
-      x += 280 + _sceneValue(sceneSeed, index, 8) % 101;
-    }
-  }
-
-  void _drawClouds(Canvas canvas) {
-    final cloud = Paint()
-      ..color = palette.name == '香芋星空'
-          ? const Color(0xFFD4C4F5).withValues(alpha: 0.55)
-          : Colors.white.withValues(alpha: 0.85);
-    var x = -120.0 + _sceneValue(sceneSeed, 0, 9) % 240;
-    for (var index = 0; x < mapWidth + 200; index++) {
-      final y = 48.0 + _sceneValue(sceneSeed, index, 10) % 74;
-      _cloud(canvas, Offset(x, y), cloud);
-      if (_sceneValue(sceneSeed, index, 11) % 3 != 0) {
-        _cloud(canvas, Offset(x + 80, y + 24), cloud);
-      }
-      x += 200 + _sceneValue(sceneSeed, index, 12) % 91;
-    }
-  }
-
-  void _cloud(Canvas canvas, Offset c, Paint paint) {
-    canvas.drawCircle(c, 18, paint);
-    canvas.drawCircle(Offset(c.dx + 20, c.dy + 4), 22, paint);
-    canvas.drawCircle(Offset(c.dx + 44, c.dy), 16, paint);
   }
 }

@@ -68,6 +68,7 @@ class FxLayer extends PositionComponent {
   }
 
   void _recycle(Object item) {
+    if (item is _FxLabel) item.dispose();
     if (item is _FxRing && _ringPool.length < _maxAuxiliaryPerType) {
       _ringPool.add(item);
     } else if (item is _FxLabel && _labelPool.length < _maxAuxiliaryPerType) {
@@ -561,11 +562,7 @@ class FxLayer extends PositionComponent {
     for (final r in _rings) {
       final alpha = (r.life * 2.8).clamp(0.0, 1.0);
       _ringPaint.color = MacaronColors.rose.withValues(alpha: alpha * 0.55);
-      canvas.drawCircle(
-        Offset(r.center.x, r.center.y),
-        r.radius,
-        _ringPaint,
-      );
+      canvas.drawCircle(Offset(r.center.x, r.center.y), r.radius, _ringPaint);
     }
     for (final p in _particles) {
       final alpha = (p.life * 2.5).clamp(0.0, 1.0);
@@ -578,25 +575,16 @@ class FxLayer extends PositionComponent {
     }
     for (final l in _labels) {
       final alpha = (l.life * 1.8).clamp(0.0, 1.0);
-      final tp = TextPainter(
-        text: TextSpan(
-          text: l.text,
-          style: TextStyle(
-            fontSize: l.size,
-            fontWeight: FontWeight.w900,
-            color: l.color.withValues(alpha: alpha),
-            shadows: [
-              Shadow(
-                color: Colors.white.withValues(alpha: alpha * 0.8),
-                blurRadius: 6,
-              ),
-            ],
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, Offset(l.position.x, l.position.y));
+      l.paint(canvas, alpha);
     }
+  }
+
+  @override
+  void onRemove() {
+    for (final label in _labels) {
+      label.dispose();
+    }
+    super.onRemove();
   }
 }
 
@@ -631,6 +619,36 @@ class _FxLabel {
   double life;
   Color color;
   double size;
+  TextPainter? _painter;
+  void dispose() {
+    _painter?.dispose();
+    _painter = null;
+  }
+
+  void paint(Canvas canvas, double alpha) {
+    final painter = _painter ??= (TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontSize: size,
+          fontWeight: FontWeight.w900,
+          color: color,
+          shadows: const [Shadow(color: Color(0xccffffff), blurRadius: 4)],
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout());
+    final at = Offset(position.x, position.y);
+    if (alpha < 1) {
+      // 只在淡出时合成文本所占的局部区域，避免每帧重新排版。
+      canvas.saveLayer(
+        (at & painter.size).inflate(10),
+        Paint()..color = Colors.white.withValues(alpha: alpha),
+      );
+    }
+    painter.paint(canvas, at);
+    if (alpha < 1) canvas.restore();
+  }
 }
 
 /// 每个世界的氛围粒子：花瓣飘落、气泡上升、萤火虫游走，或默认的漂浮光点。
@@ -749,7 +767,15 @@ class AmbientSparkles extends PositionComponent {
 
   @override
   void render(Canvas canvas) {
+    final view = CameraComponent.currentCamera?.visibleWorldRect.inflate(20);
     for (final d in _dots) {
+      if (view != null &&
+          (d.y < view.top ||
+              d.y > view.bottom ||
+              d.x < view.left ||
+              d.x > view.right)) {
+        continue;
+      }
       final blink = 0.5 + 0.5 * math.sin(d.phase);
       final edgeFade = (math.min(d.y - _top, _bottom - d.y) / 45).clamp(
         0.0,
@@ -776,9 +802,7 @@ class AmbientSparkles extends PositionComponent {
           );
           canvas.restore();
         case AmbientKind.bubble:
-          _strokePaint.color = Colors.white.withValues(
-            alpha: 0.55 * edgeFade,
-          );
+          _strokePaint.color = Colors.white.withValues(alpha: 0.55 * edgeFade);
           canvas.drawCircle(Offset(d.x, d.y), d.size * 1.6, _strokePaint);
           _fillPaint.color = Colors.white.withValues(alpha: 0.7 * edgeFade);
           canvas.drawCircle(
@@ -792,9 +816,7 @@ class AmbientSparkles extends PositionComponent {
             0xFFFFE08A,
           ).withValues(alpha: a * 0.28);
           canvas.drawCircle(Offset(d.x, d.y), d.size * 3.2, _glowPaint);
-          _fillPaint.color = const Color(
-            0xFFFFF3B0,
-          ).withValues(alpha: a);
+          _fillPaint.color = const Color(0xFFFFF3B0).withValues(alpha: a);
           canvas.drawCircle(Offset(d.x, d.y), d.size * 0.8, _fillPaint);
       }
     }

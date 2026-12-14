@@ -11,11 +11,12 @@ import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/level_catalog.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/game/effects/fx_layer.dart';
-import 'package:macaron_girlfriend_run/game/effects/parallax_layer.dart';
+import 'package:macaron_girlfriend_run/game/effects/score_candy_burst.dart';
 import 'package:macaron_girlfriend_run/game/entities/entities.dart';
 import 'package:macaron_girlfriend_run/game/enemy_patrol.dart';
 import 'package:macaron_girlfriend_run/game/player/girlfriend_player.dart';
 import 'package:macaron_girlfriend_run/game/render/terrain_renderer.dart';
+import 'package:macaron_girlfriend_run/game/render/song_backdrop.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 
 /// 关卡结果
@@ -90,7 +91,6 @@ class MacaronGame extends FlameGame {
   GoalFlag? goal;
   MacaronBoss? boss;
   late FxLayer fx;
-  ParallaxLayer? parallax;
   AmbientSparkles? ambient;
 
   bool leftPressed = false;
@@ -274,33 +274,21 @@ class MacaronGame extends FlameGame {
     spawnPoint = Vector2(tile * 2, tile * 8);
     final groundY = (level.height - 1) * tile;
 
-    // 远景山和云是按 14 行高的地图画的；有天空层的关卡整体下移，贴着地面，
-    // 上面留给渐变天空。
-    final skyShift = (level.height - 14) * tile;
-    parallax = ParallaxLayer(
-      worldIndex: worldIndex,
-      mapWidth: mapWidth,
-      farColor: palette.parallaxFar,
-      midColor: palette.parallaxMid,
-    )..position.y = skyShift;
-    world.add(parallax!);
     world.add(
       WorldBackdrop(
-        palette: palette,
-        mapWidth: mapWidth,
-        sceneSeed: sceneSeed,
         worldIndex: worldIndex,
-        skyShift: skyShift,
-      )..position.y = skyShift,
+        mapWidth: mapWidth,
+        mapHeight: level.height * tile,
+      ),
     );
     ambient = AmbientSparkles(
       mapWidth: mapWidth,
-      tint: palette.accent,
+      tint: songTheme.light,
       groundY: groundY,
-      kind: switch (palette.name) {
-        '草莓甜点' || '玫瑰城堡' || '蜜月彩虹' => AmbientKind.petal,
-        '薄荷汽水' || '柠檬沙滩' => AmbientKind.bubble,
-        '香芋星空' || '蓝莓峡谷' => AmbientKind.firefly,
+      kind: switch (songTheme) {
+        SongWorldTheme.firstLove => AmbientKind.petal,
+        SongWorldTheme.reflection => AmbientKind.bubble,
+        SongWorldTheme.quietLove || SongWorldTheme.lost => AmbientKind.firefly,
         _ => AmbientKind.sparkle,
       },
     );
@@ -348,7 +336,10 @@ class MacaronGame extends FlameGame {
           case 'C':
             if (coins.length < 96) {
               coins.add(
-                MacaronCoin(position: Vector2(px + tile / 2, py + tile / 2)),
+                MacaronCoin(
+                  theme: songTheme,
+                  position: Vector2(px + tile / 2, py + tile / 2),
+                ),
               );
             }
             break;
@@ -1145,7 +1136,6 @@ class MacaronGame extends FlameGame {
       cx.clamp(minX, maxX),
       cy.clamp(minY, maxY),
     );
-    parallax?.syncCamera(camera.viewfinder.position.x, viewportWidth: size.x);
     ambient?.syncViewport(camera.viewfinder.position.x, size.x);
   }
 
@@ -1704,7 +1694,7 @@ class MacaronGame extends FlameGame {
     final roll = (b.position.x ~/ 48) % 3;
     final pos = Vector2(b.position.x + 24, b.position.y - 20);
     if (roll == 0) {
-      final c = MacaronCoin(position: pos);
+      final c = MacaronCoin(theme: songTheme, position: pos);
       coins.add(c);
       totalCoins++;
       world.add(c);
@@ -1764,14 +1754,19 @@ class MacaronGame extends FlameGame {
       if (coin.collected) {
         continue;
       }
-      final delta = target - coin.position;
-      final distance = delta.length;
+      final dx = target.x - coin.position.x;
+      if (dx.abs() > radius) continue;
+      final dy = target.y - coin.position.y;
+      final distance = math.sqrt(dx * dx + dy * dy);
       if (distance > radius || distance < 1) {
         continue;
       }
       final pull = coinMagnetSpeed * (1.4 - distance / radius);
       final step = math.min(distance, pull * dt);
-      coin.position += delta / distance * step;
+      coin.position.setValues(
+        coin.position.x + dx * step / distance,
+        coin.position.y + dy * step / distance,
+      );
     }
   }
 
@@ -1781,12 +1776,12 @@ class MacaronGame extends FlameGame {
       if (coin.collected) {
         continue;
       }
-      final c = Rect.fromCenter(
-        center: Offset(coin.position.x, coin.position.y),
-        width: coin.size.x,
-        height: coin.size.y,
-      );
-      if (box.overlaps(c)) {
+      final x = coin.position.x;
+      final y = coin.position.y;
+      if (x + coin.size.x / 2 > box.left &&
+          x - coin.size.x / 2 < box.right &&
+          y + coin.size.y / 2 > box.top &&
+          y - coin.size.y / 2 < box.bottom) {
         coin.collected = true;
         coin.removeWithPop();
         collected++;
@@ -2221,6 +2216,7 @@ class MacaronGame extends FlameGame {
     boss.removeFromParent();
     for (var i = 0; i < 6; i++) {
       final coin = MacaronCoin(
+        theme: songTheme,
         position: boss.position + Vector2((i - 2.5) * 16.0, -40),
       );
       coins.add(coin);
@@ -2653,7 +2649,6 @@ class MacaronGame extends FlameGame {
       dampCamera(cur.x, cx, 8, dt),
       dampCamera(cur.y, cy, 8, dt),
     );
-    parallax?.syncCamera(camera.viewfinder.position.x, viewportWidth: size.x);
     ambient?.syncViewport(camera.viewfinder.position.x, size.x);
   }
 

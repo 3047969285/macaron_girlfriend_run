@@ -7,18 +7,41 @@ import 'package:macaron_girlfriend_run/data/enemy_kind.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 
+import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
+
+/// 这些组件都是世界的直接子节点。仅跳过绘制，离屏更新、碰撞和回收保持不变。
+mixin _VisibleInWorld on PositionComponent {
+  double get renderMargin => 72;
+  @override
+  void renderTree(Canvas canvas) {
+    final view = CameraComponent.currentCamera?.visibleWorldRect;
+    if (view != null) {
+      final margin = renderMargin;
+      if (position.x < view.left - margin ||
+          position.x > view.right + margin ||
+          position.y < view.top - margin ||
+          position.y > view.bottom + margin) {
+        return;
+      }
+    }
+    super.renderTree(canvas);
+  }
+}
+
 /// 马卡龙金币
-class MacaronCoin extends PositionComponent {
-  MacaronCoin({required Vector2 position})
-    : super(
-        position: position,
-        size: Vector2.all(34),
-        anchor: Anchor.center,
-        priority: 50,
-      );
+class MacaronCoin extends PositionComponent with _VisibleInWorld {
+  MacaronCoin({
+    required Vector2 position,
+    this.theme = SongWorldTheme.firstLove,
+  }) : super(
+         position: position,
+         size: Vector2.all(34),
+         anchor: Anchor.center,
+         priority: 50,
+       );
 
   bool collected = false;
-  double _spin = 0;
+  final SongWorldTheme theme;
   double _bob = 0;
 
   void removeWithPop() {
@@ -28,7 +51,6 @@ class MacaronCoin extends PositionComponent {
 
   @override
   void update(double dt) {
-    _spin += dt * 5;
     _bob += dt * 6;
   }
 
@@ -37,32 +59,11 @@ class MacaronCoin extends PositionComponent {
     if (collected) {
       return;
     }
-    final bobY = math.sin(_bob) * 3;
-    if (WorldArt.ready) {
-      WorldArt.draw(canvas, 0, 7, Rect.fromLTWH(0, bobY, size.x, size.y));
-      return;
-    }
-    final scaleX = (0.55 + 0.45 * (1 + (_spin % 3.14 - 1.57).abs() / 1.57))
-        .clamp(0.35, 1.0);
-    canvas.save();
-    canvas.translate(size.x / 2, size.y / 2 + bobY);
-    canvas.scale(scaleX, 1);
-    canvas.drawCircle(
-      Offset.zero,
-      size.x * 0.44,
-      Paint()..color = MacaronColors.lemon,
+    WorldArt.collectible(
+      canvas,
+      theme,
+      Offset(size.x / 2, size.y / 2 + math.sin(_bob) * 2.5),
     );
-    canvas.drawCircle(
-      Offset.zero,
-      size.x * 0.3,
-      Paint()..color = MacaronColors.blush,
-    );
-    canvas.drawCircle(
-      const Offset(-4, -4),
-      3,
-      Paint()..color = Colors.white.withValues(alpha: 0.6),
-    );
-    canvas.restore();
   }
 }
 
@@ -95,7 +96,7 @@ class CoinPopVisual extends PositionComponent {
 }
 
 /// 问号砖块
-class QuestionBlock extends PositionComponent {
+class QuestionBlock extends PositionComponent with _VisibleInWorld {
   QuestionBlock({required Vector2 position})
     : super(
         position: position,
@@ -125,47 +126,12 @@ class QuestionBlock extends PositionComponent {
   @override
   void render(Canvas canvas) {
     final lift = math.sin(_bounce * math.pi) * 8;
-    final rect = Rect.fromLTWH(0, -lift, size.x, size.y);
-    final color = used ? const Color(0xFFBCAAA4) : MacaronColors.lemon;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(rect, const Radius.circular(6)),
-      Paint()..color = color,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(rect, const Radius.circular(6)),
-      Paint()
-        ..color = MacaronColors.cocoa
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5,
-    );
-    if (!used) {
-      // 用路径画问号，避免每帧 TextPainter 布局卡顿
-      final q = Paint()
-        ..color = MacaronColors.cocoa
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.2
-        ..strokeCap = StrokeCap.round;
-      final cx = size.x / 2;
-      final cy = 18 - lift;
-      canvas.drawArc(
-        Rect.fromCenter(center: Offset(cx, cy - 4), width: 14, height: 14),
-        -2.6,
-        3.4,
-        false,
-        q,
-      );
-      canvas.drawLine(Offset(cx, cy + 4), Offset(cx, cy + 9), q);
-      canvas.drawCircle(
-        Offset(cx, cy + 14),
-        2.2,
-        Paint()..color = MacaronColors.cocoa,
-      );
-    }
+    WorldArt.bonusBox(canvas, used, lift);
   }
 }
 
 /// 超级跳道具
-class PowerMacaron extends PositionComponent {
+class PowerMacaron extends PositionComponent with _VisibleInWorld {
   PowerMacaron({required Vector2 position})
     : super(
         position: position,
@@ -189,11 +155,6 @@ class PowerMacaron extends PositionComponent {
     }
     canvas.save();
     canvas.translate(size.x / 2, size.y / 2 + math.sin(_spin) * 4);
-    if (WorldArt.ready) {
-      WorldArt.draw(canvas, 2, 7, const Rect.fromLTWH(-18, -18, 36, 36));
-      canvas.restore();
-      return;
-    }
     canvas.drawCircle(Offset.zero, 16, Paint()..color = MacaronColors.lilac);
     canvas.drawCircle(Offset.zero, 10, Paint()..color = Colors.white);
     canvas.drawCircle(Offset.zero, 6, Paint()..color = MacaronColors.rose);
@@ -202,7 +163,7 @@ class PowerMacaron extends PositionComponent {
 }
 
 /// 生命心
-class LifeHeart extends PositionComponent {
+class LifeHeart extends PositionComponent with _VisibleInWorld {
   LifeHeart({required Vector2 position})
     : super(
         position: position,
@@ -226,11 +187,6 @@ class LifeHeart extends PositionComponent {
     }
     canvas.save();
     canvas.translate(size.x / 2, size.y / 2 + math.sin(_bob) * 3);
-    if (WorldArt.ready) {
-      WorldArt.draw(canvas, 1, 7, const Rect.fromLTWH(-16, -16, 32, 32));
-      canvas.restore();
-      return;
-    }
     final p = Path()
       ..moveTo(0, 6)
       ..cubicTo(-14, -6, -8, -16, 0, -8)
@@ -241,7 +197,7 @@ class LifeHeart extends PositionComponent {
 }
 
 /// 弹簧垫
-class SpringPad extends PositionComponent {
+class SpringPad extends PositionComponent with _VisibleInWorld {
   SpringPad({required Vector2 position})
     : super(
         position: position,
@@ -286,9 +242,12 @@ class SpringPad extends PositionComponent {
 }
 
 /// 软萌小怪
-class SoftEnemy extends PositionComponent {
+class SoftEnemy extends PositionComponent with _VisibleInWorld {
   static const _swoopHeight = 80.0;
   static const _swoopRecoveryDuration = 0.36;
+
+  @override
+  double get renderMargin => 340;
 
   SoftEnemy({
     required Vector2 position,
@@ -750,26 +709,7 @@ class SoftEnemy extends PositionComponent {
           ),
       );
     }
-    final world = worldIndex;
-    if (WorldArt.ready && world != null && kind == EnemyKind.walker) {
-      WorldArt.draw(
-        canvas,
-        world,
-        3 + (_wobble * 2).floor() % 2,
-        Rect.fromLTWH(-size.x / 2, -size.y * 1.15, size.x, size.y * 1.15),
-      );
-    } else if (WorldArt.enemiesReady &&
-        world != null &&
-        (kind == EnemyKind.hopper || kind == EnemyKind.bruiser)) {
-      WorldArt.enemy(
-        canvas,
-        world,
-        (kind == EnemyKind.bruiser ? 2 : 0) + (_wobble * 2).floor() % 2,
-        Rect.fromLTWH(-size.x / 2, -size.y * 1.15, size.x, size.y * 1.15),
-      );
-    } else {
-      _drawSilhouette(canvas);
-    }
+    _drawSilhouette(canvas);
     if (_flash > 0) canvas.restore();
     if (_warningTimer > 0) {
       final center = Offset(0, -size.y - 15);
@@ -1478,7 +1418,7 @@ class CandyShockwave extends PositionComponent {
 }
 
 /// 限时糖果发射器。糖弹能补掉护甲最后一层，也能打掉飞来的糖豆。
-class GunPickup extends PositionComponent {
+class GunPickup extends PositionComponent with _VisibleInWorld {
   GunPickup({required Vector2 position})
     : super(
         position: position,
@@ -1532,7 +1472,7 @@ class GunPickup extends PositionComponent {
 }
 
 /// 花园守线道具：拾取后召来短时自动攻击的豌豆伙伴。
-class PeaSeed extends PositionComponent {
+class PeaSeed extends PositionComponent with _VisibleInWorld {
   PeaSeed({required Vector2 position})
     : super(
         position: position,
@@ -1596,7 +1536,7 @@ class PeaSeed extends PositionComponent {
 }
 
 /// 跑酷路段里的玩具小车。普通撞击只破一层护甲，蓄力加速才能碾过糖壳和红胖，并挡一次伤害。
-class VehiclePickup extends PositionComponent {
+class VehiclePickup extends PositionComponent with _VisibleInWorld {
   VehiclePickup({required Vector2 position})
     : super(
         position: position,
@@ -1681,7 +1621,7 @@ void drawCarLabel(Canvas canvas, Offset center, double fontSize, double dy) {
 enum BonusKind { superman, plane, gum }
 
 /// 超人、飞机、口香糖三种限时道具。
-class BonusPickup extends PositionComponent {
+class BonusPickup extends PositionComponent with _VisibleInWorld {
   BonusPickup({required Vector2 position, required this.kind})
     : super(
         position: position,
@@ -2143,69 +2083,49 @@ class MacaronBoss extends PositionComponent {
     canvas.save();
     canvas.translate(size.x / 2, size.y);
     canvas.scale((dir >= 0 ? 1.0 : -1.0) * squash, 1 / squash);
-    if (WorldArt.ready) {
-      WorldArt.draw(
-        canvas,
-        worldIndex,
-        5,
-        Rect.fromLTWH(
-          -size.x * 0.65,
-          -size.y * 1.15,
-          size.x * 1.3,
-          size.y * 1.15,
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(0, -size.y * 0.42),
+          width: size.x,
+          height: size.y * 0.85,
         ),
-      );
-      if (enraged) {
-        canvas.drawCircle(
-          Offset(0, -size.y * 0.95),
-          5,
-          Paint()..color = const Color(0xFFFF5252),
-        );
-      }
-    } else {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(
-            center: Offset(0, -size.y * 0.42),
-            width: size.x,
-            height: size.y * 0.85,
-          ),
-          const Radius.circular(18),
-        ),
-        Paint()
-          ..color = Color.lerp(
-            enraged ? MacaronColors.rose : MacaronColors.lilac,
-            Colors.white,
-            (_flash / 0.35).clamp(0.0, 1.0) * 0.8,
-          )!,
-      );
-      canvas.drawCircle(
-        Offset(-14, -size.y * 0.55),
-        8,
-        Paint()..color = Colors.white,
-      );
-      canvas.drawCircle(
-        Offset(14, -size.y * 0.55),
-        8,
-        Paint()..color = Colors.white,
-      );
-      canvas.drawCircle(
-        Offset(-14, -size.y * 0.55),
-        4,
-        Paint()..color = MacaronColors.cocoa,
-      );
-      canvas.drawCircle(
-        Offset(14, -size.y * 0.55),
-        4,
-        Paint()..color = MacaronColors.cocoa,
-      );
-      canvas.drawCircle(
-        Offset(0, -size.y * 0.78),
-        10,
-        Paint()
-          ..color = enraged ? const Color(0xFFFF5252) : MacaronColors.lemon,
-      );
-    }
+        const Radius.circular(18),
+      ),
+      Paint()
+        ..color = Color.lerp(
+          enraged
+              ? MacaronColors.rose
+              : SongWorldTheme.forWorld(worldIndex).light,
+          Colors.white,
+          (_flash / 0.35).clamp(0.0, 1.0) * 0.8,
+        )!,
+    );
+    canvas.drawCircle(
+      Offset(-14, -size.y * 0.55),
+      8,
+      Paint()..color = Colors.white,
+    );
+    canvas.drawCircle(
+      Offset(14, -size.y * 0.55),
+      8,
+      Paint()..color = Colors.white,
+    );
+    canvas.drawCircle(
+      Offset(-14, -size.y * 0.55),
+      4,
+      Paint()..color = MacaronColors.cocoa,
+    );
+    canvas.drawCircle(
+      Offset(14, -size.y * 0.55),
+      4,
+      Paint()..color = MacaronColors.cocoa,
+    );
+    canvas.drawCircle(
+      Offset(0, -size.y * 0.78),
+      10,
+      Paint()..color = enraged ? const Color(0xFFFF5252) : MacaronColors.lemon,
+    );
     if (isRushing) {
       final trailPaint = Paint()
         ..color = Colors.white.withValues(alpha: 0.75)

@@ -1,110 +1,216 @@
-import 'package:macaron_girlfriend_run/data/song_profile.dart';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
+import 'package:flutter/material.dart';
+import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 
-import 'package:flutter/services.dart';
+/// 与首页、选关页共用同一张原画，交给 Flutter 的 ImageCache 管理。
+AssetImage songLandscape(int world) =>
+    AssetImage('assets/worlds/${SongWorldTheme.forWorld(world).name}.webp');
 
-/// 六个世界共用的图集，各自加载后即可用于绘制。
+/// 糖果的轮廓、描边和高光只录制一次。生命和强化不复用歌曲图案。
 class WorldArt {
   WorldArt._();
+  static final _badges = <SongWorldTheme, ui.Picture>{};
+  static bool get ready => _badges.length == SongWorldTheme.values.length;
 
-  static ui.Image? _atlas;
-  static ui.Image? _backgrounds;
-  static ui.Image? _enemies;
-  static Future<void>? _loading;
-  static Future<void>? _terrainLoading;
-  static Future<void>? get terrainLoading => _terrainLoading;
-  static bool get ready => _atlas != null;
-  static bool get backgroundsReady => _backgrounds != null;
-  static bool get enemiesReady => _enemies != null;
-  // 图集是像素画，放大到关卡尺寸时用最近邻，保持硬边；双线性会把背景糊成一片。
-  static final _paint = ui.Paint()..filterQuality = ui.FilterQuality.none;
-
-  static Future<void> preload() => _loading ??= _load();
-
-  static Future<void> _load() async {
-    if (_atlas == null) {
-      _terrainLoading = _loadImage('world-atlas').then<void>((image) {
-        _atlas = image;
-      });
-      await _terrainLoading;
-    }
-    _backgrounds ??= await _loadImage('background-atlas');
-    _enemies ??= await _loadImage('enemy-atlas');
-    if (_atlas == null || _backgrounds == null || _enemies == null) {
-      _loading = null;
+  static Future<void> preload() async {
+    for (final theme in SongWorldTheme.values) {
+      _badges.putIfAbsent(theme, () => _record(theme));
     }
   }
 
-  static Future<ui.Image?> _loadImage(String name) async {
-    try {
-      final data = await rootBundle.load('assets/worlds/$name.webp');
-      final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
-      try {
-        return (await codec.getNextFrame()).image;
-      } finally {
-        codec.dispose();
+  static void collectible(Canvas canvas, SongWorldTheme theme, Offset center) {
+    final picture = _badges.putIfAbsent(theme, () => _record(theme));
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.drawPicture(picture);
+    canvas.restore();
+  }
+
+  // 所有问号盒只用两张矢量图，弹起时仅移动画布。
+  static final _full = _recordBox(false);
+  static final _empty = _recordBox(true);
+  static void bonusBox(Canvas canvas, bool used, double lift) {
+    canvas.save();
+    canvas.translate(0, -lift);
+    canvas.drawPicture(used ? _empty : _full);
+    canvas.restore();
+  }
+
+  static ui.Picture _recordBox(bool used) {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    const rect = Rect.fromLTWH(1, 1, 46, 46);
+    final body = RRect.fromRectAndRadius(rect, const Radius.circular(12));
+    final cocoa = used ? const Color(0xff786470) : const Color(0xff875031);
+    final shader = ui.Gradient.linear(
+      rect.topCenter,
+      rect.bottomCenter,
+      used
+          ? const [
+              Color(0xffebdce0),
+              Color(0xffd6c4c3),
+              Color(0xffac9397),
+              Color(0xff91808c),
+            ]
+          : const [
+              Color(0xfffff7c6),
+              Color(0xffffde80),
+              Color(0xffffb84e),
+              Color(0xffcd7735),
+            ],
+      const [0, .3, .83, 1],
+    );
+    canvas.drawRRect(body, Paint()..shader = shader);
+    shader.dispose();
+    canvas.drawRRect(
+      body,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = cocoa,
+    );
+    canvas.drawRRect(
+      body.deflate(3),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.3
+        ..color = Colors.white60,
+    );
+    if (!used) {
+      final q = Path()
+        ..moveTo(17, 18)
+        ..cubicTo(18, 9, 32, 10, 31, 18)
+        ..cubicTo(31, 23, 24, 22, 24, 28);
+      final paint = Paint()
+        ..strokeWidth = 4.5
+        ..strokeCap = StrokeCap.round;
+      for (final color in [Colors.white70, cocoa]) {
+        canvas.save();
+        if (color != cocoa) canvas.translate(0, 1.6);
+        canvas.drawPath(
+          q,
+          paint
+            ..style = PaintingStyle.stroke
+            ..color = color,
+        );
+        canvas.drawCircle(
+          const Offset(24, 35),
+          2.6,
+          paint..style = PaintingStyle.fill,
+        );
+        canvas.restore();
       }
-    } catch (_) {
-      return null;
     }
+    return recorder.endRecording();
   }
 
-  static void enemy(ui.Canvas canvas, int world, int column, ui.Rect target) {
-    final atlas = _enemies;
-    if (atlas == null) return;
-    final width = atlas.width / 4;
-    final height = atlas.height / 6;
-    canvas.drawImageRect(
-      atlas,
-      ui.Rect.fromLTWH(
-        column * width,
-        SongProfile.songIndexOf(world) * height,
-        width,
-        height,
-      ),
-      target,
-      _paint,
+  static ui.Picture _record(SongWorldTheme theme) {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    const rect = Rect.fromLTWH(-12, -12, 24, 24);
+    final ink = Paint()..color = theme.dark;
+    final rim = Paint()..color = const Color(0xfffff8d9);
+    canvas.drawCircle(const Offset(0, 1), 14, ink);
+    canvas.drawCircle(Offset.zero, 13.5, rim);
+    canvas.drawCircle(
+      Offset.zero,
+      11.7,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          rect.topLeft,
+          rect.bottomRight,
+          [
+            Color.lerp(theme.light, Colors.white, .18)!,
+            theme.light,
+            theme.dark,
+          ],
+          [0, .42, 1],
+        ),
     );
-  }
-
-  static void background(
-    ui.Canvas canvas,
-    int world,
-    int layer,
-    ui.Rect target,
-  ) {
-    final atlas = _backgrounds;
-    if (atlas == null) return;
-    final width = atlas.width / 3;
-    final height = atlas.height / 6;
-    canvas.drawImageRect(
-      atlas,
-      ui.Rect.fromLTWH(
-        layer * width,
-        SongProfile.songIndexOf(world) * height,
-        width,
-        height,
-      ),
-      target,
-      _paint,
+    final white = Paint()..color = Colors.white;
+    final stroke = Paint()
+      ..color = Colors.white
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke;
+    switch (theme) {
+      case SongWorldTheme.firstLove:
+        canvas.drawPath(
+          Path()
+            ..moveTo(0, 7)
+            ..cubicTo(-16, -4, -5, -11, 0, -5)
+            ..cubicTo(5, -11, 16, -4, 0, 7),
+          white,
+        );
+      case SongWorldTheme.whiteHorse:
+        canvas.drawPath(
+          Path()
+            ..moveTo(-6, 5)
+            ..cubicTo(-11, -11, 11, -11, 6, 5)
+            ..lineTo(3, 5)
+            ..moveTo(-6, 5)
+            ..lineTo(-3, 5),
+          stroke..strokeWidth = 3,
+        );
+      case SongWorldTheme.reflection:
+        canvas.drawPath(
+          Path()
+            ..moveTo(0, -8)
+            ..lineTo(6, 0)
+            ..lineTo(0, 8)
+            ..lineTo(-6, 0)
+            ..close(),
+          stroke,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(0, -6)
+            ..lineTo(5, 0)
+            ..lineTo(0, 6)
+            ..close(),
+          white,
+        );
+      case SongWorldTheme.quietLove:
+        for (var i = 0; i < 5; i++) {
+          canvas.drawOval(const Rect.fromLTWH(-2.65, -8, 5.3, 7), white);
+          canvas.rotate(math.pi * 2 / 5);
+        }
+        canvas.drawCircle(
+          Offset.zero,
+          2.3,
+          Paint()..color = const Color(0xffffdb84),
+        );
+      case SongWorldTheme.dawn:
+        canvas.drawCircle(Offset.zero, 7, stroke..strokeWidth = 1.8);
+        canvas.drawPath(
+          Path()
+            ..moveTo(0, -4)
+            ..lineTo(0, 0)
+            ..lineTo(3, 2),
+          stroke,
+        );
+      case SongWorldTheme.lost:
+        canvas.drawPath(
+          Path()
+            ..moveTo(0, -9)
+            ..quadraticBezierTo(1, -2, 8, 0)
+            ..quadraticBezierTo(1, 2, 0, 9)
+            ..quadraticBezierTo(-1, 2, -8, 0)
+            ..quadraticBezierTo(-1, -2, 0, -9),
+          white,
+        );
+    }
+    canvas.drawArc(
+      rect.deflate(2),
+      3.75,
+      .8,
+      false,
+      stroke
+        ..strokeWidth = 1.25
+        ..color = const Color(0xbaffffff),
     );
-  }
-
-  static void draw(ui.Canvas canvas, int world, int column, ui.Rect target) {
-    final atlas = _atlas;
-    if (atlas == null) return;
-    final width = atlas.width / 8;
-    final height = atlas.height / 6;
-    canvas.drawImageRect(
-      atlas,
-      ui.Rect.fromLTWH(
-        column * width,
-        SongProfile.songIndexOf(world) * height,
-        width,
-        height,
-      ).deflate(column < 2 ? width * 0.1 : 0),
-      target,
-      _paint,
-    );
+    return recorder.endRecording();
   }
 }

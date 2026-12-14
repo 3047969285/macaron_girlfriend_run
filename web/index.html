@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="马卡龙">
-  <meta name="theme-color" content="#FFB4C8">
+  <meta name="theme-color" content="#815568">
   <script>
     // 手机普遍是 3x 屏：按 3 倍像素渲染 CanvasKit 会明显掉帧。
     // 低内存设备封顶 1.5x，其余封顶 2x，画面按 CSS 尺寸放大，FPS 更稳。
@@ -31,7 +31,7 @@
   </script>
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
   <link rel="icon" type="image/png" href="favicon.png"/>
-  <title>马卡龙</title>
+  <title>马卡龙跑酷</title>
   <link rel="manifest" href="manifest.json">
   <style>
     html, body {
@@ -40,7 +40,7 @@
       height: 100%;
       width: 100%;
       overflow: hidden;
-      background: #FFF6F0;
+      background: #FFF9F5;
       touch-action: none;
       -webkit-user-select: none;
       user-select: none;
@@ -55,15 +55,15 @@
       align-items: center;
       justify-content: center;
       gap: 10px;
-      background: linear-gradient(180deg, #FFB4C8 0%, #FFF6F0 55%, #B8F0D8 100%);
-      color: #5C4033;
+      background: #FFF9F5;
+      color: #2E2433;
       font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
       z-index: 9999;
       text-align: center;
       padding: 24px;
     }
-    #boot .candy { font-size: 48px; }
-    #boot .title { font-size: 22px; font-weight: 800; }
+    #boot .candy { width: 64px; height: 64px; }
+    #boot .title { font-size: 25px; letter-spacing: 3px; font-weight: 800; }
     #boot .hint { font-size: 13px; opacity: 0.7; line-height: 1.5; }
     #boot .retry {
       display: none;
@@ -71,7 +71,7 @@
       border: 0;
       border-radius: 999px;
       background: #FFFFFFCC;
-      color: #5C4033;
+      color: #2E2433;
       font: inherit;
       font-weight: 700;
     }
@@ -86,7 +86,7 @@
       padding: 8px 12px;
       border-radius: 10px;
       background: #ffffffed;
-      color: #5C4033;
+      color: #2E2433;
       font: 13px/1.4 -apple-system, BlinkMacSystemFont, sans-serif;
       box-shadow: 0 2px 10px #0002;
       z-index: 10000;
@@ -96,9 +96,18 @@
 <body>
   <div id="offline-status" role="status" aria-live="polite" hidden></div>
   <div id="boot">
-    <div class="candy">🍬</div>
-    <div class="title">马卡龙加载中…</div>
-    <div class="hint" role="status" aria-live="polite">正在加载游戏引擎，首次约需 10–30 秒</div>
+    <svg class="candy" viewBox="0 0 64 64" aria-hidden="true" fill="#815568">
+      <path d="M38 39V5Q60 7 60 22Q54 15 43 15V39Z"/>
+      <g transform="translate(24 42) rotate(-18)">
+        <rect x="-22" y="-16" width="44" height="34" rx="17"/>
+        <rect x="-20" y="-14" width="40" height="29" rx="14.5" fill="#ea7896"/>
+        <rect x="-22" y="-3" width="44" height="9" rx="4.5"/>
+        <rect x="-20" y="-1" width="40" height="5" rx="2.5" fill="white"/>
+        <rect x="-10" y="-10" width="12" height="3" rx="1.5" fill="white"/>
+      </g>
+    </svg>
+    <div class="title">马卡龙跑酷</div>
+    <div class="hint" role="status" aria-live="polite">正在加载游戏…</div>
     <button class="retry" type="button">重新加载</button>
   </div>
   <script>

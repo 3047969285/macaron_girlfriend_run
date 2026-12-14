@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
 
 enum SongWorldTheme {
@@ -20,6 +21,25 @@ enum SongWorldTheme {
   final String rewardName;
   final Color light;
   final Color dark;
+
+  /// 歌曲的主技能与奖励配套。触控、键盘和选关说明共用这份映射。
+  HeroSkill get signatureSkill => switch (this) {
+    firstLove => HeroSkill.airHop,
+    whiteHorse => HeroSkill.dash,
+    reflection => HeroSkill.shield,
+    quietLove => HeroSkill.petalVolley,
+    dawn => HeroSkill.pound,
+    lost => HeroSkill.grapple,
+  };
+
+  String get skillTip => switch (this) {
+    firstLove => '空中再跳一次',
+    whiteHorse => '向前冲过敌人',
+    reflection => '短暂保护自己',
+    quietLove => '向前发射花瓣',
+    dawn => '从空中快速落地',
+    lost => '拉向前方高台',
+  };
 
   static const rewardInterval = 8;
 
