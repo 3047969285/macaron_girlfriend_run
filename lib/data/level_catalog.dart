@@ -44,6 +44,7 @@ import 'package:macaron_girlfriend_run/data/quiet_hall.dart';
 import 'package:macaron_girlfriend_run/data/quiet_comet.dart';
 import 'package:macaron_girlfriend_run/data/quiet_nap.dart';
 import 'package:macaron_girlfriend_run/data/quiet_whisper.dart';
+import 'package:macaron_girlfriend_run/data/quiet_star_vault.dart';
 import 'package:macaron_girlfriend_run/data/quiet_moon_bridge.dart';
 import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
@@ -819,6 +820,10 @@ class LevelCatalog {
       return [for (final row in grid) row.join()];
     }
 
+    if (world == 3 && level == 9) {
+      QuietStarVault.build(grid);
+      return [for (final row in grid) row.join()];
+    }
     if (world == 3 && level == 8) {
       QuietWhisper.build(grid);
       return [for (final row in grid) row.join()];
@@ -3287,75 +3292,6 @@ class LevelCatalog {
   static void _worldTaroStar(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 9: // 星尘之巅 — 高潮
-        _platform(g, 6, ground - 3, 4);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 7 + i, ground - 4);
-        }
-        _put(g, 6, ground - 3, '?');
-        _gap(g, 14, 3);
-        _enemy(g, 22, ground);
-        _put(g, 28, ground, 'S');
-        _platform(g, 34, ground - 4, 3);
-        _put(g, 35, ground - 4, 'M');
-        _gap(g, 42, 2);
-        _platform(g, 48, ground - 3, 5);
-        for (var i = 0; i < 5; i++) {
-          _coin(g, 48 + i, ground - 4);
-        }
-        _enemy(g, 58, ground);
-        _gap(g, 64, 3);
-        _platform(g, 70, ground - 2, 4);
-        _put(g, 72, ground - 2, '?');
-        _put(g, 80, ground, 'S');
-        _platform(g, 86, ground - 4, 3);
-        _put(g, 87, ground - 5, 'H');
-        _enemy(g, 96, ground);
-        _gap(g, 102, 2);
-        _platform(g, 108, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 109 + i, ground - 4);
-        }
-        _put(g, 112, ground - 3, '?');
-        _enemy(g, 120, ground);
-        _put(g, 126, ground, 'S');
-        _gap(g, 132, 3);
-        _platform(g, 138, ground - 4, 3);
-        _put(g, 139, ground - 4, 'M');
-        _platform(g, 150, ground - 2, 4);
-        _coin(g, 151, ground - 3);
-        _coin(g, 152, ground - 3);
-        _enemy(g, 160, ground);
-        _gap(g, 166, 2);
-        _platform(g, 172, ground - 3, 5);
-        for (var i = 0; i < 5; i++) {
-          _coin(g, 172 + i, ground - 4);
-        }
-        _put(g, 182, ground, 'S');
-        _enemy(g, 190, ground);
-        _platform(g, 196, ground - 4, 3);
-        _put(g, 197, ground - 5, 'H');
-        _gap(g, 204, 3);
-        _platform(g, 210, ground - 2, 4);
-        _put(g, 212, ground - 2, '?');
-        _enemy(g, 222, ground);
-        _put(g, 228, ground, 'S');
-        _platform(g, 234, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 235 + i, ground - 4);
-        }
-        _gap(g, 244, 2);
-        _platform(g, 250, ground - 4, 3);
-        _put(g, 251, ground - 4, 'M');
-        _enemy(g, 260, ground);
-        _platform(g, 266, ground - 2, 5);
-        _coin(g, 267, ground - 3);
-        _coin(g, 268, ground - 3);
-        _gap(g, 278, 3);
-        _platform(g, 284, ground - 3, 4);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 285 + i, ground - 4);
-        }
       case 10: // 静夜王座 — Boss战
         _platform(g, 6, ground - 2, 4);
         _coin(g, 7, ground - 3);

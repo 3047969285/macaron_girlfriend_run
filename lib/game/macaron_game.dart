@@ -73,6 +73,8 @@ import 'package:macaron_girlfriend_run/data/quiet_hall.dart';
 import 'package:macaron_girlfriend_run/data/quiet_comet.dart';
 import 'package:macaron_girlfriend_run/data/quiet_nap.dart';
 import 'package:macaron_girlfriend_run/data/quiet_whisper.dart';
+import 'package:macaron_girlfriend_run/data/quiet_star_vault.dart';
+import 'package:macaron_girlfriend_run/game/render/quiet_star_vault_art.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/game/effects/fx_layer.dart';
 import 'package:macaron_girlfriend_run/game/effects/score_candy_burst.dart';
@@ -213,6 +215,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   CometStride? _cometStride;
   NapCloud? _napCloud;
   QuietWhisperBells? _whisperBells;
+  QuietStarVaultChime? _quietVault;
   SoftEnemy? _whisperGuard;
   Vector2? _quietSpringPoint;
   DawnTideSurge? _dawnTide;
@@ -406,6 +409,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     _flowerWatcher = null;
     _whisperGuard = null;
     _whisperBells = null;
+    _quietVault = null;
     _quietSpringPoint = null;
     _veilWind = null;
     _caughtVeilWind = false;
@@ -703,6 +707,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       _mirrorBalance = MirrorBalancePair(west, east);
       stagePlatforms.addAll([west, east]);
     }
+    if (worldIndex == 3 && levelIndex == 9) {
+      final vault = QuietStarVaultChime(groundY - (QuietStarVault.lip.rise + 1) * tile);
+      _quietVault = vault;
+      world.add(vault);
+    }
     if (_whisperGuard case final guard?) {
       final bells = QuietWhisperBells(guard.y);
       _whisperBells = bells;
@@ -867,6 +876,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       ],
     };
     final detour = switch ((worldIndex, levelIndex)) {
+      (3, 9) => const [
+        (BonusKind.gum, 34, 6),
+        (BonusKind.superman, 232, 7),
+        (BonusKind.plane, 327, 6),
+      ],
       (3, 8) => const [
         (BonusKind.gum, 39, 4),
         (BonusKind.superman, 193, 6),
@@ -2066,6 +2080,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.position.y <= (level.height - 4) * tile + 5) {
       return '等叶台亮，再跳过去';
     }
+    if (_quietVault case final vault?
+        when col >= QuietStarVault.lip.left && col <= 101 &&
+            player.y <= vault.y + 15) {
+      return vault.complete ? '两半合好，前面有爱心' :
+          vault.firstCaught ? '落下时穿过后半' : '一跳穿过两半爱心';
+    }
     if (_whisperBells case final bells?
         when col >= QuietWhisper.sender - 6 && col <= QuietWhisper.sentry &&
             player.y <= bells.y + 15) {
@@ -2394,6 +2414,18 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     }
     final previousPlayerBox = _playerHitbox();
     _simulatePlayer(clampedDt);
+    if (_quietVault case final vault?
+        when vault.pass(_playerHitbox(), verticalSpeed: player.velocity.y,
+            grounded: player.onGround)) {
+      final tile = GameConstants.tileSize;
+      final spot = QuietStarVault.reward;
+      final floor = (level.height - 2 - spot.rise) * tile;
+      final heart = LifeHeart(position: Vector2(spot.col * tile, floor - 18));
+      hearts.add(heart);
+      world.add(heart);
+      AudioService.instance.coin();
+      fx.powerUp(heart.position.clone());
+    }
     if (_wayfinder case final lamp?
         when lamp.observe(player.x, player.y, grounded: player.onGround)) {
       final tile = GameConstants.tileSize;
@@ -4332,6 +4364,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   void _afterDeath() {
     _napCloud?.cancelEscort();
     _whisperBells?.reset();
+    _quietVault?.cancel();
     _wayfinder?.reset();
     _songMagnetTimer = 0;
     _clearEnemyShots();
