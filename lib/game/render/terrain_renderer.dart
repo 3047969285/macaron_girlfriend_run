@@ -546,6 +546,7 @@ class TerrainRenderer extends PositionComponent {
     }
     if (worldIndex == 4 && sceneSeed == GameConstants.sceneSeedFor(4, 8)) {
       DawnSandArt.drawTrim(canvas, groundY - GameConstants.tileSize);
+      DawnSandArt.drawChamberMasonry(canvas, groundY - GameConstants.tileSize);
     }
   }
 

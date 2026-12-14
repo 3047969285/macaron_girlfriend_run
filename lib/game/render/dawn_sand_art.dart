@@ -191,6 +191,57 @@ abstract final class DawnSandArt {
     }
   }
 
+  /// 封闭堡心的石墙和脚下的梁使用碰撞格大小，碎掉后也不画回屋顶。
+  static void drawChamberMasonry(Canvas canvas, double floor) {
+    const roof = DawnSandCourse.roof;
+    final base = floor - DawnSandCourse.chamberRise * _tile;
+    final lid = floor - roof.rise * _tile;
+    for (final column in [roof.left - 1, roof.right]) {
+      final x = column * _tile;
+      for (var y = lid; y < base; y += _tile) {
+        final cell = RRect.fromLTRBR(
+          x + 1,
+          y + 1,
+          x + _tile - 1,
+          y + _tile - 1,
+          const Radius.circular(5),
+        );
+        canvas.drawRRect(cell, _pen..color = _ochre);
+        canvas.drawRRect(cell.deflate(2), _pen..color = _sand);
+        canvas.drawLine(
+          Offset(x + 6, y + 5),
+          Offset(x + _tile - 6, y + 5),
+          _pen
+            ..color = _shell
+            ..strokeWidth = 2,
+        );
+        canvas.drawCircle(Offset(x + 13, y + 30), 1.4, _pen..color = _ochre);
+        canvas.drawCircle(Offset(x + 32, y + 23), 1.8, _pen..color = _ochre);
+      }
+    }
+    final left = (roof.left - 1) * _tile;
+    final right = (roof.right + 1) * _tile;
+    final sill = RRect.fromLTRBR(
+      left + 1,
+      base,
+      right - 1,
+      base + _tile,
+      const Radius.circular(6),
+    );
+    canvas.drawRRect(sill, _pen..color = _ochre);
+    canvas.drawRRect(sill.deflate(2), _pen..color = _sand);
+    canvas.drawLine(
+      Offset(left + 7, base + 3),
+      Offset(right - 7, base + 3),
+      _pen
+        ..color = _shell
+        ..strokeWidth = 2.6,
+    );
+    for (var x = left + 15; x < right - 11; x += 25) {
+      canvas.drawCircle(Offset(x, base + 22), 2, _pen..color = _ochre);
+    }
+  }
+
   static void drawVisitor(
     Canvas canvas,
     EnemyKind kind,
