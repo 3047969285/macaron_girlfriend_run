@@ -1,5 +1,6 @@
 import 'package:macaron_girlfriend_run/data/dawn_dike_course.dart';
 import 'package:macaron_girlfriend_run/data/canyon_mirror.dart';
+import 'package:macaron_girlfriend_run/data/white_spiral_course.dart';
 import 'package:macaron_girlfriend_run/data/lamp_steps.dart';
 import 'package:macaron_girlfriend_run/data/dawn_dew_course.dart';
 import 'package:macaron_girlfriend_run/data/white_river_course.dart';
@@ -318,7 +319,7 @@ class LevelCatalog {
       // 清水湾的二段跳起弧较高，只补净空，别在两张相片台之间另加阶梯。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
-    if (world == 1 && level >= 1 && level <= 4) {
+    if (world == 1 && level >= 1 && level <= 5) {
       // 手作白马中段只补上方净空，避免程序岛挤进已验证的起跳弧。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
@@ -664,6 +665,11 @@ class LevelCatalog {
 
     if (world == 1 && level == 2) {
       WhiteReinPasture.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 1 && level == 5) {
+      WhiteSpiralCourse.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -2736,60 +2742,6 @@ class LevelCatalog {
   static void _worldStrawberry(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 5: // 长鞭螺旋 — 主歌B：螺旋上升，层次丰富
-        _platform(g, 6, ground - 1, 4);
-        _coin(g, 7, ground - 2);
-        _coin(g, 8, ground - 2);
-        _platform(g, 14, ground - 3, 3);
-        _put(g, 15, ground - 3, '?');
-        _gap(g, 22, 2);
-        _enemy(g, 28, ground);
-        _platform(g, 34, ground - 4, 4);
-        _coin(g, 35, ground - 5);
-        _coin(g, 36, ground - 5);
-        _put(g, 37, ground - 4, 'M');
-        _put(g, 44, ground, 'S');
-        _platform(g, 50, ground - 2, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 51 + i, ground - 3);
-        }
-        _gap(g, 60, 3);
-        _platform(g, 66, ground - 3, 4);
-        _coin(g, 67, ground - 4);
-        _coin(g, 68, ground - 4);
-        _enemy(g, 76, ground);
-        _platform(g, 82, ground - 1, 5);
-        _put(g, 84, ground - 1, '?');
-        _put(g, 92, ground, 'S');
-        _platform(g, 98, ground - 4, 3);
-        _put(g, 99, ground - 5, 'H');
-        _gap(g, 106, 2);
-        _platform(g, 112, ground - 2, 4);
-        _coin(g, 113, ground - 3);
-        _coin(g, 114, ground - 3);
-        _enemy(g, 122, ground);
-        _platform(g, 128, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 129 + i, ground - 4);
-        }
-        _gap(g, 138, 3);
-        _put(g, 146, ground, 'S');
-        _platform(g, 152, ground - 4, 3);
-        _put(g, 153, ground - 4, 'M');
-        _platform(g, 162, ground - 2, 4);
-        _coin(g, 163, ground - 3);
-        _coin(g, 164, ground - 3);
-        _enemy(g, 172, ground);
-        _gap(g, 178, 2);
-        _platform(g, 184, ground - 3, 5);
-        for (var i = 0; i < 5; i++) {
-          _coin(g, 184 + i, ground - 4);
-        }
-        _platform(g, 196, ground - 1, 3);
-        _coin(g, 197, ground - 2);
-        _enemy(g, 206, ground);
-        _platform(g, 214, ground - 2, 4);
-        _put(g, 216, ground - 2, '?');
       case 6: // 银蹄高台 — 副歌B：高台纵跳，银蹄意象
         _platform(g, 6, ground - 3, 4);
         _coin(g, 7, ground - 4);

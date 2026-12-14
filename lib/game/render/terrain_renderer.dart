@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/game/render/dawn_dike_art.dart';
+import 'package:macaron_girlfriend_run/game/render/white_spiral_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_river_art.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -392,6 +393,9 @@ class TerrainRenderer extends PositionComponent {
     }
     if (worldIndex == 1 && sceneSeed == GameConstants.sceneSeedFor(1, 4)) {
       WhiteRiverArt.drawFord(canvas, groundY - GameConstants.tileSize);
+    }
+    if (worldIndex == 1 && sceneSeed == GameConstants.sceneSeedFor(1, 5)) {
+      WhiteSpiralArt.drawSpiral(canvas, groundY - GameConstants.tileSize);
     }
     _drawLyricLandmarks(canvas);
     if (worldIndex == 0 && sceneSeed == GameConstants.sceneSeedFor(0, 0)) {

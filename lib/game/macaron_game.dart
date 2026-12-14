@@ -1,4 +1,6 @@
 import 'package:macaron_girlfriend_run/game/entities/canyon_mirror_gate.dart';
+import 'package:macaron_girlfriend_run/data/white_spiral_course.dart';
+import 'package:macaron_girlfriend_run/game/render/white_spiral_art.dart';
 import 'package:macaron_girlfriend_run/data/lamp_steps.dart';
 import 'package:macaron_girlfriend_run/game/render/lamp_steps_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_river_art.dart';
@@ -747,6 +749,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 7, 3),
         (BonusKind.superman, 131, 4),
         (BonusKind.plane, 145, 3),
+      ],
+      (1, 5) => const [
+        (BonusKind.gum, 11, 2),
+        (BonusKind.superman, 131, 7),
+        (BonusKind.plane, 199, 5),
       ],
       (1, 4) => const [
         (BonusKind.gum, 8, 3),
@@ -1623,6 +1630,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     if (worldIndex == 4 && levelIndex == 5 && col >= 54 && col < 65) {
       return '短跳落中间，或长按跳过去';
     }
+    if (worldIndex == 1 && levelIndex == 5 && col >= 49 && col < 68) {
+      final rise = (level.height - 2) * tile - player.y;
+      if (rise >= 380) return '再往右跳';
+      if (rise >= 235) return '向左跳上高台';
+      return '连跳向上，或沿街走';
+    }
     if (_sunMirrors case final mirrors?
         when dir > 0 && mirrors.litCount < DawnSunCourse.mirrors.length) {
       for (final (i, (x, _)) in DawnSunCourse.mirrors.indexed) {
@@ -2464,6 +2477,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
                     (start == WhiteSaddleCourse.bridgeLeft.start ||
                         start == WhiteSaddleCourse.bridgeRight.start)
               ? WhiteSaddleArt.drawDeck
+              : worldIndex == 1 && levelIndex == 5 &&
+                    marker == 'U' &&
+                    WhiteSpiralCourse.treads.any((t) =>
+                        start == t.$1 && y == level.height - 3 - t.$3)
+              ? WhiteSpiralArt.drawTread
               : null,
           underlay:
               worldIndex == 4 &&
