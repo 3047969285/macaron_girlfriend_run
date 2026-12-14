@@ -103,7 +103,6 @@ class TerrainRenderer extends PositionComponent {
     this.enableSyncedLyrics = false,
     this.extendCameraEdges = false,
     this.lyricChapter,
-    this.isSongDepth = false,
     this.scenes = const [],
     this.songTheme,
   }) : super(priority: 0);
@@ -117,7 +116,6 @@ class TerrainRenderer extends PositionComponent {
   final bool isSongDepth;
   final bool enableSyncedLyrics;
   final bool extendCameraEdges;
-  final bool isSongDepth;
   static const double _edgeScenery = 2400;
   final LyricChapter? lyricChapter;
   final List<PlacedScene> scenes;
@@ -451,10 +449,9 @@ class TerrainRenderer extends PositionComponent {
       PalePhotoArt.drawGallery(canvas, groundY - GameConstants.tileSize);
     } else if (worldIndex == 0 && sceneSeed == GameConstants.sceneSeedFor(0, 9)) {
       SuyanBellArt.drawGallery(canvas, groundY - GameConstants.tileSize);
-    } else if (worldIndex == 0 &&
+    } else if (!isSongDepth && worldIndex == 0 &&
         sceneSeed == GameConstants.sceneSeedFor(0, 10)) {
       SuyanHeartGardenArt.drawGarden(canvas, groundY - GameConstants.tileSize);
-
     }
     if (worldIndex == 1 && sceneSeed == GameConstants.sceneSeedFor(1, 8)) {
       WhiteMeadowArt.drawValley(canvas, groundY - GameConstants.tileSize);
@@ -466,12 +463,12 @@ class TerrainRenderer extends PositionComponent {
     if (worldIndex == 1 && sceneSeed == GameConstants.sceneSeedFor(1, 9)) {
       WhiteSnowArt.drawAscent(canvas, groundY - GameConstants.tileSize);
     }
-    if (worldIndex == 4 && sceneSeed == GameConstants.sceneSeedFor(4, 10)) {
+    if (!isSongDepth && worldIndex == 4 && sceneSeed == GameConstants.sceneSeedFor(4, 10)) {
       final floor = groundY - GameConstants.tileSize;
       DawnFinaleArt.drawPromenade(canvas, floor);
       DawnFinaleArt.drawBalcony(canvas, floor);
     }
-    if (worldIndex == 1 && sceneSeed == GameConstants.sceneSeedFor(1, 10)) {
+    if (!isSongDepth && worldIndex == 1 && sceneSeed == GameConstants.sceneSeedFor(1, 10)) {
       WhiteFinaleArt.drawCourtyard(canvas, groundY - GameConstants.tileSize);
     }
     _drawLyricLandmarks(canvas);
@@ -504,7 +501,7 @@ class TerrainRenderer extends PositionComponent {
     } else if (worldIndex == 2 &&
         sceneSeed == GameConstants.sceneSeedFor(2, 9)) {
       NamelessTowerArt.drawTower(canvas, groundY - GameConstants.tileSize);
-    } else if (worldIndex == 2 &&
+    } else if (!isSongDepth && worldIndex == 2 &&
         sceneSeed == GameConstants.sceneSeedFor(2, 10)) {
       AnswerCourtArt.drawCourt(canvas, groundY - GameConstants.tileSize);
     } else if (worldIndex == 5 &&
@@ -517,7 +514,7 @@ class TerrainRenderer extends PositionComponent {
     if (worldIndex == 5 && sceneSeed == GameConstants.sceneSeedFor(5, 2)) {
       LostSeamArt.drawScenery(canvas, groundY - GameConstants.tileSize);
     }
-    if (worldIndex == 5 && sceneSeed == GameConstants.sceneSeedFor(5, 10)) {
+    if (!isSongDepth && worldIndex == 5 && sceneSeed == GameConstants.sceneSeedFor(5, 10)) {
       LostLastYardArt.draw(canvas, groundY - GameConstants.tileSize, mapWidth / 2);
     }
     if (worldIndex == 5 && sceneSeed == GameConstants.sceneSeedFor(5, 9)) {
@@ -625,14 +622,14 @@ class TerrainRenderer extends PositionComponent {
     if (worldIndex == 4 && sceneSeed == GameConstants.sceneSeedFor(4, 8)) {
       DawnSandArt.drawTrim(canvas, groundY - GameConstants.tileSize);
       DawnSandArt.drawChamberMasonry(canvas, groundY - GameConstants.tileSize);
-    } else if (worldIndex == 4 && sceneSeed == GameConstants.sceneSeedFor(4, 10)) {
+    } else if (!isSongDepth && worldIndex == 4 && sceneSeed == GameConstants.sceneSeedFor(4, 10)) {
       DawnFinaleArt.drawFlagstones(canvas, groundY - GameConstants.tileSize);
     }
     if (worldIndex == 1 && sceneSeed == GameConstants.sceneSeedFor(1, 8)) {
       WhiteMeadowArt.drawGrassTrim(canvas, groundY - GameConstants.tileSize);
     } else if (worldIndex == 1 && sceneSeed == GameConstants.sceneSeedFor(1, 9)) {
       WhiteSnowArt.drawSnowline(canvas, groundY - GameConstants.tileSize);
-    } else if (worldIndex == 1 && sceneSeed == GameConstants.sceneSeedFor(1, 10)) {
+    } else if (!isSongDepth && worldIndex == 1 && sceneSeed == GameConstants.sceneSeedFor(1, 10)) {
       WhiteFinaleArt.drawHorseTracks(canvas, groundY - GameConstants.tileSize);
     }
   }

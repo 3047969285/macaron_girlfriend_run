@@ -803,7 +803,6 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         extendCameraEdges: enableWiderMapCamera,
         enableSyncedLyrics: enableSyncedLyrics,
         worldIndex: worldIndex,
-        isSongDepth: level.levelIndex == GameConstants.depthLevelIndex,
         lyricChapter: levelIndex < GameConstants.depthLevelIndex
             ? LyricWorld.chapterFor(worldIndex, levelIndex)
             : null,
