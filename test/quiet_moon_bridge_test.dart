@@ -147,7 +147,8 @@ void main() {
           final trapper = enemies[EnemyKind.trapper]!;
           await run.approach(trapper, 170);
           await run.cast();
-          await run.advance(52.65);
+          // 等实际花弹飞完，不让不同刷新步长改变“已经击中”的断言时刻。
+          await run.advance(52.65, settle: .30);
           expect(trapper.dead, isTrue);
           if (upper) {
             await run.advance(57.6, jump: true, settle: .45);
