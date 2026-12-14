@@ -6,6 +6,7 @@ import 'package:macaron_girlfriend_run/game/render/suyan_enemy_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_lantern_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_horse_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_garden_art.dart';
+import 'package:macaron_girlfriend_run/game/render/quiet_steps_art.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'dart:math' as math;
 import 'dart:ui' show Picture;
@@ -316,6 +317,12 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   );
 
   late final _quietVisitor = QuietGardenArt.applies(
+    worldIndex,
+    levelIndex,
+    kind,
+  );
+
+  late final _quietStepVisitor = QuietStepsArt.isVisitor(
     worldIndex,
     levelIndex,
     kind,
@@ -675,6 +682,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
             _reflectionArt ||
             _fountainArt ||
             _quietVisitor ||
+            _quietStepVisitor ||
             _dawnWorkshop
         ? 1.0
         : visualSquash;
@@ -982,6 +990,17 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
         guarding: isGuarding,
         airborne: position.y < _baseY - 1,
         hitPoints: hitPoints,
+      );
+      return;
+    }
+    if (_quietStepVisitor) {
+      QuietStepsArt.drawVisitor(
+        canvas,
+        kind,
+        size.toSize(),
+        _walkDistance,
+        _warningTimer > 0,
+        position.y < _baseY - 1,
       );
       return;
     }
@@ -2489,6 +2508,7 @@ class StagePlatform extends PositionComponent {
     required this.tiles,
     required this.kind,
     this.underlay,
+    this.paintSurface,
   }) : origin = position.clone(),
        super(
          position: position,
@@ -2500,6 +2520,7 @@ class StagePlatform extends PositionComponent {
   final int tiles;
   final StagePlatformKind kind;
   final Picture? underlay;
+  final void Function(Canvas, Size)? paintSurface;
   final Vector2 origin;
 
   double _phase = 0;
@@ -2561,6 +2582,10 @@ class StagePlatform extends PositionComponent {
   @override
   void render(Canvas canvas) {
     if (underlay case final artwork?) canvas.drawPicture(artwork);
+    if (paintSurface case final paint?) {
+      paint(canvas, size.toSize());
+      return;
+    }
     final body = switch (kind) {
       StagePlatformKind.oneWay => MacaronColors.sky,
       StagePlatformKind.crumble => MacaronColors.lemon,

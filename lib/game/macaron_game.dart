@@ -10,6 +10,7 @@ import 'package:macaron_girlfriend_run/data/dawn_alarm_course.dart';
 import 'package:macaron_girlfriend_run/data/enemy_kind.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/level_catalog.dart';
+import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/game/effects/fx_layer.dart';
 import 'package:macaron_girlfriend_run/game/effects/score_candy_burst.dart';
@@ -19,6 +20,7 @@ import 'package:macaron_girlfriend_run/game/player/girlfriend_player.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_alarm_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/terrain_renderer.dart';
+import 'package:macaron_girlfriend_run/game/render/quiet_steps_art.dart';
 import 'package:macaron_girlfriend_run/game/render/song_backdrop.dart';
 import 'package:macaron_girlfriend_run/game/visual_frame_pacing.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
@@ -572,6 +574,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 11, 4),
         (BonusKind.superman, 111, 7),
         (BonusKind.plane, 153, 6),
+      ],
+      (3, 1) => const [
+        (BonusKind.gum, 13, 4),
+        (BonusKind.superman, 89, 8),
+        (BonusKind.plane, 195, 5),
       ],
       (4, 1) => const [
         (BonusKind.gum, 12, 3),
@@ -1272,6 +1279,14 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         return '等花台靠近再走';
       }
     }
+    if (worldIndex == 3 && levelIndex == 1) {
+      if (col >= 48 && col < 53) return '沿水跳石岸，或上风铃阶';
+      if (col >= 74 &&
+          col < 81 &&
+          player.position.y >= (level.height - 3) * tile) {
+        return '低头穿过叶下';
+      }
+    }
     final row = (player.position.y / tile).round();
     if (row < 0 || row >= level.height) return null;
     final alarm = _dawnAlarm;
@@ -1813,7 +1828,15 @@ class MacaronGame extends FlameGame with VisualFramePacing {
             position: Vector2(start * tile, y * tile),
             tiles: x - start,
             kind: kind,
-            underlay: worldIndex == 4 &&
+            paintSurface:
+                worldIndex == 3 &&
+                    levelIndex == 1 &&
+                    marker == 'U' &&
+                    QuietSteps.stairTreads.any((step) => step.$1 == start)
+                ? QuietStepsArt.drawTread
+                : null,
+            underlay:
+                worldIndex == 4 &&
                     levelIndex == 0 &&
                     marker == 'O' &&
                     start == LevelCatalog.dawnTrain.start

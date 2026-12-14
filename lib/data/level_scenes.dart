@@ -317,6 +317,13 @@ class LevelScenes {
       banned.fillRange(130, 149, true);
       banned.fillRange(178, 191, true);
     }
+    if (world == 3 && level == 1) {
+      // 保护两层水岸以及读图视线；岸外仍可布置叙事庭院和装饰。
+      banned.fillRange(48, 101, true);
+      banned.fillRange(105, 111, true);
+      banned.fillRange(127, 136, true);
+      banned.fillRange(187, 199, true);
+    }
     for (var r = 0; r < g; r++) {
       for (var c = 0; c < w; c++) {
         if (grid[r][c] == 'S') {

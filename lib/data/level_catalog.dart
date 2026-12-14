@@ -6,6 +6,7 @@ import 'package:macaron_girlfriend_run/data/level_names.dart';
 import 'package:macaron_girlfriend_run/data/level_scenes.dart';
 import 'package:macaron_girlfriend_run/data/lost_opening.dart';
 import 'package:macaron_girlfriend_run/data/reflection_fountain.dart';
+import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 
@@ -273,6 +274,10 @@ class LevelCatalog {
   /// 通向一座空中岛屿（糖果弧线、生命心、能量马卡龙，岛上形状随世界不同）。
   /// 地面关卡本身一格都不动，只是整体下移 [skyRows] 行；找不到空地时不加。
   static List<String> _addSkyLayer(List<String> rows, int world, int level) {
+    if (world == 3 && level == 1) {
+      // 留出风铃阶长跳的净空，不生成撞上纸鹊台的天空岛。
+      return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
+    }
     if (world == 4 && level <= 1) {
       // 手作清晨关只补高处净空，保留完整肖像与起跳空间，不插入程序生成的弹簧岛。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
@@ -483,6 +488,11 @@ class LevelCatalog {
 
     if (world == 3 && level == 0) {
       _buildQuietOpening(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 3 && level == 1) {
+      QuietSteps.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -3873,51 +3883,6 @@ class LevelCatalog {
   static void _worldTaroStar(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 1: // 轻声台阶 — 主歌A：轻声细语般
-        _platform(g, 6, ground - 2, 3);
-        _coin(g, 7, ground - 3);
-        _platform(g, 16, ground - 3, 4);
-        _put(g, 17, ground - 3, '?');
-        _coin(g, 18, ground - 4);
-        _enemy(g, 28, ground);
-        _gap(g, 34, 2);
-        _platform(g, 40, ground - 1, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 41 + i, ground - 2);
-        }
-        _platform(g, 52, ground - 2, 3);
-        _coin(g, 53, ground - 3);
-        _put(g, 60, ground, 'S');
-        _platform(g, 68, ground - 3, 4);
-        _coin(g, 69, ground - 4);
-        _coin(g, 70, ground - 4);
-        _enemy(g, 80, ground);
-        _gap(g, 86, 2);
-        _platform(g, 92, ground - 2, 5);
-        _put(g, 94, ground - 2, '?');
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 93 + i, ground - 3);
-        }
-        _platform(g, 106, ground - 4, 3);
-        _put(g, 107, ground - 4, 'M');
-        _enemy(g, 116, ground);
-        _platform(g, 124, ground - 1, 4);
-        _coin(g, 125, ground - 2);
-        _coin(g, 126, ground - 2);
-        _gap(g, 134, 2);
-        _platform(g, 140, ground - 3, 3);
-        _coin(g, 141, ground - 4);
-        _put(g, 148, ground, 'S');
-        _platform(g, 156, ground - 2, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 157 + i, ground - 3);
-        }
-        _enemy(g, 166, ground);
-        _platform(g, 174, ground - 3, 4);
-        _put(g, 176, ground - 4, 'H');
-        _platform(g, 188, ground - 1, 5);
-        _coin(g, 189, ground - 2);
-        _coin(g, 190, ground - 2);
       case 2: // 屏息浮岛 — 副歌前奏：浮岛感，弹簧路线
         _platform(g, 6, ground - 2, 4);
         _coin(g, 7, ground - 3);
