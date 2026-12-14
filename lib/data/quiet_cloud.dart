@@ -63,7 +63,7 @@ abstract final class QuietCloud {
       (18, 4, 'N'),
       (82, islandRise, 'W'),
       (85, islandRise, 'H'),
-      (173, 3, 'V'),
+      (174, 4, 'V'),
       (185, 3, 'S'),
       (129, 0, 'H'),
       (199, 0, 'H'),
