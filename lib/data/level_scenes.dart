@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/data/lamp_steps.dart';
+import 'package:macaron_girlfriend_run/data/dawn_dew_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_sun_course.dart';
 import 'package:macaron_girlfriend_run/data/shadow_bubble_course.dart';
 import 'package:macaron_girlfriend_run/data/white_saddle_course.dart';
@@ -346,6 +347,10 @@ class LevelScenes {
       banned.fillRange(156, 171, true);
       banned.fillRange(178, 189, true);
       banned.fillRange(220, 229, true);
+    } else if (world == 4 && level == 4) {
+      for (final (from, to) in DawnDewCourse.clearSections) {
+        banned.fillRange(from, to, true);
+      }
     } else if (world == 4 && level == 3) {
       for (final (from, to) in DawnSunCourse.clearSections) {
         banned.fillRange(from, to, true);

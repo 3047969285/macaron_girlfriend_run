@@ -25,6 +25,7 @@ import 'package:macaron_girlfriend_run/game/render/suyan_veil_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_tide_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_sun_art.dart';
+import 'package:macaron_girlfriend_run/game/render/dawn_dew_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_mane_cave_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_rein_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_saddle_art.dart';
@@ -370,6 +371,8 @@ class TerrainRenderer extends PositionComponent {
     } else if (worldIndex == 4 &&
         sceneSeed == GameConstants.sceneSeedFor(4, 3)) {
       DawnSunArt.drawConservatory(canvas, groundY - GameConstants.tileSize);
+    } else if (worldIndex == 4 && sceneSeed == GameConstants.sceneSeedFor(4, 4)) {
+      DawnDewArt.drawOrchard(canvas, groundY - GameConstants.tileSize);
     }
     if (worldIndex == 1 &&
         sceneSeed == GameConstants.sceneSeedFor(1, 1)) {

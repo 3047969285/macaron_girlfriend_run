@@ -756,6 +756,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.superman, 89, 8),
         (BonusKind.plane, 195, 5),
       ],
+      (4, 4) => const [
+        (BonusKind.gum, 8, 3),
+        (BonusKind.superman, 132, 7),
+        (BonusKind.plane, 220, 5),
+      ],
       (4, 3) => const [
         (BonusKind.gum, 9, 3),
         (BonusKind.superman, 170, 6),
@@ -1535,6 +1540,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         col < LostTurn.hatch.$2 &&
         player.position.y <= (level.height - 4) * tile + 3) {
       return col < LostTurn.liftEnd ? '站上台，按住蹲下降' : '朝右走，收好地图';
+    }
+    if (worldIndex == 4 && levelIndex == 4 && col >= 55 && col < 68) {
+      return '蹲过花叶，或从台上跳';
     }
     if (_sunMirrors case final mirrors?
         when dir > 0 && mirrors.litCount < DawnSunCourse.mirrors.length) {

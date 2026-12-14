@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/data/lamp_steps.dart';
+import 'package:macaron_girlfriend_run/data/dawn_dew_course.dart';
 import 'package:macaron_girlfriend_run/data/shadow_bubble_course.dart';
 import 'dart:math' as math;
 
@@ -334,7 +335,7 @@ class LevelCatalog {
       // 留出风铃阶长跳的净空，不生成撞上纸鹊台的天空岛。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
-    if (world == 4 && level <= 3) {
+    if (world == 4 && level <= 4) {
       // 手作清晨关只补高处净空，保留完整肖像与起跳空间，不插入程序生成的弹簧岛。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
@@ -604,6 +605,11 @@ class LevelCatalog {
 
     if (world == 4 && level == 2) {
       DawnTideCourse.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 4 && level == 4) {
+      DawnDewCourse.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -4165,65 +4171,6 @@ class LevelCatalog {
         for (var i = 0; i < 3; i++) {
           _coin(g, 225 + i, ground - 3);
         }
-      case 4: // 第一缕光 — 间奏：第一缕阳光，暖色调
-        _platform(g, 6, ground - 2, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 7 + i, ground - 3);
-        }
-        _put(g, 10, ground - 2, '?');
-        _platform(g, 18, ground - 1, 3);
-        _coin(g, 19, ground - 2);
-        _enemy(g, 28, ground);
-        _platform(g, 36, ground - 3, 4);
-        _coin(g, 37, ground - 4);
-        _coin(g, 38, ground - 4);
-        _put(g, 46, ground, 'S');
-        _platform(g, 52, ground - 4, 3);
-        _put(g, 53, ground - 4, 'M');
-        _gap(g, 60, 2);
-        _platform(g, 66, ground - 2, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 67 + i, ground - 3);
-        }
-        _enemy(g, 78, ground);
-        _platform(g, 84, ground - 3, 3);
-        _put(g, 85, ground - 3, '?');
-        _gap(g, 94, 3);
-        _platform(g, 100, ground - 4, 3);
-        _put(g, 101, ground - 5, 'H');
-        _put(g, 108, ground, 'S');
-        _platform(g, 114, ground - 2, 4);
-        _coin(g, 115, ground - 3);
-        _coin(g, 116, ground - 3);
-        _enemy(g, 126, ground);
-        _platform(g, 132, ground - 1, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 133 + i, ground - 2);
-        }
-        _gap(g, 142, 2);
-        _platform(g, 148, ground - 3, 3);
-        _coin(g, 149, ground - 4);
-        _put(g, 156, ground, 'S');
-        _platform(g, 162, ground - 4, 3);
-        _put(g, 163, ground - 4, 'M');
-        _enemy(g, 174, ground);
-        _platform(g, 180, ground - 2, 5);
-        _coin(g, 181, ground - 3);
-        _coin(g, 182, ground - 3);
-        _gap(g, 192, 3);
-        _platform(g, 198, ground - 3, 4);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 199 + i, ground - 4);
-        }
-        _enemy(g, 210, ground);
-        _platform(g, 218, ground - 1, 5);
-        _coin(g, 219, ground - 2);
-        _coin(g, 220, ground - 2);
-        _put(g, 230, ground, 'S');
-        _platform(g, 238, ground - 2, 4);
-        _coin(g, 239, ground - 3);
-        _platform(g, 252, ground - 3, 3);
-        _coin(g, 253, ground - 4);
       case 5: // 早班高堤 — 主歌B：通勤节奏
         _platform(g, 6, ground - 1, 4);
         _coin(g, 7, ground - 2);
