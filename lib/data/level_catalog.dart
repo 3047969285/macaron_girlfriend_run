@@ -4,6 +4,7 @@ import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/level_names.dart';
 import 'package:macaron_girlfriend_run/data/level_scenes.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
+import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 
 /// 99 关全量目录（每关独立构图规则，按世界主题手调）
 class LevelCatalog {
@@ -269,9 +270,9 @@ class LevelCatalog {
   /// 通向一座空中岛屿（糖果弧线、生命心、能量马卡龙，岛上形状随世界不同）。
   /// 地面关卡本身一格都不动，只是整体下移 [skyRows] 行；找不到空地时不加。
   static List<String> _addSkyLayer(List<String> rows, int world, int level) {
-    if ((world == 0 && level == 0) ||
+    if ((world <= 1 && level == 0) ||
         level == GameConstants.levelsPerWorld - 1) {
-      // 首关的矮台岔路留在同一视野，不再插入高空弹簧岛。
+      // 手作分岔已有完整上层路线，不能再向中间插入随机弹簧岛。
       return rows;
     }
     final height = rows.length;
@@ -451,6 +452,11 @@ class LevelCatalog {
     if (world == 0 && level == 0) {
       _buildFirstLoveOpening(grid);
       _placeStagePlatforms(grid, world, level);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 1 && level == 0) {
+      _buildWhiteHorseOpening(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -2608,47 +2614,67 @@ class LevelCatalog {
     }
   }
 
+  /// 《身骑白马》沿用 LyricWorld 的归途、三关、相见，以及原有的马蹄踪奖励。
+  /// 关楼与守关兽共用列号；标记分别对应蓄力滚动、双层护甲和落地震波。
+  static const whiteHorsePasses = [(25, 'Y'), (61, 'L'), (124, 'J')];
+
+  static void _buildWhiteHorseOpening(List<List<String>> grid) {
+    final g = grid.length - 3;
+    for (final (x, marker) in whiteHorsePasses) {
+      grid[g][x] = marker;
+    }
+    for (final x in [32, 71, 100, 115, 131, 151]) {
+      grid[g][x] = 'K';
+    }
+
+    // 风沙关：地面整串马蹄踪准备闪冲；跳上驿台可以另取伙伴。
+    grid[g - 2].fillRange(7, 12, 'U');
+    grid[g - 3][9] = 'N';
+    for (final start in [5, 40]) {
+      for (var i = 0; i < SongWorldTheme.rewardInterval; i++) {
+        _coin(grid, start + i * 2, g);
+      }
+    }
+
+    // 驿关双线：在下方收齐第二串刷新闪冲，对付双层守卫；
+    // 或起跳踩台上的弹簧，接碎桥再跃上城墙取心。落空仍有主路托底。
+    grid[g - 2].fillRange(42, 47, 'U');
+    grid[g - 3][44] = 'S';
+    grid[g - 5].fillRange(49, 55, 'X');
+    grid[g - 6].fillRange(58, 66, 'U');
+    grid[g - 7][60] = 'H';
+    for (final (x, rise) in [(46, 7), (48, 9), (51, 6), (54, 6), (64, 7)]) {
+      _coin(grid, x, g - rise);
+    }
+
+    // 渡口：保留歌曲 X→O→U 的乐句，追上渡船可取糖果发射器。
+    _gap(grid, 77, 2);
+    grid[g - 3].fillRange(84, 87, 'X');
+    grid[g - 3].fillRange(89, 91, 'O');
+    grid[g - 3].fillRange(94, 97, 'U');
+    grid[g - 4][95] = 'W';
+    for (final x in [85, 89]) {
+      _coin(grid, x, g - 4);
+    }
+
+    // 灯关：穿过低廊，留足观察灯笼跳起、避开地面震波的距离。
+    grid[g - 2].fillRange(106, 111, 'D');
+    for (final x in [72, 74, 81, 99, 103, 107, 109, 113, 119, 129, 134, 153]) {
+      _coin(grid, x, g);
+    }
+    // 归家：长短两跳。稳落在中间的驿台可以换乘，下面也能继续跑。
+    _gap(grid, 137, 2);
+    _gap(grid, 148, 1);
+    grid[g - 2].fillRange(142, 146, 'U');
+    grid[g - 3][143] = 'V';
+    for (final x in [77, 78, 137, 138, 148]) {
+      _coin(grid, x, g - 2);
+    }
+  }
+
   static void _worldStrawberry(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 0: // 马蹄台阶 — 前奏：古风起势，阶梯递升
-        _platform(g, 6, ground - 1, 3);
-        _coin(g, 7, ground - 2);
-        _platform(g, 14, ground - 2, 4);
-        _coin(g, 15, ground - 3);
-        _coin(g, 16, ground - 3);
-        _platform(g, 24, ground - 3, 3);
-        _put(g, 25, ground - 3, '?');
-        _coin(g, 25, ground - 4);
-        _platform(g, 36, ground - 1, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 37 + i, ground - 2);
-        }
-        _enemy(g, 46, ground);
-        _platform(g, 54, ground - 2, 4);
-        _coin(g, 55, ground - 3);
-        _coin(g, 56, ground - 3);
-        _platform(g, 66, ground - 3, 3);
-        _put(g, 67, ground - 3, '?');
-        _platform(g, 78, ground - 1, 4);
-        _coin(g, 79, ground - 2);
-        _coin(g, 80, ground - 2);
-        _enemy(g, 88, ground);
-        _platform(g, 96, ground - 2, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 97 + i, ground - 3);
-        }
-        _platform(g, 110, ground - 3, 3);
-        _coin(g, 111, ground - 4);
-        _platform(g, 122, ground - 1, 4);
-        _coin(g, 123, ground - 2);
-        _coin(g, 124, ground - 2);
-        _put(g, 130, ground, 'S');
-        _platform(g, 138, ground - 2, 4);
-        _coin(g, 139, ground - 3);
-        _coin(g, 140, ground - 3);
-        _platform(g, 150, ground - 3, 3);
-        _coin(g, 151, ground - 4);
       case 1: // 白鬃洞穴 — 主歌A：探索洞穴意象
         _platform(g, 6, ground - 2, 5);
         _coin(g, 7, ground - 3);

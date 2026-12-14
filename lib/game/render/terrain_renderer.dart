@@ -12,6 +12,7 @@ import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/level_scenes.dart';
 import 'package:macaron_girlfriend_run/data/lyric_world.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
+import 'package:macaron_girlfriend_run/game/render/white_horse_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 
 int _sceneValue(int seed, int lane, int salt) =>
@@ -336,6 +337,9 @@ class TerrainRenderer extends PositionComponent {
     _drawLyricLandmarks(canvas);
     if (worldIndex == 0 && sceneSeed == GameConstants.sceneSeedFor(0, 0)) {
       _drawFirstLoveOpening(canvas);
+    } else if (worldIndex == 1 &&
+        sceneSeed == GameConstants.sceneSeedFor(1, 0)) {
+      WhiteHorseArt.drawPasses(canvas, groundY - GameConstants.tileSize);
     }
     final rows = <(double, bool, bool), List<Rect>>{};
     for (final tile in solids) {

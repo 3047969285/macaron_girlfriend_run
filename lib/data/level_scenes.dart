@@ -280,6 +280,11 @@ class LevelScenes {
     if (world == 0 && level == 0) {
       // 留出首关屋顶的起跳、抬脚和落回街道的完整空间。
       banned.fillRange(40, 58, true);
+    } else if (world == 1 && level == 0) {
+      // 保留驿关空中弹射弧、碎桥和越墙后的回落区。
+      banned.fillRange(37, 71, true);
+      // 灯关的震波靠起跳躲避，两边都不能在玩家的跳跃弧线上补砖。
+      banned.fillRange(116, 133, true);
     }
     for (var r = 0; r < g; r++) {
       for (var c = 0; c < w; c++) {

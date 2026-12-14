@@ -1331,6 +1331,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     }
     _stickySlowTimer = (_stickySlowTimer - clampedDt).clamp(0.0, 2.0);
     player.skillDashing = _skillDashTimer > 0;
+    // 复用噜妹已有的白马动作，只在首章闪冲中出场，不改变速度、碰撞或载具状态。
+    if (worldIndex == 1 && levelIndex == 0 && role == PlayerRole.lumei) {
+      player.hasWhiteHorse = player.skillDashing;
+    }
 
     for (final platform in stagePlatforms) {
       final wasStandingOnLift =
