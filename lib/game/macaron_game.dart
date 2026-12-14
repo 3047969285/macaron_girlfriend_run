@@ -23,6 +23,7 @@ import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/level_catalog.dart';
 import 'package:macaron_girlfriend_run/data/suyan_slope.dart';
 import 'package:macaron_girlfriend_run/data/suyan_veil.dart';
+import 'package:macaron_girlfriend_run/data/suyan_dew.dart';
 import 'package:macaron_girlfriend_run/data/white_mane_cave.dart';
 import 'package:macaron_girlfriend_run/data/white_rein_pasture.dart';
 import 'package:macaron_girlfriend_run/data/white_saddle_course.dart';
@@ -41,6 +42,7 @@ import 'package:macaron_girlfriend_run/game/entities/dawn_tide_surge.dart';
 import 'package:macaron_girlfriend_run/game/entities/dawn_sun_mirrors.dart';
 import 'package:macaron_girlfriend_run/game/entities/entities.dart';
 import 'package:macaron_girlfriend_run/game/entities/firefly_deck.dart';
+import 'package:macaron_girlfriend_run/game/entities/dew_membrane.dart';
 import 'package:macaron_girlfriend_run/game/entities/briar_latch.dart';
 import 'package:macaron_girlfriend_run/game/entities/mist_rail_signal.dart';
 import 'package:macaron_girlfriend_run/game/enemy_patrol.dart';
@@ -690,6 +692,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 17, 4),
         (BonusKind.superman, 76, 6),
         (BonusKind.plane, 221, 5),
+      ],
+      (0, 4) => const [
+        (BonusKind.gum, 11, 4),
+        (BonusKind.superman, 42, 5),
+        (BonusKind.plane, 167, 5),
       ],
       (3, 3) => const [
         (BonusKind.gum, 12, 4),
@@ -1616,6 +1623,15 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.position.y < (level.height - 3) * tile) {
       return '在月影上落脚，接亮下一块';
     }
+    if (worldIndex == 0 &&
+        levelIndex == 4 &&
+        col > SuyanDew.membrane.left &&
+        col < SuyanDew.membrane.right - 1 &&
+        (player.position.y - (level.height - 2 - SuyanDew.membrane.rise) * tile)
+                .abs() <
+            5) {
+      return '蹲一下，落进露珠';
+    }
     if (_veilWind != null &&
         dir > 0 &&
         col >= SuyanVeil.launchStart &&
@@ -2242,10 +2258,13 @@ class MacaronGame extends FlameGame with VisualFramePacing {
             worldIndex == 3 &&
             levelIndex == 4 &&
             (marker == QuietFirefly.amber || marker == QuietFirefly.jade);
+        final dew =
+            worldIndex == 0 && levelIndex == 4 && marker == SuyanDew.marker;
         if (!lampNiche &&
             !moonStone &&
             !bubble &&
             !firefly &&
+            !dew &&
             !'UXOI>~'.contains(marker)) {
           x++;
           continue;
@@ -2260,6 +2279,15 @@ class MacaronGame extends FlameGame with VisualFramePacing {
               position: Vector2(start * tile, y * tile),
               tiles: x - start,
               jade: marker == QuietFirefly.jade,
+            ),
+          );
+          continue;
+        }
+        if (dew) {
+          stagePlatforms.add(
+            DewMembrane(
+              position: Vector2(start * tile, y * tile),
+              tiles: x - start,
             ),
           );
           continue;
@@ -2390,6 +2418,14 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       final overlapsX =
           box.right > platform.rect.left && box.left < platform.rect.right;
       if (!crossedDown || !overlapsX) {
+        continue;
+      }
+      if (platform is DewMembrane &&
+          platform.letsThrough(
+            feetBefore,
+            player.position.x,
+            duckPressed || downPressed,
+          )) {
         continue;
       }
       if (landed == null || top < landed.rect.top) {

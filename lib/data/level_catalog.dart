@@ -27,6 +27,7 @@ import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/data/suyan_bay.dart';
+import 'package:macaron_girlfriend_run/data/suyan_dew.dart';
 import 'package:macaron_girlfriend_run/data/suyan_slope.dart';
 import 'package:macaron_girlfriend_run/data/suyan_veil.dart';
 
@@ -296,6 +297,10 @@ class LevelCatalog {
   static List<String> _addSkyLayer(List<String> rows, int world, int level) {
     if (world == 2 && (level == 3 || level == 4)) {
       // 两层气泡的跳跃路线需保留，只有天空净空。
+      return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
+    }
+    if (world == 0 && level == 4) {
+      // 露珠膜的高处进路与内室无额外随机抬升。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
     if (world == 0 && level == 3) {
@@ -622,6 +627,11 @@ class LevelCatalog {
 
     if (world == 4 && level == 3) {
       DawnSunCourse.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 0 && level == 4) {
+      SuyanDew.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -2177,60 +2187,6 @@ class LevelCatalog {
   static void _worldCreamMeadow(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 4: // 露珠高台 — 副歌：情绪释放，大开大合
-        _platform(g, 6, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 7 + i, ground - 4);
-        }
-        _put(g, 10, ground - 3, '?');
-        _gap(g, 16, 3);
-        _platform(g, 21, ground - 2, 4);
-        _enemy(g, 25, ground);
-        _platform(g, 32, ground - 4, 3);
-        _coin(g, 33, ground - 5);
-        _coin(g, 34, ground - 5);
-        _put(g, 33, ground - 4, 'M');
-        _put(g, 40, ground, 'S');
-        _gap(g, 46, 2);
-        _platform(g, 50, ground - 3, 5);
-        _coin(g, 51, ground - 4);
-        _coin(g, 52, ground - 4);
-        _coin(g, 53, ground - 4);
-        _put(g, 54, ground - 3, '?');
-        _enemy(g, 60, ground);
-        _gap(g, 66, 3);
-        _platform(g, 72, ground - 2, 4);
-        _put(g, 74, ground - 3, 'H');
-        _platform(g, 82, ground - 4, 3);
-        _coin(g, 83, ground - 5);
-        _coin(g, 84, ground - 5);
-        _enemy(g, 90, ground);
-        _put(g, 96, ground, 'S');
-        _gap(g, 102, 2);
-        _platform(g, 108, ground - 3, 5);
-        for (var i = 0; i < 5; i++) {
-          _coin(g, 108 + i, ground - 4);
-        }
-        _enemy(g, 118, ground);
-        _gap(g, 124, 3);
-        _platform(g, 130, ground - 2, 4);
-        _put(g, 132, ground - 2, '?');
-        _platform(g, 140, ground - 4, 3);
-        _coin(g, 141, ground - 5);
-        _put(g, 142, ground - 4, 'M');
-        _enemy(g, 150, ground);
-        _platform(g, 158, ground - 3, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 159 + i, ground - 4);
-        }
-        _gap(g, 168, 2);
-        _platform(g, 174, ground - 1, 4);
-        _coin(g, 175, ground - 2);
-        _coin(g, 176, ground - 2);
-        _put(g, 184, ground, 'S');
-        _platform(g, 190, ground - 3, 4);
-        _coin(g, 191, ground - 4);
-        _coin(g, 192, ground - 4);
       case 5: // 淡妆峡谷 — 间奏：节奏放缓，探索感
         _platform(g, 6, ground - 2, 4);
         _coin(g, 7, ground - 3);

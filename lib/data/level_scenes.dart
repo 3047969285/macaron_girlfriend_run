@@ -432,6 +432,12 @@ class LevelScenes {
       banned.fillRange(134, 158, true);
       banned.fillRange(234, 243, true);
     }
+    if (world == 0 && level == 4) {
+      // 露珠腔不由随机砖改写，保留池岸怪物的正规起跳弧。
+      banned.fillRange(31, 40, true);
+      banned.fillRange(53, 70, true);
+      banned.fillRange(72, 123, true);
+    }
     if (world == 0 && level == 3) {
       // 保留河滩、布帘和堤台之间的完整起落区域。
       banned.fillRange(49, 102, true);
