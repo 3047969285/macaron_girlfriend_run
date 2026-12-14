@@ -23,6 +23,7 @@ import 'package:macaron_girlfriend_run/data/white_saddle_course.dart';
 import 'package:macaron_girlfriend_run/data/lost_turn.dart';
 import 'package:macaron_girlfriend_run/data/mist_rail_course.dart';
 import 'package:macaron_girlfriend_run/data/lost_seam.dart';
+import 'package:macaron_girlfriend_run/data/briar_corridor.dart';
 import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
 import 'package:macaron_girlfriend_run/data/quiet_cloud.dart';
 import 'package:macaron_girlfriend_run/data/quiet_moon_bridge.dart';
@@ -32,6 +33,7 @@ import 'package:macaron_girlfriend_run/game/effects/score_candy_burst.dart';
 import 'package:macaron_girlfriend_run/game/entities/dawn_tide_surge.dart';
 import 'package:macaron_girlfriend_run/game/entities/dawn_sun_mirrors.dart';
 import 'package:macaron_girlfriend_run/game/entities/entities.dart';
+import 'package:macaron_girlfriend_run/game/entities/briar_latch.dart';
 import 'package:macaron_girlfriend_run/game/entities/mist_rail_signal.dart';
 import 'package:macaron_girlfriend_run/game/enemy_patrol.dart';
 import 'package:macaron_girlfriend_run/game/player/girlfriend_player.dart';
@@ -44,6 +46,7 @@ import 'package:macaron_girlfriend_run/game/render/terrain_renderer.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_slope_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_turn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_seam_art.dart';
+import 'package:macaron_girlfriend_run/game/render/briar_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_steps_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_cloud_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_moon_bridge_art.dart';
@@ -138,6 +141,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   final _moonLinks = <StagePlatform, StagePlatform>{};
   final List<MistRailSignal> _mistSignals = [];
   ShadowBubbleRelay? _shadowRelay;
+  final List<BriarLatch> _briars = [];
   DawnAlarm? _dawnAlarm;
   QuietCloudBud? _quietBud;
   Vector2? _quietSpringPoint;
@@ -314,6 +318,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     stagePlatforms.clear();
     _moonLinks.clear();
     _mistSignals.clear();
+    _briars.clear();
     _dawnAlarm = null;
     _quietBud = null;
     _quietSpringPoint = null;
@@ -506,6 +511,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
               _quietSpringPoint = Vector2(px, py + tile - 20);
             }
             break;
+          case 'b':
+            if (worldIndex == 5 && levelIndex == 3) {
+              _briars.add(BriarLatch(Vector2(px + tile / 2, py + tile)));
+            }
+            break;
           case 'S':
             springs.add(SpringPad(position: Vector2(px, py + tile - 20)));
             break;
@@ -520,6 +530,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     if (_shadowRelay case final relay?) world.add(relay);
     _collectStagePlatforms(tile);
     _placeBonusPickups(tile);
+    world.addAll(_briars);
     if (_dawnAlarm case final alarm?) world.add(alarm);
     if (_quietBud case final bud?) world.add(bud);
     if (worldIndex == 2 && levelIndex == 2) {
@@ -722,6 +733,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 12, 4),
         (BonusKind.superman, 145, 7),
         (BonusKind.plane, 223, 5),
+      ],
+      (5, 3) => const [
+        (BonusKind.gum, 15, 5),
+        (BonusKind.superman, 206, 6),
+        (BonusKind.plane, 272, 5),
       ],
       (5, 2) => const [
         (BonusKind.gum, 17, 5),
@@ -1438,6 +1454,17 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     if (_shadowRelay != null && dir > 0 && col >= 54 && col <= 61) {
       return '跳过镜框点亮上泡，跑过去点亮下泡';
     }
+    if (_briars.isNotEmpty && dir > 0) {
+      if (col >= 114 && col < 119) return '上台取发射器，或走石拱';
+      if (gunTimer > 0 && col >= 122 && col <= 143) {
+        final feet = player.position.y;
+        for (final gate in _briars) {
+          if (!gate.clipped && (feet - gate.position.y).abs() <= 3) {
+            return '瞄准亮花结，按射击剪藤';
+          }
+        }
+      }
+    }
     if (worldIndex == 1 && levelIndex == 1 && dir > 0) {
       final ledge = WhiteManeCave.ledge;
       final height = (level.height - 2 - ledge.rise) * tile;
@@ -1796,6 +1823,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     _resolveMistSignals();
     _resolveEnemyShockwaves();
     _resolvePlayerShots();
+    if (_briars.isNotEmpty && !player.dead) {
+      final body = _playerHitbox();
+      if (_briars.any((gate) => !gate.clipped && gate.hazard.overlaps(body))) {
+        _hurtOrKill();
+      }
+    }
     _resolveEnemyShots();
     _resolveBoss();
     _resolveGoal();
@@ -2183,6 +2216,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
               ? SuyanSlopeArt.drawCart
               : lostPedal
               ? LostTurnArt.drawLift
+              : worldIndex == 5 &&
+                    levelIndex == 3 &&
+                    marker == 'U' &&
+                    (start == BriarCorridor.railFoot.$1 ||
+                        start == BriarCorridor.railCrown.$1)
+              ? BriarArt.drawRail
               : worldIndex == 3 &&
                     levelIndex == 2 &&
                     marker == 'U' &&
@@ -3022,6 +3061,17 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       if (blocked) {
         shot.consume();
         continue;
+      }
+      if (_briars.isNotEmpty && !shot.fromPlant && !shot.fromPetalVolley) {
+        for (final gate in _briars) {
+          if (gate.clipped || !gate.knot.overlaps(hitbox)) continue;
+          gate.clipped = true;
+          shot.consume();
+          AudioService.instance.powerUp();
+          fx.powerUp(gate.position + Vector2(0, -44));
+          break;
+        }
+        if (shot.spent) continue;
       }
       final bud = _quietBud;
       final springPoint = _quietSpringPoint;

@@ -12,6 +12,7 @@ import 'package:macaron_girlfriend_run/data/level_names.dart';
 import 'package:macaron_girlfriend_run/data/level_scenes.dart';
 import 'package:macaron_girlfriend_run/data/lost_opening.dart';
 import 'package:macaron_girlfriend_run/data/lost_seam.dart';
+import 'package:macaron_girlfriend_run/data/briar_corridor.dart';
 import 'package:macaron_girlfriend_run/data/lost_turn.dart';
 import 'package:macaron_girlfriend_run/data/mist_rail_course.dart';
 import 'package:macaron_girlfriend_run/data/reflection_fountain.dart';
@@ -306,6 +307,10 @@ class LevelCatalog {
     }
     if (world == 1 && level >= 1 && level <= 3) {
       // 手作白马中段只补上方净空，避免程序岛挤进已验证的起跳弧。
+      return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
+    }
+    if (world == 5 && level == 3) {
+      // 蔷薇高廊按两层独立校准，不插入随机天空岛。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
     if (world == 5 && level == 2) {
@@ -628,6 +633,11 @@ class LevelCatalog {
 
     if (world == 3 && level == 3) {
       QuietMoonBridge.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 5 && level == 3) {
+      BriarCorridor.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -4616,72 +4626,6 @@ class LevelCatalog {
   static void _worldRoseCastle(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 3: // 荆棘回廊 — 副歌前奏：荆棘逼近
-        _platform(g, 6, ground - 2, 4);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 7 + i, ground - 3);
-        }
-        _put(g, 9, ground - 2, '?');
-        _gap(g, 16, 2);
-        _enemy(g, 24, ground);
-        _platform(g, 30, ground - 3, 5);
-        _coin(g, 31, ground - 4);
-        _coin(g, 32, ground - 4);
-        _put(g, 40, ground, 'S');
-        _platform(g, 46, ground - 4, 3);
-        _put(g, 47, ground - 4, 'M');
-        _enemy(g, 56, ground);
-        _gap(g, 62, 3);
-        _platform(g, 68, ground - 2, 4);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 68 + i, ground - 3);
-        }
-        _platform(g, 80, ground - 3, 3);
-        _put(g, 81, ground - 3, '?');
-        _put(g, 88, ground, 'S');
-        _gap(g, 94, 2);
-        _enemy(g, 102, ground);
-        _platform(g, 108, ground - 4, 4);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 109 + i, ground - 5);
-        }
-        _put(g, 111, ground - 4, 'H');
-        _gap(g, 118, 3);
-        _platform(g, 124, ground - 2, 5);
-        _coin(g, 125, ground - 3);
-        _coin(g, 126, ground - 3);
-        _enemy(g, 136, ground);
-        _put(g, 142, ground, 'S');
-        _platform(g, 148, ground - 3, 4);
-        _put(g, 150, ground - 3, 'M');
-        _gap(g, 158, 2);
-        _platform(g, 164, ground - 4, 3);
-        _coin(g, 165, ground - 5);
-        _coin(g, 166, ground - 5);
-        _enemy(g, 176, ground);
-        _platform(g, 182, ground - 1, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 183 + i, ground - 2);
-        }
-        _gap(g, 192, 3);
-        _put(g, 200, ground, 'S');
-        _platform(g, 206, ground - 3, 4);
-        _put(g, 208, ground - 3, '?');
-        _enemy(g, 218, ground);
-        _platform(g, 224, ground - 4, 3);
-        _put(g, 225, ground - 4, 'M');
-        _gap(g, 232, 2);
-        _platform(g, 238, ground - 2, 5);
-        _coin(g, 239, ground - 3);
-        _coin(g, 240, ground - 3);
-        _enemy(g, 252, ground);
-        _platform(g, 260, ground - 3, 3);
-        _put(g, 261, ground - 3, '?');
-        _platform(g, 272, ground - 1, 4);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 273 + i, ground - 2);
-        }
-        _put(g, 280, ground, 'S');
       case 4: // 雾中塔楼 — 副歌A：迷雾塔楼
         _platform(g, 6, ground - 3, 4);
         for (var i = 0; i < 3; i++) {

@@ -13,6 +13,7 @@ import 'package:macaron_girlfriend_run/game/render/suyan_veil_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_enemy_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_lantern_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_seam_art.dart';
+import 'package:macaron_girlfriend_run/game/render/briar_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_turn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_rein_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_saddle_art.dart';
@@ -318,6 +319,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
     kind,
   );
   late final _lostSeamArt = LostSeamArt.applies(worldIndex, levelIndex, kind);
+  late final _briarArt = BriarArt.applies(worldIndex, levelIndex, kind);
   late final _lostArt = worldIndex == 5 && levelIndex == 0;
   late final _dawnArt = DawnArt.applies(worldIndex, levelIndex, kind);
   late final _dawnWorkshop = DawnAlarmArt.applies(worldIndex, levelIndex, kind);
@@ -730,6 +732,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
             _lostArt ||
             _lostSeamArt ||
             _shadowBubbleArt ||
+            _briarArt ||
             _dawnArt ||
             _reflectionArt ||
             _fountainArt ||
@@ -1007,6 +1010,19 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
         guarding: isGuarding,
         airborne: position.y < _baseY - 1,
         charging: _chargeTimer > 0,
+      );
+      return;
+    }
+    if (_briarArt) {
+      BriarArt.drawEnemy(
+        canvas,
+        size: size.toSize(),
+        kind: kind,
+        distance: _walkDistance,
+        ready: _warningTimer > 0,
+        guarding: isGuarding,
+        air: position.y < _baseY - 1,
+        charge: _chargeTimer > 0,
       );
       return;
     }

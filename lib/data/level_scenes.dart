@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/lost_seam.dart';
+import 'package:macaron_girlfriend_run/data/briar_corridor.dart';
 import 'package:macaron_girlfriend_run/data/lyric_world.dart';
 import 'package:macaron_girlfriend_run/data/mist_rail_course.dart';
 import 'package:macaron_girlfriend_run/data/reflection_fountain.dart';
@@ -352,6 +353,11 @@ class LevelScenes {
     }
     if (world == 5 && level == 2) {
       for (final (from, to) in LostSeam.clearSections) {
+        banned.fillRange(from, to, true);
+      }
+    }
+    if (world == 5 && level == 3) {
+      for (final (from, to) in BriarCorridor.clearSections) {
         banned.fillRange(from, to, true);
       }
     }
