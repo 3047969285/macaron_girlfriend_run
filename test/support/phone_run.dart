@@ -31,6 +31,7 @@ class PhoneRun {
     int level,
     int hz, {
     Size viewport = const Size(844, 390),
+    bool expectBonus = true,
   }) async {
     tester.view.physicalSize = viewport;
     tester.view.devicePixelRatio = 1;
@@ -46,7 +47,7 @@ class PhoneRun {
         .widget<GameWidget<MacaronGame>>(find.byType(GameWidget<MacaronGame>))
         .game!;
     expect(game.levelReady, isTrue);
-    expect(MacaronGame.spawnBonusPickups, isTrue);
+    expect(MacaronGame.spawnBonusPickups, expectBonus);
     game.pauseEngine();
     game.update(1 / hz);
     final moveWheel = find.byKey(moveWheelKey);

@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/data/suyan_depth_eaves.dart';
+import 'package:macaron_girlfriend_run/data/dawn_depth_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_finale_course.dart';
 import 'package:macaron_girlfriend_run/data/answer_court.dart';
 import 'package:macaron_girlfriend_run/data/white_finale_course.dart';
@@ -302,6 +303,10 @@ class LevelCatalog {
       }
     }
     if (world == 0) SuyanDepthEaves.place(grid);
+    if (world == DawnDepthCourse.world) {
+      const window = DawnDepthCourse.delivery;
+      if (isFree(window.column, window.row)) grid[window.row][window.column] = 'C';
+    }
     // 出生点：最高平台的左侧起点附近。
     final (firstX, firstLen, _, _) = layers.first;
     grid[depthFirstRow - 1][firstX + 1] = 'P';

@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/data/suyan_depth_eaves.dart';
+import 'package:macaron_girlfriend_run/data/dawn_depth_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_finale_course.dart';
 import 'package:macaron_girlfriend_run/data/answer_court.dart';
 import 'package:macaron_girlfriend_run/game/render/answer_court_art.dart';
@@ -856,15 +857,18 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       ];
       for (final (kind, k) in plan) {
         final (x0, len, _, _) = layers[k];
-        final row =
-            LevelCatalog.depthFirstRow + k * LevelCatalog.depthRowGap - 2;
+        final (column, row) = worldIndex == DawnDepthCourse.world
+            ? switch (kind) {
+                BonusKind.gum => DawnDepthCourse.bonus.gum,
+                BonusKind.plane => DawnDepthCourse.bonus.plane,
+                BonusKind.superman => DawnDepthCourse.bonus.superman,
+              }
+            : (x0 + len ~/ 2,
+                LevelCatalog.depthFirstRow + k * LevelCatalog.depthRowGap - 2);
         bonusPickups.add(
           BonusPickup(
             kind: kind,
-            position: Vector2(
-              (x0 + len ~/ 2) * tile + tile / 2,
-              row * tile + tile / 2,
-            ),
+            position: Vector2((column + .5) * tile, (row + .5) * tile),
           ),
         );
       }
@@ -1946,6 +1950,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       return col >= QuietDepthGarden.eavesEnd
           ? '拿到心后，蹲着向左走'
           : '可以蹲进花门，也能向左下层';
+    }
+    if (worldIndex == DawnDepthCourse.world &&
+        levelIndex == GameConstants.depthLevelIndex) {
+      return DawnDepthCourse.cue(col, player.position.y / tile);
     }
     if (boss case final rival?
         when worldIndex == 3 && levelIndex == 10 &&

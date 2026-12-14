@@ -1,4 +1,6 @@
 import 'package:macaron_girlfriend_run/game/render/suyan_depth_eaves_art.dart';
+import 'package:macaron_girlfriend_run/data/dawn_depth_course.dart';
+import 'package:macaron_girlfriend_run/game/render/dawn_depth_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_finale_art.dart';
 import 'package:macaron_girlfriend_run/game/render/answer_court_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_finale_art.dart';
@@ -395,6 +397,9 @@ class TerrainRenderer extends PositionComponent {
   }
 
   void _drawTerrain(Canvas canvas) {
+    if (isSongDepth && worldIndex == DawnDepthCourse.world) {
+      DawnDepthArt.drawPressRoom(canvas);
+    }
     if (worldIndex == 4 && sceneSeed == GameConstants.sceneSeedFor(4, 0)) {
       DawnArt.drawMorning(canvas, groundY - GameConstants.tileSize, _edgeScenery);
     } else if (worldIndex == 4 &&
