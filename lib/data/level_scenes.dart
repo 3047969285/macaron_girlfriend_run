@@ -489,6 +489,13 @@ class LevelScenes {
       banned.fillRange(134, 158, true);
       banned.fillRange(234, 243, true);
     }
+    if (world == 0 && level == 6) {
+      banned.fillRange(32, 46, true);
+      banned.fillRange(62, 72, true);
+      banned.fillRange(77, 127, true);
+      banned.fillRange(160, 169, true);
+      banned.fillRange(196, 231, true);
+    }
     if (world == 0 && level == 5) {
       // 确保峡壁可借力，且峡谷中的小径仍看得清。
       banned.fillRange(83, 133, true);

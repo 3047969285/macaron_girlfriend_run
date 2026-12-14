@@ -33,6 +33,7 @@ class GirlfriendPlayer extends PositionComponent {
   bool wantsRight = false;
   bool wantsRun = false;
   bool ducking = false;
+  bool bridgeHanging = false;
   double crouchVisualClearance = double.infinity;
 
   int coins = 0;
@@ -148,6 +149,7 @@ class GirlfriendPlayer extends PositionComponent {
     plantFacingRight = facingRight;
     _plantShotTimer = 0;
     _lumeiAnimator = null;
+    bridgeHanging = false;
     invincibleTimer = GameConstants.invincibleDuration;
   }
 
@@ -231,12 +233,16 @@ class GirlfriendPlayer extends PositionComponent {
         : const Color(0xFF75536D);
 
     final grounded = visuallyGrounded;
-    final squash = pounding
+    final squash = bridgeHanging
+        ? 1.0
+        : pounding
         ? 0.78
         : ducking
         ? 1.12
         : (grounded ? 1.0 : 0.92);
-    final stretch = pounding
+    final stretch = bridgeHanging
+        ? 1.0
+        : pounding
         ? 1.28
         : ducking
         ? 0.72
@@ -358,9 +364,15 @@ class GirlfriendPlayer extends PositionComponent {
         final fit = (crouchVisualClearance / LumeiArt.height).clamp(0.0, .70);
         canvas.scale(1.08, fit / stretch);
       }
+      if (bridgeHanging) {
+        canvas.rotate(math.sin(_anim * .38) * .025);
+        canvas.translate(0, -2);
+      }
       LumeiArt.draw(
         canvas,
-        pose: isDriving || ridingWhiteHorse || flying || ducking
+        pose: bridgeHanging
+            ? const LumeiPose(LumeiAction.jump, .33)
+            : isDriving || ridingWhiteHorse || flying || ducking
             ? const LumeiPose(LumeiAction.idle)
             : (_lumeiAnimator ??= LumeiAnimator()).pose(
                 grounded: grounded,
@@ -369,6 +381,22 @@ class GirlfriendPlayer extends PositionComponent {
               ),
         blink: _eyesClosed,
       );
+      if (bridgeHanging) {
+        final paw = Paint()
+          ..color = const Color(0xFFFFABC0)
+          ..strokeWidth = 7
+          ..strokeCap = StrokeCap.round
+          ..style = PaintingStyle.stroke;
+        // 单手握环，另一只手保留原画抱爱心的动作。
+        canvas.drawPath(
+          Path()
+            ..moveTo(-22, -56)
+            ..quadraticBezierTo(-32, -76, -4, -95),
+          paw,
+        );
+        paw.style = PaintingStyle.fill;
+        canvas.drawCircle(const Offset(-4, -95), 4.4, paw);
+      }
       if (cosmeticId != 'pea_buddy' && cosmeticId != 'sunflower_buddy') {
         _drawCosmetic(canvas);
       }

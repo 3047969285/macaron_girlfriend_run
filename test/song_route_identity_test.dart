@@ -13,12 +13,15 @@ List<String> _route(LevelData map) {
   final route = <String>[];
   for (var x = 1; x < map.width - 1; x++) {
     final terrain = <String>[];
+    if (map.tileAt(x, g - 8) == '[' && map.tileAt(x - 1, g - 8) != '[') {
+      terrain.add('[high');
+    }
     if (map.tileAt(x, g + 1) == ' ' && map.tileAt(x - 1, g + 1) == '#') {
       terrain.add('gap');
     }
     for (var y = g; y >= g - 7; y--) {
       final t = map.tileAt(x, y);
-      if (!'D=SUXOI?@&><~ji*uvb%wa:;m}qfp^{eh'.contains(t) ||
+      if (!'D=SUXOI?@&><~ji*uvb%wa:;m}qfp^{eh['.contains(t) ||
           map.tileAt(x - 1, y) == t) {
         continue;
       }
@@ -68,6 +71,7 @@ void main() {
       (0, 3),
       (0, 4),
       (0, 5),
+      (0, 6),
       (1, 1),
       (2, 1),
       (2, 2),

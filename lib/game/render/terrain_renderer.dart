@@ -30,6 +30,7 @@ import 'package:macaron_girlfriend_run/game/render/suyan_slope_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_veil_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_dew_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_canyon_art.dart';
+import 'package:macaron_girlfriend_run/game/render/suyan_light_bridge_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_tide_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_sun_art.dart';
@@ -465,6 +466,9 @@ class TerrainRenderer extends PositionComponent {
     }
     if (worldIndex == 0 && sceneSeed == GameConstants.sceneSeedFor(0, 4)) {
       SuyanDewArt.drawChamber(canvas, groundY - GameConstants.tileSize);
+    }
+    if (worldIndex == 0 && sceneSeed == GameConstants.sceneSeedFor(0, 6)) {
+      SuyanLightBridgeArt.drawBridge(canvas, groundY - GameConstants.tileSize);
     }
     final rows = <(double, bool, bool), List<Rect>>{};
     for (final tile in solids) {

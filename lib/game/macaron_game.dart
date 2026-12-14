@@ -39,6 +39,7 @@ import 'package:macaron_girlfriend_run/data/suyan_slope.dart';
 import 'package:macaron_girlfriend_run/data/suyan_veil.dart';
 import 'package:macaron_girlfriend_run/data/suyan_dew.dart';
 import 'package:macaron_girlfriend_run/data/suyan_canyon.dart';
+import 'package:macaron_girlfriend_run/data/suyan_light_bridge.dart';
 import 'package:macaron_girlfriend_run/data/white_mane_cave.dart';
 import 'package:macaron_girlfriend_run/data/white_rein_pasture.dart';
 import 'package:macaron_girlfriend_run/data/white_saddle_course.dart';
@@ -62,6 +63,7 @@ import 'package:macaron_girlfriend_run/game/entities/comet_stride.dart';
 import 'package:macaron_girlfriend_run/game/entities/firefly_deck.dart';
 import 'package:macaron_girlfriend_run/game/entities/dew_membrane.dart';
 import 'package:macaron_girlfriend_run/game/entities/canyon_climb.dart';
+import 'package:macaron_girlfriend_run/game/entities/bridge_grip.dart';
 import 'package:macaron_girlfriend_run/game/entities/briar_latch.dart';
 import 'package:macaron_girlfriend_run/game/entities/mist_rail_signal.dart';
 import 'package:macaron_girlfriend_run/game/enemy_patrol.dart';
@@ -209,6 +211,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   bool levelReady = false;
   Rect? _veilWind;
   CanyonClimb? _canyonClimb;
+  BridgeGrip? _bridgeGrip;
   bool _caughtVeilWind = false;
   bool _finished = false;
   int collected = 0;
@@ -386,6 +389,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     _cometStride = worldIndex == 3 && levelIndex == 6
         ? CometStride(groundY - tile)
         : null;
+    _bridgeGrip = worldIndex == 0 && levelIndex == 6
+        ? BridgeGrip(groundY - tile)
+        : null;
+    if (_bridgeGrip case final grip?) world.add(grip);
     _canyonClimb = worldIndex == 0 && levelIndex == 5
         ? CanyonClimb(groundY - tile)
         : null;
@@ -750,6 +757,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.superman, 175, 6),
         (BonusKind.plane, 257, 7),
       ],
+      (0, 6) => const [
+        (BonusKind.gum, 15, 4),
+        (BonusKind.superman, 153, 6),
+        (BonusKind.plane, 241, 5),
+      ],
       (3, 5) => const [
         (BonusKind.gum, 17, 4),
         (BonusKind.superman, 155, 6),
@@ -758,7 +770,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       (0, 5) => const [
         (BonusKind.gum, 20, 4),
         (BonusKind.superman, 85, 6),
-        (BonusKind.plane, 223, 6),
+        (BonusKind.plane, 241, 5),
       ],
       (3, 4) => const [
         (BonusKind.gum, 17, 4),
@@ -1608,7 +1620,13 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   // Only suggest a jump for a gap at the current ground elevation that has
   // a visible landing shortly afterwards. Drops and ladders keep their design.
   String? get routeCue {
-    if (!levelReady || player.dead || !player.visuallyGrounded) return null;
+    if (!levelReady || player.dead) return null;
+    if (_bridgeGrip?.holding ?? false) {
+      return player.position.x >= SuyanLightBridge.balcony.left * GameConstants.tileSize
+          ? '松开跳，落到小台'
+          : '按住跳，沿灯绳向前';
+    }
+    if (!player.visuallyGrounded) return null;
     final dir = player.facingRight ? 1 : -1;
     final tile = GameConstants.tileSize;
     final col = (player.position.x / tile).floor();
@@ -1809,6 +1827,13 @@ class MacaronGame extends FlameGame with VisualFramePacing {
                 .abs() <
             5) {
       return '蹲一下，落进露珠';
+    }
+    if (_bridgeGrip != null &&
+        dir > 0 &&
+        col >= SuyanLightBridge.porch.left &&
+        col < SuyanLightBridge.porch.right &&
+        player.position.y <= (level.height - 4) * tile) {
+      return '跳向灯绳，按住不松';
     }
     if (_canyonClimb case final climb?
         when col > SuyanCanyon.leftWall.col &&
@@ -2268,6 +2293,31 @@ class MacaronGame extends FlameGame with VisualFramePacing {
             trapSlow;
         player.facingRight = dir > 0;
         player.vehicleBoosting = true;
+      }
+    }
+
+    if (_bridgeGrip case final grip?) {
+      player.bridgeHanging = grip.follow(
+        player.position.x,
+        player.position.y,
+        held: jumpHeld,
+        eligible:
+            !ducking &&
+            !player.onGround &&
+            !player.skillDashing &&
+            planeTimer <= 0 &&
+            vehicleTimer <= 0,
+      );
+      if (player.bridgeHanging) {
+        player.position.y = grip.feetY;
+        player.velocity.y = 0;
+        player.velocity.x = player.velocity.x.sign * 290;
+        player.onGround = false;
+        player.coyoteTimer = 0;
+        player.jumpBufferTimer = 0;
+        _moveAxis(dt, horizontal: true);
+        grip.align(player.position.x);
+        return;
       }
     }
 
