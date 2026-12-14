@@ -10,6 +10,7 @@ import 'package:macaron_girlfriend_run/game/render/suyan_slope_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_enemy_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_lantern_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_turn_art.dart';
+import 'package:macaron_girlfriend_run/game/render/white_rein_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_horse_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_garden_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_steps_art.dart';
@@ -308,6 +309,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   late final _dawnArt = DawnArt.applies(worldIndex, levelIndex, kind);
   late final _dawnWorkshop = DawnAlarmArt.applies(worldIndex, levelIndex, kind);
   late final _dawnHarbor = DawnTideArt.applies(worldIndex, levelIndex, kind);
+  late final _whiteReins = WhiteReinArt.applies(worldIndex, levelIndex, kind);
   late final _whiteManeCave = WhiteManeCaveArt.applies(worldIndex, levelIndex, kind);
   late final _whiteHorseArt = WhiteHorseArt.applies(
     worldIndex,
@@ -709,6 +711,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
             _dawnWorkshop ||
             _dawnHarbor ||
             _whiteManeCave ||
+            _whiteReins ||
             _lostCourier ||
             _cloudMouse ||
             _slopePeddler
@@ -1119,6 +1122,20 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
         distance: _walkDistance,
         warning: _warningTimer > 0,
         airborne: _popperAirborne,
+      );
+      return;
+    }
+    if (_whiteReins) {
+      WhiteReinArt.drawFoalYardEnemy(
+        canvas,
+        kind: kind,
+        hitSize: size.toSize(),
+        phase: _wobble,
+        distance: _walkDistance,
+        warning: _warningTimer > 0,
+        airborne: position.y < _baseY - 1,
+        guarding: isGuarding,
+        hp: hitPoints,
       );
       return;
     }
