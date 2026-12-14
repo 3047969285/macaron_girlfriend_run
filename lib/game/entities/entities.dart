@@ -1,3 +1,4 @@
+import 'package:macaron_girlfriend_run/game/render/lamp_steps_art.dart';
 import 'package:macaron_girlfriend_run/game/render/shadow_bubble_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_mane_cave_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_alarm_art.dart';
@@ -319,6 +320,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
     kind,
   );
   late final _lostSeamArt = LostSeamArt.applies(worldIndex, levelIndex, kind);
+  bool get _lampWatch => worldIndex == 2 && levelIndex == 4;
   late final _briarArt = BriarArt.applies(worldIndex, levelIndex, kind);
   late final _lostArt = worldIndex == 5 && levelIndex == 0;
   late final _dawnArt = DawnArt.applies(worldIndex, levelIndex, kind);
@@ -733,6 +735,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
             _lostSeamArt ||
             _shadowBubbleArt ||
             _briarArt ||
+            _lampWatch ||
             _dawnArt ||
             _reflectionArt ||
             _fountainArt ||
@@ -1010,6 +1013,16 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
         guarding: isGuarding,
         airborne: position.y < _baseY - 1,
         charging: _chargeTimer > 0,
+      );
+      return;
+    }
+    if (_lampWatch) {
+      LampStepsArt.drawWatcher(
+        canvas,
+        size.toSize(),
+        kind,
+        _walkDistance,
+        _warningTimer > 0 || _chargeTimer > 0,
       );
       return;
     }

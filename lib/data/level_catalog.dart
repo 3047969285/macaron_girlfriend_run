@@ -1,3 +1,4 @@
+import 'package:macaron_girlfriend_run/data/lamp_steps.dart';
 import 'package:macaron_girlfriend_run/data/shadow_bubble_course.dart';
 import 'dart:math' as math;
 
@@ -289,7 +290,7 @@ class LevelCatalog {
   /// 通向一座空中岛屿（糖果弧线、生命心、能量马卡龙，岛上形状随世界不同）。
   /// 地面关卡本身一格都不动，只是整体下移 [skyRows] 行；找不到空地时不加。
   static List<String> _addSkyLayer(List<String> rows, int world, int level) {
-    if (world == 2 && level == 3) {
+    if (world == 2 && (level == 3 || level == 4)) {
       // 两层气泡的跳跃路线需保留，只有天空净空。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
@@ -553,6 +554,11 @@ class LevelCatalog {
 
     if (world == 2 && level == 3) {
       ShadowBubbleCourse.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 2 && level == 4) {
+      LampSteps.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -3175,57 +3181,6 @@ class LevelCatalog {
   static void _worldMint(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 4: // 路灯跳台 — 间奏：路灯下独行，平稳探索
-        _platform(g, 6, ground - 2, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 7 + i, ground - 3);
-        }
-        _put(g, 10, ground - 2, '?');
-        _enemy(g, 18, ground);
-        _platform(g, 26, ground - 3, 3);
-        _coin(g, 27, ground - 4);
-        _gap(g, 34, 2);
-        _platform(g, 40, ground - 1, 4);
-        _coin(g, 41, ground - 2);
-        _coin(g, 42, ground - 2);
-        _put(g, 48, ground, 'S');
-        _platform(g, 54, ground - 4, 3);
-        _put(g, 55, ground - 4, 'M');
-        _enemy(g, 64, ground);
-        _platform(g, 70, ground - 2, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 71 + i, ground - 3);
-        }
-        _gap(g, 80, 3);
-        _platform(g, 86, ground - 3, 4);
-        _put(g, 88, ground - 3, '?');
-        _coin(g, 88, ground - 4);
-        _enemy(g, 96, ground);
-        _platform(g, 102, ground - 1, 5);
-        _coin(g, 103, ground - 2);
-        _coin(g, 104, ground - 2);
-        _put(g, 112, ground, 'S');
-        _platform(g, 118, ground - 4, 3);
-        _put(g, 119, ground - 5, 'H');
-        _gap(g, 128, 2);
-        _platform(g, 134, ground - 2, 4);
-        _coin(g, 135, ground - 3);
-        _coin(g, 136, ground - 3);
-        _enemy(g, 144, ground);
-        _platform(g, 150, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 151 + i, ground - 4);
-        }
-        _put(g, 160, ground, 'S');
-        _platform(g, 166, ground - 2, 3);
-        _coin(g, 167, ground - 3);
-        _gap(g, 176, 2);
-        _platform(g, 182, ground - 3, 4);
-        _put(g, 184, ground - 3, '?');
-        _enemy(g, 192, ground);
-        _platform(g, 200, ground - 1, 5);
-        _coin(g, 201, ground - 2);
-        _coin(g, 202, ground - 2);
       case 5: // 回眸峡谷 — 主歌B：回望意象，中等难度
         _platform(g, 6, ground - 1, 4);
         _coin(g, 7, ground - 2);

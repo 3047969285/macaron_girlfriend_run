@@ -1,3 +1,5 @@
+import 'package:macaron_girlfriend_run/data/lamp_steps.dart';
+import 'package:macaron_girlfriend_run/game/render/lamp_steps_art.dart';
 import 'package:macaron_girlfriend_run/data/shadow_bubble_course.dart';
 import 'package:macaron_girlfriend_run/game/entities/shadow_bubble_relay.dart';
 import 'package:macaron_girlfriend_run/game/render/shadow_bubble_art.dart';
@@ -713,6 +715,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 11, 4),
         (BonusKind.superman, 111, 7),
         (BonusKind.plane, 153, 6),
+      ],
+      (2, 4) => const [
+        (BonusKind.gum, 19, 5),
+        (BonusKind.superman, 201, 5),
+        (BonusKind.plane, 232, 6),
       ],
       (2, 3) => const [
         (BonusKind.gum, 18, 4),
@@ -1451,6 +1458,13 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     final dir = player.facingRight ? 1 : -1;
     final tile = GameConstants.tileSize;
     final col = (player.position.x / tile).floor();
+    if (worldIndex == 2 &&
+        levelIndex == 4 &&
+        col >= 84 &&
+        col < 91 &&
+        player.position.y < (level.height - 4) * tile) {
+      return '回头看灯下的小路';
+    }
     if (_shadowRelay != null && dir > 0 && col >= 54 && col <= 61) {
       return '跳过镜框点亮上泡，跑过去点亮下泡';
     }
@@ -2159,7 +2173,8 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         final bubble =
             relay != null &&
             (upperBubble || marker == ShadowBubbleCourse.lowMarker);
-        if (!moonStone && !bubble && !'UXOI>'.contains(marker)) {
+        final lampNiche = worldIndex == 2 && levelIndex == 4 && marker == 'a';
+        if (!lampNiche && !moonStone && !bubble && !'UXOI>'.contains(marker)) {
           x++;
           continue;
         }
@@ -2206,7 +2221,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           coastTravel: slopeCart
               ? math.max(0, level.rows[y].indexOf('<', x) - start) * tile
               : 0,
-          paintSurface: moonStone
+          paintSurface: lampNiche && start == LampSteps.niche.$1
+              ? LampStepsArt.draw
+              : moonStone
               ? (canvas, size) => QuietMoonBridgeArt.drawStone(
                   canvas,
                   size,
