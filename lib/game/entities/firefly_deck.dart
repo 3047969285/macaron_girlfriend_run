@@ -24,7 +24,12 @@ class FireflyDeck extends StagePlatform {
   bool get warning => solid && lightRemaining <= _beat;
 
   @override
-  void step(double dt, {bool lowering = false, bool nudge = false}) {
+  void step(
+    double dt, {
+    bool lowering = false,
+    bool nudge = false,
+    double balance = 0,
+  }) {
     // Stationary one-way deck. Closing changes only support; no shove or damage.
     _phase = (_phase + dt) % _period;
     solid = _phase < _litSpan;

@@ -2242,7 +2242,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
             worldIndex == 3 &&
             levelIndex == 4 &&
             (marker == QuietFirefly.amber || marker == QuietFirefly.jade);
-        if (!lampNiche && !moonStone && !bubble && !firefly && !'UXOI>~'.contains(marker)) {
+        if (!lampNiche &&
+            !moonStone &&
+            !bubble &&
+            !firefly &&
+            !'UXOI>~'.contains(marker)) {
           x++;
           continue;
         }
