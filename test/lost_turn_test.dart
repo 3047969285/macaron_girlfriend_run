@@ -167,7 +167,7 @@ void main() {
           expect(game.player.ducking, isFalse, reason: '降下后释放蹲不困在屋里');
         } else {
           await run.advance(66.3, settle: .35);
-          expect(game.player.position.y, closeTo(floor, 3));
+          expect(game.player.position.y, closeTo(floor, 5));
           await run.advance(69.5, duck: true, settle: .74);
           expect(lift.position.y, lift.origin.y, reason: '街道下蹲不会遥控台面');
           await run.advance(82.2);

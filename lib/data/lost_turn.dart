@@ -40,9 +40,9 @@ abstract final class LostTurn {
     grid[ground - 2].fillRange(101, 106, 'D');
 
     // 这组三拍只是门前的旧铺板，和中央邮袋台的升降开关是两回事。
-    grid[ground - 3].fillRange(16, 19, 'O');
-    grid[ground - 3].fillRange(22, 25, 'U');
-    grid[ground - 3].fillRange(28, 32, 'X');
+    grid[ground - 3].fillRange(7, 10, 'O');
+    grid[ground - 3].fillRange(12, 15, 'U');
+    grid[ground - 3].fillRange(18, 22, 'X');
 
     // 一次长跳登折页，再搭踩起的货台。站在车厢内持续蹲下会降低台面，
     // 从右边贴地爬过窄门；站回去它会升起，过关不必取得阁内的奖励。
