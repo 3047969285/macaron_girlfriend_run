@@ -1,3 +1,4 @@
+import 'package:macaron_girlfriend_run/game/render/dawn_dike_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_river_art.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -480,6 +481,9 @@ class TerrainRenderer extends PositionComponent {
     }
     if (worldIndex == 3 && sceneSeed == GameConstants.sceneSeedFor(3, 5)) {
       QuietHallArt.drawHall(canvas, groundY - GameConstants.tileSize);
+    }
+    if (worldIndex == 4 && sceneSeed == GameConstants.sceneSeedFor(4, 5)) {
+      DawnDikeArt.drawDike(canvas, groundY - GameConstants.tileSize);
     }
   }
 

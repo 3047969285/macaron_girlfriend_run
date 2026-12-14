@@ -805,6 +805,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.superman, 89, 8),
         (BonusKind.plane, 195, 5),
       ],
+      (4, 5) => const [
+        (BonusKind.gum, 8, 3),
+        (BonusKind.superman, 75, 7),
+        (BonusKind.plane, 222, 5),
+      ],
       (4, 4) => const [
         (BonusKind.gum, 8, 3),
         (BonusKind.superman, 132, 7),
@@ -1600,6 +1605,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       return player.y < (level.height - 4) * tile
           ? '站前端向前，回中间停'
           : '跳上浮台，或走浅滩';
+    }
+    if (worldIndex == 4 && levelIndex == 5 && col >= 54 && col < 65) {
+      return '短跳落中间，或长按跳过去';
     }
     if (_sunMirrors case final mirrors?
         when dir > 0 && mirrors.litCount < DawnSunCourse.mirrors.length) {
