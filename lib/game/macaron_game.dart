@@ -19,6 +19,8 @@ import 'package:macaron_girlfriend_run/game/entities/storm_question_crate.dart';
 import 'package:macaron_girlfriend_run/game/entities/mirror_balance_deck.dart';
 import 'package:macaron_girlfriend_run/data/echo_hall.dart';
 import 'package:macaron_girlfriend_run/data/lost_maze_stairs.dart';
+import 'package:macaron_girlfriend_run/data/lost_wayfinder.dart';
+import 'package:macaron_girlfriend_run/game/render/lost_wayfinder_art.dart';
 import 'package:macaron_girlfriend_run/game/entities/echo_hall_shell.dart';
 import 'package:macaron_girlfriend_run/data/pale_photo_rail.dart';
 import 'package:macaron_girlfriend_run/game/entities/photo_impact_pad.dart';
@@ -200,6 +202,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   EchoHallShell? _echoShell;
   final _photoPads = <PhotoImpactPad>[];
   LostMazeGate? _lostMaze;
+  LostWayfinderLamp? _wayfinder;
   final List<BriarLatch> _briars = [];
   DawnAlarm? _dawnAlarm;
   QuietCloudBud? _quietBud;
@@ -664,6 +667,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       }
     }
     _lostMaze = null;
+    _wayfinder = worldIndex == 5 && levelIndex == 8
+        ? LostWayfinderLamp(groundY - (LostWayfinder.booth.rise + 1) * tile)
+        : null;
+    if (_wayfinder case final lamp?) world.add(lamp);
     if (worldIndex == 5 && levelIndex == 7) {
       final sentryX = (LostMazeStairs.sentry + .5) * tile;
       final sentryY = groundY - (LostMazeStairs.shoe.rise + 1) * tile;
@@ -859,6 +866,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 39, 4),
         (BonusKind.superman, 193, 6),
         (BonusKind.plane, 301, 6),
+      ],
+      (5, 8) => const [
+        (BonusKind.gum, 44, 5),
+        (BonusKind.superman, 244, 7),
+        (BonusKind.plane, 359, 6),
       ],
       (3, 7) => const [
         (BonusKind.gum, 17, 4),
@@ -2025,6 +2037,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
             player.y <= bells.y + 15) {
       return bells.received ? '对面听到了，向前跳' : '向铃发射，等怪物转身';
     }
+    if (_wayfinder case final lamp?
+        when col >= LostWayfinder.booth.left - 1 &&
+            col <= LostWayfinder.steps.last.$1 + 5 && player.y <= lamp.y + 9) {
+      return lamp.lit ? '顺着灯光，踩稳每块桥石' : '走进灯光，看清桥石';
+    }
     if (_napCloud case final cloud?
         when player.position.y <= (level.height - 5) * tile) {
       if (cloud.state == NapCloudState.sleeping &&
@@ -2343,6 +2360,17 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     }
     final previousPlayerBox = _playerHitbox();
     _simulatePlayer(clampedDt);
+    if (_wayfinder case final lamp?
+        when lamp.observe(player.x, player.y, grounded: player.onGround)) {
+      final tile = GameConstants.tileSize;
+      final (col, _, rise) = LostWayfinder.steps.last;
+      final floor = (level.height - 2 - rise) * tile;
+      final heart = LifeHeart(position: Vector2((col + 4.5) * tile, floor - 18));
+      hearts.add(heart);
+      world.add(heart);
+      AudioService.instance.coin();
+      fx.powerUp(heart.position.clone());
+    }
     if (_napCloud case final cloud?) {
       if (cloud.guide(
         clampedDt,
@@ -2954,8 +2982,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         final mirrorSpan = worldIndex == 2 && levelIndex == 5 && marker == 'q';
         final petal = _petalBridge;
         final petalLeaf = petal != null && marker == 'p';
+        final wayfinderDeck = _wayfinder != null && marker == LostWayfinder.pathMarker;
         final cometTrack = _cometStride != null && marker == QuietComet.marker;
-        if (!sandRoof && !hoop && !silver &&
+        if (!sandRoof && !wayfinderDeck && !hoop && !silver &&
             !cometTrack &&
             !seaSlide &&
             !mirrorSpan &&
@@ -2972,6 +3001,19 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         final start = x;
         while (x < level.width && level.tileAt(x, y) == marker) {
           x++;
+        }
+        if (wayfinderDeck) {
+          final lamp = _wayfinder!;
+          final i = LostWayfinder.steps.indexWhere((step) => step.$1 == start);
+          if (i < 0) continue;
+          stagePlatforms.add(StagePlatform(
+            position: Vector2(start * tile, y * tile),
+            tiles: x - start,
+            kind: StagePlatformKind.oneWay,
+            paintSurface: (canvas, size) => LostWayfinderArt.drawStep(
+              canvas, size, lit: lamp.lit, done: lamp.visited(i)),
+          ));
+          continue;
         }
         if (firefly) {
           stagePlatforms.add(
@@ -4236,6 +4278,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   void _afterDeath() {
     _napCloud?.cancelEscort();
     _whisperBells?.reset();
+    _wayfinder?.reset();
     _songMagnetTimer = 0;
     _clearEnemyShots();
     _clearEnemyTraps();

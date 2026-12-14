@@ -440,6 +440,10 @@ class LevelScenes {
         banned.fillRange(from, to, true);
       }
     }
+    if (world == 5 && level == 8) {
+      banned.fillRange(4, 30, true);
+      banned.fillRange(73, 134, true);
+    }
     if (world == 5 && level == 7) {
       for (final (from, to) in LostMazeStairs.clear) {
         banned.fillRange(from, to, true);

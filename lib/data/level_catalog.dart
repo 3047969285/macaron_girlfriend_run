@@ -13,6 +13,7 @@ import 'package:macaron_girlfriend_run/data/white_spiral_course.dart';
 import 'package:macaron_girlfriend_run/data/petal_bridge.dart';
 import 'package:macaron_girlfriend_run/data/echo_hall.dart';
 import 'package:macaron_girlfriend_run/data/lost_maze_stairs.dart';
+import 'package:macaron_girlfriend_run/data/lost_wayfinder.dart';
 import 'package:macaron_girlfriend_run/data/lamp_steps.dart';
 import 'package:macaron_girlfriend_run/data/dawn_dew_course.dart';
 import 'package:macaron_girlfriend_run/data/white_river_course.dart';
@@ -850,6 +851,10 @@ class LevelCatalog {
       return [for (final row in grid) row.join()];
     }
 
+    if (world == 5 && level == 8) {
+      LostWayfinder.build(grid);
+      return [for (final row in grid) row.join()];
+    }
     if (world == 5 && level == 7) {
       LostMazeStairs.build(grid);
       return [for (final row in grid) row.join()];
@@ -3793,91 +3798,6 @@ class LevelCatalog {
         for (var i = 0; i < 3; i++) {
           _coin(g, 345 + i, ground - 3);
         }
-      case 8: // 指路之桥 — 桥段：指引归途
-        _platform(g, 6, ground - 2, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 7 + i, ground - 3);
-        }
-        _put(g, 10, ground - 2, '?');
-        _enemy(g, 18, ground);
-        _gap(g, 24, 3);
-        _platform(g, 30, ground - 4, 3);
-        _put(g, 31, ground - 4, 'M');
-        _put(g, 38, ground, 'S');
-        _platform(g, 44, ground - 3, 5);
-        _coin(g, 45, ground - 4);
-        _coin(g, 46, ground - 4);
-        _coin(g, 47, ground - 4);
-        _gap(g, 54, 2);
-        _enemy(g, 62, ground);
-        _platform(g, 68, ground - 2, 4);
-        _put(g, 70, ground - 2, '?');
-        _put(g, 78, ground, 'S');
-        _platform(g, 84, ground - 4, 3);
-        _put(g, 85, ground - 5, 'H');
-        _gap(g, 92, 3);
-        _platform(g, 98, ground - 3, 5);
-        for (var i = 0; i < 5; i++) {
-          _coin(g, 98 + i, ground - 4);
-        }
-        _enemy(g, 110, ground);
-        _gap(g, 116, 2);
-        _platform(g, 122, ground - 1, 4);
-        _coin(g, 123, ground - 2);
-        _put(g, 132, ground, 'S');
-        _platform(g, 138, ground - 4, 3);
-        _put(g, 139, ground - 4, 'M');
-        _enemy(g, 148, ground);
-        _gap(g, 154, 3);
-        _platform(g, 160, ground - 2, 5);
-        _coin(g, 161, ground - 3);
-        _coin(g, 162, ground - 3);
-        _put(g, 170, ground, 'S');
-        _platform(g, 176, ground - 3, 4);
-        _put(g, 178, ground - 3, '?');
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 177 + i, ground - 4);
-        }
-        _enemy(g, 188, ground);
-        _gap(g, 194, 2);
-        _platform(g, 200, ground - 4, 3);
-        _put(g, 201, ground - 5, 'H');
-        _put(g, 208, ground, 'S');
-        _platform(g, 214, ground - 2, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 215 + i, ground - 3);
-        }
-        _gap(g, 226, 3);
-        _enemy(g, 234, ground);
-        _platform(g, 240, ground - 3, 4);
-        _coin(g, 241, ground - 4);
-        _coin(g, 242, ground - 4);
-        _put(g, 252, ground, 'S');
-        _platform(g, 258, ground - 4, 3);
-        _put(g, 259, ground - 4, 'M');
-        _gap(g, 266, 2);
-        _platform(g, 272, ground - 2, 5);
-        _put(g, 274, ground - 2, '?');
-        _coin(g, 273, ground - 3);
-        _coin(g, 274, ground - 3);
-        _enemy(g, 284, ground);
-        _platform(g, 292, ground - 3, 3);
-        _coin(g, 293, ground - 4);
-        _gap(g, 302, 3);
-        _put(g, 310, ground, 'S');
-        _platform(g, 316, ground - 4, 3);
-        _coin(g, 317, ground - 5);
-        _coin(g, 318, ground - 5);
-        _platform(g, 330, ground - 1, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 331 + i, ground - 2);
-        }
-        _enemy(g, 344, ground);
-        _platform(g, 352, ground - 2, 4);
-        _coin(g, 353, ground - 3);
-        _gap(g, 362, 2);
-        _platform(g, 368, ground - 3, 3);
-        _put(g, 369, ground - 3, '?');
       case 9: // 归途尖塔 — 高潮：最终攀登
         _platform(g, 6, ground - 3, 4);
         for (var i = 0; i < 3; i++) {
