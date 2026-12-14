@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/game/render/dawn_art.dart';
+import 'package:macaron_girlfriend_run/game/render/reflection_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_enemy_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_lantern_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_horse_art.dart';
@@ -294,6 +295,11 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   late final _lostArt = worldIndex == 5 && levelIndex == 0;
   late final _dawnArt = DawnArt.applies(worldIndex, levelIndex, kind);
   late final _whiteHorseArt = WhiteHorseArt.applies(
+    worldIndex,
+    levelIndex,
+    kind,
+  );
+  late final _reflectionArt = ReflectionArt.applies(
     worldIndex,
     levelIndex,
     kind,
@@ -645,7 +651,9 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
     if (_flash > 0 && (_flash * 18).floor().isOdd) {
       return;
     }
-    final squash = _suyanArt || _whiteHorseArt || _lostArt || _dawnArt ? 1.0 : visualSquash;
+    final squash = _suyanArt || _whiteHorseArt || _lostArt || _dawnArt || _reflectionArt
+        ? 1.0
+        : visualSquash;
     canvas.save();
     canvas.translate(size.x / 2, size.y);
     // 落地阴影：飞行、弹跳时留在地面上，和人物的阴影一致。
@@ -888,6 +896,19 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
           ? LostLanternArt.drawEnemy
           : WhiteHorseArt.drawEnemy;
       drawEnemy(
+        canvas,
+        kind: kind,
+        hitSize: size.toSize(),
+        distance: _walkDistance,
+        warning: _warningTimer > 0,
+        guarding: isGuarding,
+        airborne: _popperAirborne,
+        hitPoints: hitPoints,
+      );
+      return;
+    }
+    if (_reflectionArt) {
+      ReflectionArt.drawEnemy(
         canvas,
         kind: kind,
         hitSize: size.toSize(),

@@ -57,7 +57,7 @@ void main() {
         for (var l = 0; l < GameConstants.levelsPerWorld; l++)
           (w, l): _route(LevelCatalog.loadBase(w, l)),
     };
-    for (final chapter in [(0, 0), (1, 0), (4, 0), (5, 0)]) {
+    for (final chapter in [(0, 0), (1, 0), (2, 0), (4, 0), (5, 0)]) {
       final route = maps[chapter]!;
       final nearest = [
         for (final map in maps.entries)

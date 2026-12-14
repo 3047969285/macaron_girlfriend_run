@@ -281,6 +281,10 @@ class LevelCatalog {
       // 手作分岔已有完整上层路线，不能再向中间插入随机弹簧岛。
       return rows;
     }
+    if (world == 2 && level == 0) {
+      // 双塔和心形镜片已有手作高线；只留抬头空间，避免跃过镜面时切掉角色。
+      return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
+    }
     final height = rows.length;
     final width = rows.first.length;
     final surface = height - 3;
@@ -463,6 +467,11 @@ class LevelCatalog {
 
     if (world == 1 && level == 0) {
       _buildWhiteHorseOpening(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 2 && level == 0) {
+      _buildReflectionOpening(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -3193,47 +3202,82 @@ class LevelCatalog {
     }
   }
 
+  // 《谁》：两座镜台以第 30 列为轴。图案、奖励和桥下的对手共用同一坐标。
+  static const mirrorAxis = 30;
+
+  static void _buildReflectionOpening(List<List<String>> grid) {
+    final g = grid.length - 3;
+    for (final x in [9, 53, 70, 86, 127, 144, 169]) {
+      grid[g][x] = 'K';
+    }
+
+    // 你的眼中：贴水短跳跨两道裂隙，在轴心开盾；或借摆渡台跳上
+    // 会碎的镜面，收下小芽作伴。按住跳也能在途中改走上层。
+    for (final side in [-1, 1]) {
+      final shore = mirrorAxis + side * 16;
+      final ferry = mirrorAxis + side * 9;
+      grid[g - 2].fillRange(shore - 2, shore + 3, 'U');
+      grid[g - 4].fillRange(ferry - 2, ferry + 3, 'O');
+      _gap(grid, ferry + (side < 0 ? -1 : 0), 2);
+      _coin(grid, shore, g - 3);
+      _coin(grid, ferry, g - 5);
+      _coin(grid, ferry, g - 2);
+      for (final offset in [5, 7, 12, 14, 16, 18, 20, 23]) {
+        _coin(grid, mirrorAxis + side * offset, g);
+      }
+    }
+    grid[g - 4].fillRange(mirrorAxis - 3, mirrorAxis + 4, 'X');
+    grid[g - 5][mirrorAxis] = 'N';
+    grid[g][mirrorAxis] = 'L';
+
+    // 两人的距离：从镜廊另一端能提前看见震波怪。高线可隔岸
+    // 让小芽帮忙，低线要越过贴着水面扩散的震波。
+    grid[g - 2].fillRange(60, 66, 'D');
+    grid[g - 3][63] = 'H';
+    for (final x in [61, 63, 65, 69, 72, 83, 87]) {
+      _coin(grid, x, g);
+    }
+    grid[g][78] = 'J';
+    _gap(grid, 90, 1);
+    _coin(grid, 90, g - 2);
+    grid[g - 3].fillRange(95, 97, 'O');
+    grid[g - 3].fillRange(100, 103, 'X');
+    grid[g - 3].fillRange(105, 108, 'U');
+    grid[g - 4][106] = 'W';
+
+    // 未说的答案：上层将两半心形镜片连起来。收尾用小车越过
+    // 两道水隙，也可以单跳接易碎台，借最后一次摆渡落到旗前。
+    grid[g - 2].fillRange(110, 115, 'U');
+    grid[g - 3][112] = 'S';
+    grid[g - 6].fillRange(118, 123, 'U');
+    for (final side in [-1, 1]) {
+      for (final (dx, rise) in [(1, 10), (2, 9), (1, 8)]) {
+        _coin(grid, 120 + dx * side, g - rise);
+      }
+    }
+    _coin(grid, 120, g - 9);
+    _coin(grid, 120, g - 7);
+    grid[g][136] = 'Y';
+    grid[g - 2].fillRange(146, 149, 'U');
+    grid[g - 3][147] = 'V';
+    _gap(grid, 154, 2);
+    _gap(grid, 163, 2);
+    grid[g - 2].fillRange(157, 161, 'X');
+    grid[g - 4].fillRange(160, 165, 'O');
+    for (var x = 98; x < 129; x += 6) {
+      _coin(grid, x, g);
+    }
+    for (final x in [95, 131, 141, 146, 151, 168, 171]) {
+      _coin(grid, x, g);
+    }
+    for (final x in [154, 155, 163, 164]) {
+      _coin(grid, x, g - 2);
+    }
+  }
+
   static void _worldMint(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 0: // 回声入口 — 前奏：迷雾缭绕，神秘入场
-        _platform(g, 6, ground - 2, 4);
-        _coin(g, 7, ground - 3);
-        _coin(g, 8, ground - 3);
-        _platform(g, 16, ground - 3, 3);
-        _put(g, 17, ground - 3, '?');
-        _platform(g, 28, ground - 1, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 29 + i, ground - 2);
-        }
-        _enemy(g, 38, ground);
-        _platform(g, 46, ground - 2, 4);
-        _coin(g, 47, ground - 3);
-        _coin(g, 48, ground - 3);
-        _platform(g, 58, ground - 3, 3);
-        _coin(g, 59, ground - 4);
-        _put(g, 66, ground, 'S');
-        _platform(g, 74, ground - 2, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 75 + i, ground - 3);
-        }
-        _enemy(g, 84, ground);
-        _platform(g, 92, ground - 1, 4);
-        _coin(g, 93, ground - 2);
-        _platform(g, 104, ground - 3, 3);
-        _put(g, 105, ground - 3, '?');
-        _platform(g, 116, ground - 2, 4);
-        _coin(g, 117, ground - 3);
-        _coin(g, 118, ground - 3);
-        _platform(g, 130, ground - 1, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 131 + i, ground - 2);
-        }
-        _put(g, 140, ground, 'S');
-        _platform(g, 148, ground - 3, 3);
-        _coin(g, 149, ground - 4);
-        _platform(g, 160, ground - 2, 4);
-        _coin(g, 161, ground - 3);
       case 1: // 问号喷泉 — 主歌A：问号意象，谜箱多
         _platform(g, 6, ground - 1, 3);
         _put(g, 7, ground - 1, '?');

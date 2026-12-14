@@ -285,6 +285,10 @@ class LevelScenes {
       banned.fillRange(37, 71, true);
       // 灯关的震波靠起跳躲避，两边都不能在玩家的跳跃弧线上补砖。
       banned.fillRange(116, 133, true);
+    } else if (world == 2 && level == 0) {
+      // 镜廊要保留三次渡台和两次贴水短跳的净空，震波后留出落脚点。
+      banned.fillRange(8, 53, true);
+      banned.fillRange(72, 86, true);
     } else if (world == 4 && level == 0) {
       // 从起跳标记到下车落地留整段净空，随机砖不能截断两层之间的跳跃。
       banned.fillRange(48, 101, true);
