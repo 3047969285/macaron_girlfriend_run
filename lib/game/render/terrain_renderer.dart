@@ -1,3 +1,4 @@
+import 'package:macaron_girlfriend_run/game/render/dawn_beacon_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_slip_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_silver_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_dike_art.dart';
@@ -512,6 +513,9 @@ class TerrainRenderer extends PositionComponent {
     }
     if (worldIndex == 3 && sceneSeed == GameConstants.sceneSeedFor(3, 6)) {
       QuietCometArt.drawRidge(canvas, groundY - GameConstants.tileSize);
+    }
+    if (worldIndex == 4 && sceneSeed == GameConstants.sceneSeedFor(4, 7)) {
+      DawnBeaconArt.drawTower(canvas, groundY - GameConstants.tileSize);
     }
   }
 

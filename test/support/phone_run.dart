@@ -131,13 +131,17 @@ class PhoneRun {
     game.update(1 / hz);
   }
 
-  Future<void> coast(double seconds, {bool duck = false}) async {
+  Future<void> coast(
+    double seconds, {
+    bool duck = false,
+    bool jump = false,
+  }) async {
     await _wheel.moveTo(_origin);
     expect(game.rightPressed, isFalse);
     expect(game.leftPressed, isFalse);
-    final brake = duck
+    final brake = duck || jump
         ? await tester.startGesture(
-            tester.getCenter(find.text('蹲').hitTestable()),
+            tester.getCenter(find.text(jump ? '跳' : '蹲').hitTestable()),
           )
         : null;
     for (var i = 0; i < (seconds * hz).round(); i++) {

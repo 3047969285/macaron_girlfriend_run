@@ -1,3 +1,4 @@
+import 'package:macaron_girlfriend_run/data/dawn_beacon_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_slip_course.dart';
 import 'package:macaron_girlfriend_run/data/silent_tunnel.dart';
 import 'package:macaron_girlfriend_run/data/white_silver_course.dart';
@@ -378,7 +379,7 @@ class LevelCatalog {
       // 留出风铃阶长跳的净空，不生成撞上纸鹊台的天空岛。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
-    if (world == 4 && level <= 6) {
+    if (world == 4 && level <= 7) {
       // 手作清晨关只补高处净空，保留完整肖像与起跳空间，不插入程序生成的弹簧岛。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
@@ -658,6 +659,11 @@ class LevelCatalog {
 
     if (world == 4 && level == 2) {
       DawnTideCourse.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 4 && level == 7) {
+      DawnBeaconCourse.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -3755,72 +3761,6 @@ class LevelCatalog {
         _platform(g, 224, ground - 2, 5);
         for (var i = 0; i < 3; i++) {
           _coin(g, 225 + i, ground - 3);
-        }
-      case 7: // 灯塔之桥 — 桥段：灯塔指引
-        _platform(g, 6, ground - 2, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 7 + i, ground - 3);
-        }
-        _put(g, 10, ground - 2, '?');
-        _enemy(g, 18, ground);
-        _gap(g, 24, 2);
-        _platform(g, 30, ground - 4, 3);
-        _put(g, 31, ground - 4, 'M');
-        _put(g, 38, ground, 'S');
-        _platform(g, 44, ground - 3, 5);
-        _coin(g, 45, ground - 4);
-        _coin(g, 46, ground - 4);
-        _coin(g, 47, ground - 4);
-        _gap(g, 54, 3);
-        _enemy(g, 62, ground);
-        _platform(g, 68, ground - 2, 4);
-        _put(g, 70, ground - 2, '?');
-        _platform(g, 80, ground - 4, 3);
-        _put(g, 81, ground - 5, 'H');
-        _put(g, 88, ground, 'S');
-        _gap(g, 94, 2);
-        _platform(g, 100, ground - 3, 5);
-        for (var i = 0; i < 5; i++) {
-          _coin(g, 100 + i, ground - 4);
-        }
-        _enemy(g, 112, ground);
-        _platform(g, 118, ground - 1, 4);
-        _coin(g, 119, ground - 2);
-        _gap(g, 128, 3);
-        _put(g, 136, ground, 'S');
-        _platform(g, 142, ground - 4, 3);
-        _put(g, 143, ground - 4, 'M');
-        _enemy(g, 152, ground);
-        _platform(g, 158, ground - 2, 5);
-        _coin(g, 159, ground - 3);
-        _coin(g, 160, ground - 3);
-        _gap(g, 170, 2);
-        _platform(g, 176, ground - 3, 4);
-        _put(g, 178, ground - 3, '?');
-        _coin(g, 178, ground - 4);
-        _enemy(g, 188, ground);
-        _put(g, 194, ground, 'S');
-        _platform(g, 200, ground - 4, 3);
-        _coin(g, 201, ground - 5);
-        _coin(g, 202, ground - 5);
-        _gap(g, 210, 3);
-        _platform(g, 216, ground - 2, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 217 + i, ground - 3);
-        }
-        _enemy(g, 228, ground);
-        _platform(g, 234, ground - 3, 3);
-        _coin(g, 235, ground - 4);
-        _put(g, 244, ground, 'S');
-        _platform(g, 250, ground - 4, 3);
-        _put(g, 251, ground - 5, 'H');
-        _platform(g, 262, ground - 1, 4);
-        _coin(g, 263, ground - 2);
-        _coin(g, 264, ground - 2);
-        _gap(g, 274, 2);
-        _platform(g, 280, ground - 2, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 281 + i, ground - 3);
         }
       case 8: // 金色沙堡 — 副歌C：沙堡意象
         _platform(g, 6, ground - 1, 4);

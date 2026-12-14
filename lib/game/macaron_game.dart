@@ -903,6 +903,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.superman, 89, 8),
         (BonusKind.plane, 195, 5),
       ],
+      (4, 7) => const [
+        (BonusKind.gum, 10, 2),
+        (BonusKind.superman, 141, 7),
+        (BonusKind.plane, 226, 6),
+      ],
       (4, 6) => const [
         (BonusKind.gum, 8, 3),
         (BonusKind.superman, 151, 7),
@@ -1625,6 +1630,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       return player.position.x >= SuyanLightBridge.balcony.left * GameConstants.tileSize
           ? '松开跳，落到小台'
           : '按住跳，沿灯绳向前';
+    }
+    if (worldIndex == 4 && levelIndex == 7 && player.x >= 55 * GameConstants.tileSize &&
+        player.x < 72 * GameConstants.tileSize) {
+      return player.y < (level.height - 5) * GameConstants.tileSize
+          ? '向右落到桥上'
+          : '对准灯光，停住再向上跳';
     }
     if (!player.visuallyGrounded) return null;
     final dir = player.facingRight ? 1 : -1;

@@ -1,3 +1,4 @@
+import 'package:macaron_girlfriend_run/data/dawn_beacon_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_slip_course.dart';
 import 'package:macaron_girlfriend_run/data/silent_tunnel.dart';
 import 'package:macaron_girlfriend_run/data/white_silver_course.dart';
@@ -377,6 +378,10 @@ class LevelScenes {
       banned.fillRange(156, 171, true);
       banned.fillRange(178, 189, true);
       banned.fillRange(220, 229, true);
+    } else if (world == 4 && level == 7) {
+      for (final (from, to) in DawnBeaconCourse.clearSections) {
+        banned.fillRange(from, to, true);
+      }
     } else if (world == 4 && level == 6) {
       for (final (from, to) in DawnSlipCourse.clearSections) {
         banned.fillRange(from, to, true);
