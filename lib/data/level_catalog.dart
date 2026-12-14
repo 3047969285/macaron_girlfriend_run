@@ -269,8 +269,10 @@ class LevelCatalog {
   /// 通向一座空中岛屿（糖果弧线、生命心、能量马卡龙，岛上形状随世界不同）。
   /// 地面关卡本身一格都不动，只是整体下移 [skyRows] 行；找不到空地时不加。
   static List<String> _addSkyLayer(List<String> rows, int world, int level) {
-    if (level == GameConstants.levelsPerWorld - 1) {
-      return rows; // Boss 关保持原样
+    if ((world == 0 && level == 0) ||
+        level == GameConstants.levelsPerWorld - 1) {
+      // 首关的矮台岔路留在同一视野，不再插入高空弹簧岛。
+      return rows;
     }
     final height = rows.length;
     final width = rows.first.length;
@@ -444,6 +446,12 @@ class LevelCatalog {
     for (var x = width - 5; x < width; x++) {
       grid[height - 1][x] = '#';
       grid[height - 2][x] = '#';
+    }
+
+    if (world == 0 && level == 0) {
+      _buildFirstLoveOpening(grid);
+      _placeStagePlatforms(grid, world, level);
+      return [for (final row in grid) row.join()];
     }
 
     // 中段检查点
@@ -1878,44 +1886,76 @@ class LevelCatalog {
     }
   }
 
+  /// 素颜首章：旧街试跑、雨中的屋顶岔路、舞池的跳台，最后再回到平路。
+  /// 继续沿用关卡坐标、奖励、敌人巡逻与跳跃规则。
+  static void _buildFirstLoveOpening(List<List<String>> grid) {
+    final g = grid.length - 3;
+    for (final x in [
+      7,
+      10,
+      13,
+      31,
+      34,
+      39,
+      47,
+      49,
+      56,
+      61,
+      64,
+      75,
+      77,
+      106,
+      109,
+      114,
+      120,
+      125,
+      128,
+      131,
+      134,
+    ]) {
+      _coin(grid, x, g);
+    }
+    for (final x in [29, 58, 80, 104, 122]) {
+      grid[g][x] = 'K';
+    }
+
+    // 安静的旧街：先走到开阔的三连台练手，两个入口都没有敌人。
+    _gap(grid, 37, 1);
+    _coin(grid, 37, g - 2);
+
+    // 雨中逛街：屋下蹲行拿两颗心意，或提前跳上檐台拿大心。
+    // 五格宽的单向台可从下方直接跳上，与屋顶齐平，最后落到同一检查点。
+    for (var x = 41; x <= 45; x++) {
+      grid[g - 2][x] = 'U';
+    }
+    for (var x = 46; x <= 50; x++) {
+      grid[g - 2][x] = 'D';
+    }
+    _platform(grid, 52, g - 3, 4);
+    _coin(grid, 44, g - 3);
+    _coin(grid, 48, g - 3);
+    grid[g - 4][54] = 'H';
+
+    // 两次遭遇相隔一整段街道：普通巡路和舞池后蓄势的弹跳怪。
+    grid[g][68] = 'E';
+    _platform(grid, 83, g - 3, 3);
+    grid[g - 2][87] = grid[g - 2][88] = 'O';
+    _platform(grid, 90, g - 3, 4);
+    for (final (x, row) in [(84, g - 4), (87, g - 3), (91, g - 4)]) {
+      _coin(grid, x, row);
+    }
+    grid[g][96] = 'G';
+    _coin(grid, 100, g - 3);
+
+    // 回望段用第二次较宽的跳跃收尾，落地后不再布怪或强制道具。
+    _gap(grid, 117, 2);
+    _coin(grid, 117, g - 2);
+    _coin(grid, 118, g - 2);
+  }
+
   static void _worldCreamMeadow(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 0: // 晨雾小径 — 前奏：轻柔入场，几乎没有威胁
-        _platform(g, 6, ground - 1, 4);
-        _coin(g, 7, ground - 2);
-        _coin(g, 8, ground - 2);
-        _put(g, 10, ground - 1, '?');
-        _platform(g, 16, ground - 2, 5);
-        for (var i = 0; i < 5; i++) {
-          _coin(g, 16 + i, ground - 3);
-        }
-        _platform(g, 28, ground - 1, 3);
-        _coin(g, 29, ground - 2);
-        _platform(g, 38, ground - 3, 4);
-        _coin(g, 39, ground - 4);
-        _coin(g, 40, ground - 4);
-        _put(g, 41, ground - 3, '?');
-        _platform(g, 50, ground - 2, 3);
-        _coin(g, 51, ground - 3);
-        _platform(g, 62, ground - 1, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 63 + i, ground - 2);
-        }
-        _enemy(g, 70, ground);
-        _platform(g, 78, ground - 2, 4);
-        _coin(g, 79, ground - 3);
-        _coin(g, 80, ground - 3);
-        _platform(g, 90, ground - 3, 3);
-        _put(g, 91, ground - 3, '?');
-        _platform(g, 100, ground - 1, 4);
-        _coin(g, 101, ground - 2);
-        _coin(g, 102, ground - 2);
-        _put(g, 110, ground, 'S');
-        _platform(g, 118, ground - 2, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 119 + i, ground - 3);
-        }
       case 1: // 清水湾 — 主歌A：节奏舒缓，引入小怪
         _platform(g, 6, ground - 1, 3);
         _coin(g, 7, ground - 2);

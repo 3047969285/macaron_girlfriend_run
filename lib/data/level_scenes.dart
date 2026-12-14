@@ -277,6 +277,10 @@ class LevelScenes {
     final g = grid.length - 3;
     final w = grid.first.length;
     final banned = List.filled(w, false);
+    if (world == 0 && level == 0) {
+      // 留出首关屋顶的起跳、抬脚和落回街道的完整空间。
+      banned.fillRange(40, 58, true);
+    }
     for (var r = 0; r < g; r++) {
       for (var c = 0; c < w; c++) {
         if (grid[r][c] == 'S') {

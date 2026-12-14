@@ -334,6 +334,9 @@ class TerrainRenderer extends PositionComponent {
 
   void _drawTerrain(Canvas canvas) {
     _drawLyricLandmarks(canvas);
+    if (worldIndex == 0 && sceneSeed == GameConstants.sceneSeedFor(0, 0)) {
+      _drawFirstLoveOpening(canvas);
+    }
     final rows = <(double, bool, bool), List<Rect>>{};
     for (final tile in solids) {
       (rows[(tile.rect.top, tile.isGround, tile.isDuckCeiling)] ??= []).add(
@@ -361,6 +364,117 @@ class TerrainRenderer extends PositionComponent {
         }
       }
       drawSpan();
+    }
+  }
+
+  /// 素颜首关的路标和背景。沿用同一个静态 Picture，既不参与碰撞也不增加逐帧绘制。
+  void _drawFirstLoveOpening(Canvas canvas) {
+    const tile = GameConstants.tileSize;
+    final floor = groundY - tile;
+    final trim = Paint()
+      ..color = const Color(0x9c6b4e64)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    final amber = Paint()..color = const Color(0x67f9cead);
+
+    // 开头是安静的摇椅和路灯；没有机关或判定。
+    canvas.save();
+    canvas.translate(8.5 * tile, floor);
+    canvas.drawPath(
+      Path()
+        ..moveTo(-44, -7)
+        ..quadraticBezierTo(0, 15, 39, -8)
+        ..moveTo(-24, -3)
+        ..lineTo(-36, -70)
+        ..lineTo(-25, -70)
+        ..lineTo(-14, -42)
+        ..lineTo(19, -42)
+        ..lineTo(14, -3)
+        ..moveTo(-26, -32)
+        ..lineTo(25, -32),
+      trim,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(71, 0)
+        ..lineTo(71, -99)
+        ..quadraticBezierTo(71, -123, 98, -119),
+      trim,
+    );
+    canvas.drawOval(const Rect.fromLTWH(84, -121, 29, 13), amber);
+    canvas.restore();
+
+    // 淡灰紫雨线留在背景里，地面缺口、檐台和实体仍保持高对比。
+    final rain = Paint()
+      ..color = const Color(0x5f8597bd)
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < 24; i++) {
+      final x = 33 * tile + 47.0 * i;
+      final y = floor - 101 - ((i * 43) % 115);
+      canvas.drawLine(Offset(x, y), Offset(x - 13, y + 26), rain);
+      if (i.isEven) {
+        canvas.drawLine(Offset(x + 16, y + 50), Offset(x + 9, y + 65), rain);
+      }
+    }
+
+    // 金粉色舞池灯和地面反光只标记这组跳台的轮廓。
+    final beam = Paint()..color = const Color(0x22f2b293);
+    for (final col in [83, 90, 97]) {
+      final x = (col + .5) * tile;
+      final y = floor - 270;
+      canvas.drawPath(
+        Path()
+          ..moveTo(x - 7, y)
+          ..lineTo(x - 65, floor - 5)
+          ..lineTo(x + 65, floor - 5)
+          ..lineTo(x + 7, y)
+          ..close(),
+        beam,
+      );
+      canvas.drawLine(Offset(x - 16, y), Offset(x + 16, y), trim);
+      canvas.drawCircle(Offset(x, y + 6), 9, amber);
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(x, floor - 4), width: 106, height: 13),
+        amber,
+      );
+    }
+
+    // 路标在分岔前给动作提示，在分岔后把视线引回同一个检查点。
+    for (final (column, height, title, hint) in [
+      (13, 181, '旧日街道', '先走，再轻轻跳'),
+      (42, 225, '雨中逛街', '上台绕过 · 下方蹲行'),
+      (56, 173, '两路相接', '向右回到路面'),
+      (81, 184, '舞池灯下', '可走地面，也可踩移动台'),
+      (110, 170, '回头一看', '跳过缺口，终点就在前面'),
+    ]) {
+      final center = Offset((column + .5) * tile, floor - height);
+      final badge = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: center, width: 245, height: 58),
+        const Radius.circular(13),
+      );
+      canvas.drawRRect(badge, Paint()..color = const Color(0xf34b3349));
+      canvas.drawRRect(
+        badge.deflate(3),
+        trim
+          ..color = const Color(0x92eeccbd)
+          ..strokeWidth = 1.35,
+      );
+      _songText(
+        canvas,
+        title,
+        center.translate(0, -11),
+        22,
+        const Color(0xfffff3e7),
+      );
+      _songText(
+        canvas,
+        hint,
+        center.translate(0, 13),
+        17,
+        const Color(0xfff9d6c8),
+      );
     }
   }
 

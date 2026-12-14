@@ -97,7 +97,9 @@ void main() {
   ) async {
     final game = await _boot(tester, 0, 0);
     final platform = game.stagePlatforms.singleWhere(
-      (item) => item.kind == StagePlatformKind.oneWay,
+      (item) =>
+          item.kind == StagePlatformKind.oneWay &&
+          item.position.x < 30 * GameConstants.tileSize,
     );
     game.player
       ..position.setValues(platform.rect.center.dx, platform.rect.top - 4)
