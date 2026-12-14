@@ -1,5 +1,7 @@
 import 'package:macaron_girlfriend_run/game/render/dawn_crown_art.dart';
 import 'package:macaron_girlfriend_run/data/dawn_crown_course.dart';
+import 'package:macaron_girlfriend_run/data/white_snow_course.dart';
+import 'package:macaron_girlfriend_run/game/render/white_snow_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_sand_art.dart';
 import 'package:macaron_girlfriend_run/data/white_meadow_course.dart';
 import 'package:macaron_girlfriend_run/game/render/white_hoop_art.dart';
@@ -224,6 +226,8 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   StagePlatform? _sandRoof;
   StagePlatform? _crownLedge;
   bool _onCrownLedge = false;
+  StagePlatform? _snowBellBridge;
+  SoftEnemy? _snowFalcon;
   SilverLiftPair? _silverLifts;
   WhiteHoopRide? _hoopRide;
   GoalFlag? goal;
@@ -547,6 +551,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
             break;
           case 'A':
             _addEnemy(px, py, tile, EnemyKind.swooper);
+            if (worldIndex == 1 && levelIndex == 9 &&
+                x == WhiteSnowCourse.falconColumn) {
+              _snowFalcon = enemies.last;
+            }
             break;
           case 'L':
             _addEnemy(px, py, tile, EnemyKind.shell);
@@ -967,6 +975,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.superman, 131, 4),
         (BonusKind.plane, 145, 3),
       ],
+      (1, 9) => const [
+        (BonusKind.gum, 10, 2),
+        (BonusKind.superman, 154, 6),
+        (BonusKind.plane, 234, 6),
+      ],
       (1, 8) => const [
         (BonusKind.gum, 11, 2),
         (BonusKind.superman, 130, 6),
@@ -1242,8 +1255,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         levelIndex == 9 &&
         kind == EnemyKind.walker &&
         NamelessTower.steps.any((step) => px == step.col * tile);
+    final snowFalcon = worldIndex == 1 && levelIndex == 9 &&
+        kind == EnemyKind.swooper && px == WhiteSnowCourse.falconColumn * tile;
     final (patrolLeftX, patrolRightX) = towerBouncer
         ? (px + tile / 2, px + tile / 2)
+        : snowFalcon
+        ? (69.3 * tile, 71.0 * tile)
         : whispers
         ? (px + .1 * tile, px + .87 * tile)
         : suspended || mazeWeight || flowerWatch
@@ -1265,11 +1282,23 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           fx.enemySkill(at, skillKind);
           AudioService.instance.enemySkill();
         },
+        onSwoopLand: snowFalcon ? _ringSnowBell : null,
+        canSwoopAt: snowFalcon ? (x) => WhiteSnowCourse.onBell(x / tile) : null,
         onShoot: towerBouncer ? null : _spawnEnemyShot,
         onLayTrap: _spawnEnemyTrap,
         onShockwave: _spawnEnemyShockwaves,
       ),
     );
+  }
+
+  void _ringSnowBell(Vector2 landing, double target) {
+    const tile = GameConstants.tileSize;
+    if (_snowBellBridge case final bridge?
+        when !bridge.solid && WhiteSnowCourse.hitsBell(landing.x / tile, target / tile)) {
+      bridge.solid = true;
+      AudioService.instance.coin();
+      fx.powerUp(landing);
+    }
   }
 
   void _spawnEnemyShot(Vector2 at, double direction) {
@@ -2022,6 +2051,13 @@ class MacaronGame extends FlameGame with VisualFramePacing {
               player.y < (level.height - 4) * tile
           ? '往左跳，落在红台上'
           : '走下层，或从右边上台';
+    }
+    if (_snowBellBridge case final bridge? when col >= 54 && col < 80) {
+      if (bridge.solid) return '雪桥开了，往右跳';
+      if (_snowFalcon?.isTelegraphing == true) return '它要飞来了，快跳开';
+      return player.y <= (level.height - 4) * tile
+          ? '在雪铃边等它飞来'
+          : '走下层，或上台去雪铃';
     }
     if (_sandRoof case final roof? when col >= 49 && col < 73) {
       if (!roof.solid && player.y < (level.height - 5) * tile) return '取心后向右跳出';
@@ -3044,6 +3080,8 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         final silver = worldIndex == 1 && levelIndex == 6 && marker == 'i';
         final crownLedge = worldIndex == 4 &&
             levelIndex == 9 && marker == DawnCrownCourse.marker;
+        final snowBridge = worldIndex == 1 &&
+            levelIndex == 9 && marker == WhiteSnowCourse.marker;
         final sandRoof = worldIndex == 4 && levelIndex == 8 && marker == 'l';
         final seaSlide = worldIndex == 4 && levelIndex == 6 && marker == 'j';
         final hoop = worldIndex == 1 && levelIndex == 7 && marker == 'k';
@@ -3052,7 +3090,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         final petalLeaf = petal != null && marker == 'p';
         final wayfinderDeck = _wayfinder != null && marker == LostWayfinder.pathMarker;
         final cometTrack = _cometStride != null && marker == QuietComet.marker;
-        if (!crownLedge && !sandRoof && !wayfinderDeck && !hoop && !silver &&
+        if (!crownLedge && !snowBridge && !sandRoof && !wayfinderDeck && !hoop && !silver &&
             !cometTrack &&
             !seaSlide &&
             !mirrorSpan &&
@@ -3137,6 +3175,20 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           );
           _crownLedge = ledge;
           stagePlatforms.add(ledge);
+          continue;
+        }
+        if (snowBridge) {
+          late final StagePlatform bridge;
+          bridge = StagePlatform(
+            position: Vector2(start * tile, y * tile),
+            tiles: x - start,
+            kind: StagePlatformKind.oneWay,
+            paintSurface: (canvas, size) =>
+                WhiteSnowArt.drawBridge(canvas, size, bridge.solid),
+          );
+          bridge.solid = false;
+          _snowBellBridge = bridge;
+          stagePlatforms.add(bridge);
           continue;
         }
         if (sandRoof) {

@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/data/dawn_crown_course.dart';
+import 'package:macaron_girlfriend_run/data/white_snow_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_sand_course.dart';
 import 'package:macaron_girlfriend_run/data/white_meadow_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_beacon_course.dart';
@@ -361,7 +362,7 @@ class LevelCatalog {
       // 清水湾的二段跳起弧较高，只补净空，别在两张相片台之间另加阶梯。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
-    if (world == 1 && level >= 1 && level <= 8) {
+    if (world == 1 && level >= 1 && level <= 9) {
       // 手作白马中段只补上方净空，避免程序岛挤进已验证的起跳弧。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
@@ -782,6 +783,11 @@ class LevelCatalog {
 
     if (world == 1 && level == 2) {
       WhiteReinPasture.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 1 && level == 9) {
+      WhiteSnowCourse.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -2736,74 +2742,6 @@ class LevelCatalog {
   static void _worldStrawberry(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 9: // 踏雪之巅 — 高潮：最难，踏雪意象
-        _platform(g, 6, ground - 3, 4);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 7 + i, ground - 4);
-        }
-        _put(g, 6, ground - 3, '?');
-        _gap(g, 14, 3);
-        _enemy(g, 22, ground);
-        _platform(g, 28, ground - 4, 3);
-        _put(g, 29, ground - 4, 'M');
-        _coin(g, 29, ground - 5);
-        _put(g, 36, ground, 'S');
-        _gap(g, 42, 2);
-        _platform(g, 48, ground - 3, 5);
-        for (var i = 0; i < 5; i++) {
-          _coin(g, 48 + i, ground - 4);
-        }
-        _enemy(g, 58, ground);
-        _gap(g, 64, 3);
-        _platform(g, 70, ground - 2, 4);
-        _put(g, 72, ground - 2, '?');
-        _enemy(g, 80, ground);
-        _put(g, 86, ground, 'S');
-        _platform(g, 92, ground - 4, 3);
-        _put(g, 93, ground - 5, 'H');
-        _gap(g, 100, 3);
-        _platform(g, 106, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 107 + i, ground - 4);
-        }
-        _put(g, 110, ground - 3, '?');
-        _enemy(g, 118, ground);
-        _gap(g, 124, 2);
-        _platform(g, 130, ground - 4, 3);
-        _put(g, 131, ground - 4, 'M');
-        _put(g, 138, ground, 'S');
-        _gap(g, 144, 3);
-        _platform(g, 150, ground - 3, 4);
-        _coin(g, 151, ground - 4);
-        _coin(g, 152, ground - 4);
-        _enemy(g, 160, ground);
-        _platform(g, 166, ground - 2, 5);
-        _put(g, 168, ground - 2, '?');
-        _gap(g, 176, 2);
-        _put(g, 184, ground, 'S');
-        _platform(g, 190, ground - 4, 3);
-        _coin(g, 191, ground - 5);
-        _coin(g, 192, ground - 5);
-        _enemy(g, 200, ground);
-        _gap(g, 206, 3);
-        _platform(g, 212, ground - 3, 5);
-        for (var i = 0; i < 5; i++) {
-          _coin(g, 212 + i, ground - 4);
-        }
-        _platform(g, 224, ground - 2, 4);
-        _enemy(g, 232, ground);
-        _gap(g, 238, 2);
-        _put(g, 244, ground, 'S');
-        _platform(g, 250, ground - 4, 3);
-        _put(g, 251, ground - 5, 'H');
-        _platform(g, 262, ground - 3, 4);
-        _coin(g, 263, ground - 4);
-        _coin(g, 264, ground - 4);
-        _enemy(g, 274, ground);
-        _platform(g, 280, ground - 2, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 281 + i, ground - 3);
-        }
       case 10: // 白马城堡 — Boss战
         _platform(g, 6, ground - 2, 4);
         _coin(g, 7, ground - 3);

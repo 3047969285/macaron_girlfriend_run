@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/game/render/dawn_crown_art.dart';
+import 'package:macaron_girlfriend_run/game/render/white_snow_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_sand_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_meadow_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_beacon_art.dart';
@@ -321,6 +322,8 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
     this.onSkillCue,
     this.onShoot,
     this.onLayTrap,
+    this.onSwoopLand,
+    this.canSwoopAt,
     this.onShockwave,
     EnemyKind kind = EnemyKind.walker,
   }) : kind = kind,
@@ -378,6 +381,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   late final _sunVisitor = DawnSunArt.applies(worldIndex, levelIndex, kind);
   late final _dawnHarbor = DawnTideArt.applies(worldIndex, levelIndex, kind);
   late final _saddleVisitor = WhiteSaddleArt.applies(worldIndex, levelIndex, kind);
+  bool get _snowSpirit => worldIndex == 1 && levelIndex == 9;
   bool get _meadowVisitor => worldIndex == 1 && levelIndex == 8;
   bool get _hoopVisitor => worldIndex == 1 && levelIndex == 7;
   bool get _silverVisitor => worldIndex == 1 && levelIndex == 6;
@@ -492,6 +496,8 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   bool _justLanded = true;
   bool _pouncing = false;
   bool _popperAirborne = false;
+  final void Function(Vector2 landing, double target)? onSwoopLand;
+  final bool Function(double x)? canSwoopAt;
   double _swoopTimer = 0;
   double _swoopRecoveryTimer = 0;
   double _swoopTargetX = 0;
@@ -672,6 +678,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
         position.y = _baseY;
         _swoopTimer = 0;
         _swoopRecoveryTimer = _swoopRecoveryDuration;
+        onSwoopLand?.call(position, _swoopTargetX);
       }
       return;
     }
@@ -722,7 +729,8 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
           distance >= 80 &&
               distance <= GameConstants.enemySkillRangeFor(difficulty, kind),
         EnemyKind.swooper =>
-          distance >= 90 &&
+          (canSwoopAt?.call(tx) ?? true) &&
+              distance >= 90 &&
               distance <= GameConstants.enemySkillRangeFor(difficulty, kind),
         EnemyKind.shell =>
           distance >= 70 &&
@@ -863,6 +871,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
             _silverVisitor ||
             _hoopVisitor ||
             _meadowVisitor ||
+            _snowSpirit ||
             _saddleVisitor ||
             _lostCourier ||
             _cloudMouse ||
@@ -1554,6 +1563,12 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
         phase: _wobble,
         distance: _walkDistance,
         warned: _warningTimer > 0,
+      );
+      return;
+    }
+    if (_snowSpirit) {
+      WhiteSnowArt.drawSpirit(
+        canvas, kind, size.toSize(), _wobble, _warningTimer > 0,
       );
       return;
     }

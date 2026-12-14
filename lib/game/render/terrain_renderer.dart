@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/game/render/dawn_crown_art.dart';
+import 'package:macaron_girlfriend_run/game/render/white_snow_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_sand_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_meadow_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_beacon_art.dart';
@@ -439,6 +440,9 @@ class TerrainRenderer extends PositionComponent {
     }
     if (worldIndex == 4 && sceneSeed == GameConstants.sceneSeedFor(4, 9)) {
       DawnCrownArt.drawTerrace(canvas, groundY - GameConstants.tileSize);
+    }
+    if (worldIndex == 1 && sceneSeed == GameConstants.sceneSeedFor(1, 9)) {
+      WhiteSnowArt.drawAscent(canvas, groundY - GameConstants.tileSize);
     }
     _drawLyricLandmarks(canvas);
     if (worldIndex == 0 && sceneSeed == GameConstants.sceneSeedFor(0, 0)) {
