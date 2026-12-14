@@ -22,6 +22,7 @@ class FpsBootstrap {
   }
 
   static Future<void> applyMode(int mode) async {
+    if (!isSupported) return;
     try {
       final modes = await FlutterDisplayMode.supported;
       if (modes.isEmpty) {

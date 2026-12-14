@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:macaron_girlfriend_run/data/audio_service.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
@@ -1131,13 +1132,13 @@ class HowToPlayPage extends StatelessWidget {
       title: '玩法说明',
       children: [
         _TipCard(
-          emoji: '🎯',
+          icon: Icons.flag_outlined,
           title: '本关目标',
           body: '限时内跑到旗杆通关。第 11 关是 Boss 关，需先踩扁大 Boss 才能摸旗。',
         ),
         SizedBox(height: 10),
         _TipCard(
-          emoji: '🕹️',
+          icon: Icons.sports_esports_outlined,
           title: '操作',
           body:
               '触控：${InputModeRules.touchLines.join(' · ')}\n'
@@ -1145,7 +1146,7 @@ class HowToPlayPage extends StatelessWidget {
         ),
         SizedBox(height: 10),
         _TipCard(
-          emoji: '🏳️',
+          icon: Icons.outlined_flag,
           title: '检查点与敌人',
           body:
               '蓝色小旗：摸到后本局复活点前移。\n'
@@ -1154,7 +1155,7 @@ class HowToPlayPage extends StatelessWidget {
         ),
         SizedBox(height: 10),
         _TipCard(
-          emoji: '❓',
+          icon: Icons.help_outline,
           title: '机关与商店',
           body:
               '顶「?」砖：糖 / 超级跳 / 积分糖特效。\n'
@@ -1163,7 +1164,7 @@ class HowToPlayPage extends StatelessWidget {
         ),
         SizedBox(height: 10),
         _TipCard(
-          emoji: '⭐',
+          icon: Icons.star_outline,
           title: '评分与生命',
           body:
               '通关 1 星；收集约 58% 以上 2 星；约 88% 且剩余 45 秒以上 3 星。\n开局 3 命，检查点只在本局有效。',
@@ -1174,13 +1175,9 @@ class HowToPlayPage extends StatelessWidget {
 }
 
 class _TipCard extends StatelessWidget {
-  const _TipCard({
-    required this.emoji,
-    required this.title,
-    required this.body,
-  });
+  const _TipCard({required this.icon, required this.title, required this.body});
 
-  final String emoji;
+  final IconData icon;
   final String title;
   final String body;
 
@@ -1206,7 +1203,7 @@ class _TipCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(emoji, style: const TextStyle(fontSize: 26)),
+          Icon(icon, size: 24, color: MacaronColors.rose),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -1509,6 +1506,7 @@ class AudioSliderRules {
 
 class _SettingsPageState extends State<SettingsPage> {
   late int fpsMode;
+  late int webFrameLimit;
   late PlayerRole role;
   late bool sound;
   late bool music;
@@ -1521,6 +1519,7 @@ class _SettingsPageState extends State<SettingsPage> {
   void initState() {
     super.initState();
     fpsMode = SaveService.instance.fpsMode;
+    webFrameLimit = SaveService.instance.webFrameLimit;
     role = SaveService.instance.playerRole;
     sound = SaveService.instance.soundEnabled;
     music = SaveService.instance.musicEnabled;
@@ -1654,7 +1653,36 @@ class _SettingsPageState extends State<SettingsPage> {
                 },
               ),
             ),
-            if (FpsBootstrap.isSupported) ...[
+            if (kIsWeb) ...[
+              _section('画面刷新率'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final option in const [
+                    (0, '自动'),
+                    (60, '60 帧上限'),
+                    (30, '30 帧省电'),
+                  ])
+                    ChoiceChip(
+                      label: Text(option.$2),
+                      selected: webFrameLimit == option.$1,
+                      selectedColor: MacaronColors.blush,
+                      onSelected: (selected) async {
+                        if (!selected) return;
+                        setState(() => webFrameLimit = option.$1);
+                        await SaveService.instance.setWebFrameLimit(option.$1);
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '实际帧率由设备和浏览器决定。上限只限制关卡画面重绘，不改变操作和游戏速度。',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 16),
+            ] else if (FpsBootstrap.isSupported) ...[
               _section('帧率'),
               Wrap(
                 spacing: 8,
@@ -1827,8 +1855,10 @@ class _SimplePage extends StatelessWidget {
                 padding: const EdgeInsets.all(20),
                 children: [
                   for (final c in children) ...[
-                    DefaultTextStyle(
+                    DefaultTextStyle.merge(
                       style: const TextStyle(
+                        fontFamily: MacaronColors.fontFamily,
+                        fontFamilyFallback: MacaronColors.fontFallback,
                         color: MacaronColors.cocoa,
                         height: 1.45,
                         fontSize: 14,

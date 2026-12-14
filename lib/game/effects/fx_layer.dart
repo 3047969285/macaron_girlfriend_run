@@ -630,6 +630,8 @@ class _FxLabel {
       text: TextSpan(
         text: text,
         style: TextStyle(
+          fontFamily: MacaronColors.fontFamily,
+          fontFamilyFallback: MacaronColors.fontFallback,
           fontSize: size,
           fontWeight: FontWeight.w900,
           color: color,

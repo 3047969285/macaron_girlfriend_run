@@ -60,6 +60,8 @@ class TerrainRenderer extends PositionComponent {
   final SongWorldTheme? songTheme;
 
   ui.Picture? _picture;
+  // 场景标题只随关卡变化；每帧复画字形，无需反复做字体匹配和排版。
+  final _sceneLabels = <(String, double, Color), TextPainter>{};
   late final List<Rect> _floorSpans = _makeFloorSpans();
   late final SongWorldTheme? _theme =
       songTheme ??
@@ -186,7 +188,10 @@ class TerrainRenderer extends PositionComponent {
           style: TextStyle(
             // 歌词直接用按需加载的完整子集，避免回退到引擎的 Noto 分片。
             fontFamily: MacaronColors.lyricFallbackFamily,
-            fontFamilyFallback: const ['NotoColorEmoji'],
+            fontFamilyFallback: const [
+              MacaronColors.fontFamily,
+              'NotoColorEmoji',
+            ],
             fontSize: 15,
             fontWeight: FontWeight.w700,
             color: const Color(0xFF352A32),
@@ -225,6 +230,10 @@ class TerrainRenderer extends PositionComponent {
   void onRemove() {
     _removed = true;
     _lyricPainter?.dispose();
+    for (final painter in _sceneLabels.values) {
+      painter.dispose();
+    }
+    _sceneLabels.clear();
     _picture?.dispose();
     _picture = null;
     _soilPaint.shader?.dispose();
@@ -1076,19 +1085,21 @@ class TerrainRenderer extends PositionComponent {
     double size,
     Color c,
   ) {
-    final tp = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
-          fontFamily: MacaronColors.fontFamily,
-          fontFamilyFallback: MacaronColors.fontFallback,
-          fontSize: size,
-          fontWeight: FontWeight.w900,
-          color: c,
+    final tp = _sceneLabels.putIfAbsent((text, size, c), () {
+      return TextPainter(
+        text: TextSpan(
+          text: text,
+          style: TextStyle(
+            fontFamily: MacaronColors.fontFamily,
+            fontFamilyFallback: MacaronColors.fontFallback,
+            fontSize: size,
+            fontWeight: FontWeight.w900,
+            color: c,
+          ),
         ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
+        textDirection: TextDirection.ltr,
+      )..layout();
+    });
     tp.paint(canvas, center - Offset(tp.width / 2, tp.height / 2));
   }
 

@@ -1599,6 +1599,8 @@ TextPainter _labelPainter(String text, double fontSize, Color color) {
       text: TextSpan(
         text: text,
         style: TextStyle(
+          fontFamily: MacaronColors.fontFamily,
+          fontFamilyFallback: MacaronColors.fontFallback,
           fontSize: fontSize,
           fontWeight: FontWeight.w900,
           color: color,

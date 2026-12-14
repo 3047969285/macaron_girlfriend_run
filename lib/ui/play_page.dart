@@ -158,6 +158,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     game = MacaronGame(
       focusCameraOnMobile: SaveService.instance.closeCamera,
       enableWiderMapCamera: true,
+      renderFrameLimit: kIsWeb ? SaveService.instance.webFrameLimit : 0,
       worldIndex: widget.worldIndex,
       levelIndex: widget.levelIndex,
       role: SaveService.instance.playerRole,

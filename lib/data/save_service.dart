@@ -100,6 +100,18 @@ class SaveService {
     await _prefs?.setInt(_keyFpsMode, mode.clamp(0, 3));
   }
 
+  static const _keyWebFrameLimit = 'web_frame_limit';
+
+  int get webFrameLimit =>
+      _normalizeWebFrameLimit(_prefs?.getInt(_keyWebFrameLimit) ?? 0);
+
+  Future<void> setWebFrameLimit(int value) async {
+    await _prefs?.setInt(_keyWebFrameLimit, _normalizeWebFrameLimit(value));
+  }
+
+  static int _normalizeWebFrameLimit(int value) =>
+      value == 30 || value == 60 ? value : 0;
+
   PlayerRole get playerRole {
     final v = _prefs?.getString(_keyRole);
     if (v == PlayerRole.boyfriend.name) {

@@ -17,6 +17,7 @@ import 'package:macaron_girlfriend_run/game/enemy_patrol.dart';
 import 'package:macaron_girlfriend_run/game/player/girlfriend_player.dart';
 import 'package:macaron_girlfriend_run/game/render/terrain_renderer.dart';
 import 'package:macaron_girlfriend_run/game/render/song_backdrop.dart';
+import 'package:macaron_girlfriend_run/game/visual_frame_pacing.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 
 /// 关卡结果
@@ -41,7 +42,7 @@ class LevelResult {
 }
 
 /// 马卡龙平台跳跃主游戏
-class MacaronGame extends FlameGame {
+class MacaronGame extends FlameGame with VisualFramePacing {
   MacaronGame({
     required this.worldIndex,
     required this.levelIndex,
@@ -49,6 +50,7 @@ class MacaronGame extends FlameGame {
     this.enableSyncedLyrics = false,
     this.focusCameraOnMobile = false,
     this.enableWiderMapCamera = false,
+    this.renderFrameLimit = 0,
     this.onHudChanged,
     this.onWin,
     this.onLoseLife,
@@ -62,6 +64,8 @@ class MacaronGame extends FlameGame {
   final bool enableSyncedLyrics;
   bool focusCameraOnMobile;
   final bool enableWiderMapCamera;
+  @override
+  final int renderFrameLimit;
 
   void setCloseCamera(bool value) {
     if (focusCameraOnMobile == value) return;
