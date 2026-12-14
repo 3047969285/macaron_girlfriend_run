@@ -1,7 +1,7 @@
 /// 《5点20AM》第四关「日出跳台」：副歌升起，沿温室的向日镜点亮晨光。
 abstract final class DawnSunCourse {
   /// 列坐标与镜线离地高度；中间一面必须把跳跃按得更久。
-  static const mirrors = [(60, 112.0), (77, 174.0), (93, 141.0)];
+  static const mirrors = [(60, 112.0), (77, 216.0), (93, 141.0)];
   static const mirrorHalfWidth = 61.0;
   static const completionSeconds = 3.0;
 

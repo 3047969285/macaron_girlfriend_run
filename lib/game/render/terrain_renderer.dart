@@ -23,6 +23,7 @@ import 'package:macaron_girlfriend_run/game/render/suyan_bay_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_slope_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_tide_art.dart';
+import 'package:macaron_girlfriend_run/game/render/dawn_sun_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_mane_cave_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_rein_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_horse_art.dart';
@@ -364,6 +365,9 @@ class TerrainRenderer extends PositionComponent {
         _edgeScenery,
         mapWidth,
       );
+    } else if (worldIndex == 4 &&
+        sceneSeed == GameConstants.sceneSeedFor(4, 3)) {
+      DawnSunArt.drawConservatory(canvas, groundY - GameConstants.tileSize);
     }
     if (worldIndex == 1 &&
         sceneSeed == GameConstants.sceneSeedFor(1, 1)) {

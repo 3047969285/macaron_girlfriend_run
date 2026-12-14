@@ -1,3 +1,5 @@
+import 'dart:ui' show Size;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:macaron_girlfriend_run/data/dawn_sun_course.dart';
 import 'package:macaron_girlfriend_run/data/enemy_kind.dart';
@@ -45,10 +47,17 @@ void main() {
     }
   });
 
-  for (final hz in [30, 60, 90, 120]) {
+  for (final (hz, viewport) in [
+    for (final hz in [30, 60, 90, 120]) (hz, const Size(844, 390)),
+    (60, const Size(390, 844)),
+    (120, const Size(390, 844)),
+    (60, const Size(667, 375)),
+  ]) {
     for (final light in [false, true]) {
-      testWidgets('日出跳台 ${light ? "跳亮三镜" : "沿街直跑"} $hz Hz', (tester) async {
-        final run = await PhoneRun.start(tester, 4, 3, hz);
+      testWidgets('日出跳台 ${light ? "跳亮三镜" : "沿街直跑"} $hz Hz $viewport', (
+        tester,
+      ) async {
+        final run = await PhoneRun.start(tester, 4, 3, hz, viewport: viewport);
         final game = run.game;
         final hero = game.player;
         final mirrors = game.world.children.whereType<DawnSunMirrors>().single;
@@ -78,6 +87,14 @@ void main() {
           await run.advance(59.1);
           await run.advance(65.7, jump: true, settle: .27);
           expect(mirrors.litCount, 1);
+          await run.advance(73.2);
+          expect(game.routeCue, '按住跳，高镜才会亮');
+          await run.advance(75.6);
+          // 短按走过第二面镜，仍是 1/3；回头再用长按补上。
+          await run.advance(75.92, jump: true);
+          await run.advance(79.8, settle: .4);
+          expect(mirrors.litCount, 1);
+          await run.advance(74.8, left: true, settle: .12);
           await run.advance(75.6);
           await run.advance(82.7, jump: true, settle: .27);
           expect(mirrors.litCount, 2);
