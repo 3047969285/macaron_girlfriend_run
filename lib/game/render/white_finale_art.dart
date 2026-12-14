@@ -63,6 +63,7 @@ abstract final class WhiteFinaleArt {
             Offset(x - width * .23, top + rise * .5),
             Offset(x + width * .31, floor),
             const [Color(0xf1604c61), Color(0xef534350), Color(0xea80717e)],
+            const [0, .42, 1],
           ),
       );
       _p.shader = null;
