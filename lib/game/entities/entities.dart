@@ -2,6 +2,7 @@ import 'package:macaron_girlfriend_run/game/render/white_mane_cave_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_alarm_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/reflection_fountain_art.dart';
+import 'package:macaron_girlfriend_run/game/render/mist_rail_art.dart';
 import 'package:macaron_girlfriend_run/game/render/reflection_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_bay_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_enemy_art.dart';
@@ -316,6 +317,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
     kind,
   );
 
+  late final _mistRailArt = MistRailArt.applies(worldIndex, levelIndex, kind);
   late final _fountainArt = ReflectionFountainArt.applies(
     worldIndex,
     levelIndex,
@@ -693,6 +695,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
             _dawnArt ||
             _reflectionArt ||
             _fountainArt ||
+            _mistRailArt ||
             _quietVisitor ||
             _quietStepVisitor ||
             _dawnWorkshop ||
@@ -975,6 +978,20 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
         warning: _warningTimer > 0,
         guarding: isGuarding,
         airborne: _popperAirborne,
+        hitPoints: hitPoints,
+      );
+      return;
+    }
+    if (_mistRailArt) {
+      MistRailArt.drawEnemy(
+        canvas,
+        kind: kind,
+        hitSize: size.toSize(),
+        distance: _walkDistance,
+        warning: _warningTimer > 0,
+        guarding: isGuarding,
+        airborne: _popperAirborne,
+        advancing: _chargeTimer > 0,
         hitPoints: hitPoints,
       );
       return;

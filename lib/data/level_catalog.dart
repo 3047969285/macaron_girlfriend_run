@@ -7,6 +7,7 @@ import 'package:macaron_girlfriend_run/data/level_names.dart';
 import 'package:macaron_girlfriend_run/data/level_scenes.dart';
 import 'package:macaron_girlfriend_run/data/lost_opening.dart';
 import 'package:macaron_girlfriend_run/data/lost_turn.dart';
+import 'package:macaron_girlfriend_run/data/mist_rail_course.dart';
 import 'package:macaron_girlfriend_run/data/reflection_fountain.dart';
 import 'package:macaron_girlfriend_run/data/quiet_cloud.dart';
 import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
@@ -307,8 +308,8 @@ class LevelCatalog {
       // 手作分岔已有完整上层路线，不能再向中间插入随机弹簧岛。
       return rows;
     }
-    if (world == 2 && level <= 1) {
-      // 手作双塔和问号喷泉只加抬头空间，不插入程序生成的天空岛。
+    if (world == 2 && level <= 2) {
+      // 手作双塔、问号喷泉和雾轨只加抬头空间，不插入程序生成的天空岛。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
     final height = rows.length;
@@ -508,6 +509,11 @@ class LevelCatalog {
 
     if (world == 2 && level == 1) {
       ReflectionFountain.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 2 && level == 2) {
+      MistRailCourse.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -3266,47 +3272,6 @@ class LevelCatalog {
   static void _worldMint(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 2: // 迷雾滑道 — 副歌前奏：弹簧连跳
-        _platform(g, 6, ground - 2, 3);
-        _coin(g, 7, ground - 3);
-        _put(g, 14, ground, 'S');
-        _platform(g, 20, ground - 4, 4);
-        _coin(g, 21, ground - 5);
-        _coin(g, 22, ground - 5);
-        _gap(g, 30, 2);
-        _enemy(g, 36, ground);
-        _platform(g, 42, ground - 3, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 43 + i, ground - 4);
-        }
-        _put(g, 46, ground - 3, '?');
-        _put(g, 54, ground, 'S');
-        _platform(g, 60, ground - 4, 3);
-        _put(g, 61, ground - 4, 'M');
-        _gap(g, 68, 3);
-        _platform(g, 74, ground - 2, 4);
-        _coin(g, 75, ground - 3);
-        _coin(g, 76, ground - 3);
-        _enemy(g, 84, ground);
-        _put(g, 90, ground, 'S');
-        _platform(g, 96, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 97 + i, ground - 4);
-        }
-        _gap(g, 106, 2);
-        _platform(g, 112, ground - 4, 3);
-        _put(g, 113, ground - 5, 'H');
-        _put(g, 120, ground, 'S');
-        _enemy(g, 128, ground);
-        _platform(g, 134, ground - 2, 4);
-        _coin(g, 135, ground - 3);
-        _coin(g, 136, ground - 3);
-        _gap(g, 144, 3);
-        _platform(g, 150, ground - 3, 5);
-        _put(g, 152, ground - 3, '?');
-        _enemy(g, 160, ground);
-        _platform(g, 166, ground - 1, 4);
-        _coin(g, 167, ground - 2);
       case 3: // 影子气泡 — 副歌A：泡泡飘浮感，高低交错
         _platform(g, 6, ground - 3, 3);
         _coin(g, 7, ground - 4);

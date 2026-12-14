@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/lyric_world.dart';
+import 'package:macaron_girlfriend_run/data/mist_rail_course.dart';
 import 'package:macaron_girlfriend_run/data/reflection_fountain.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/data/suyan_bay.dart';
@@ -301,6 +302,10 @@ class LevelScenes {
       banned.fillRange(72, 86, true);
     } else if (world == 2 && level == 1) {
       for (final (from, to) in ReflectionFountain.clearSections) {
+        banned.fillRange(from, to, true);
+      }
+    } else if (world == 2 && level == 2) {
+      for (final (from, to) in MistRailCourse.clearSections) {
         banned.fillRange(from, to, true);
       }
     } else if (world == 4 && level == 0) {

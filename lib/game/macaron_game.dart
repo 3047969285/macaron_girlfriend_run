@@ -12,12 +12,14 @@ import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/level_catalog.dart';
 import 'package:macaron_girlfriend_run/data/white_mane_cave.dart';
 import 'package:macaron_girlfriend_run/data/lost_turn.dart';
+import 'package:macaron_girlfriend_run/data/mist_rail_course.dart';
 import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
 import 'package:macaron_girlfriend_run/data/quiet_cloud.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/game/effects/fx_layer.dart';
 import 'package:macaron_girlfriend_run/game/effects/score_candy_burst.dart';
 import 'package:macaron_girlfriend_run/game/entities/entities.dart';
+import 'package:macaron_girlfriend_run/game/entities/mist_rail_signal.dart';
 import 'package:macaron_girlfriend_run/game/enemy_patrol.dart';
 import 'package:macaron_girlfriend_run/game/player/girlfriend_player.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_alarm_art.dart';
@@ -114,6 +116,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   final List<SpringPad> springs = [];
   final List<CheckpointPad> checkpoints = [];
   final List<StagePlatform> stagePlatforms = [];
+  final List<MistRailSignal> _mistSignals = [];
   DawnAlarm? _dawnAlarm;
   QuietCloudBud? _quietBud;
   Vector2? _quietSpringPoint;
@@ -284,6 +287,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     springs.clear();
     checkpoints.clear();
     stagePlatforms.clear();
+    _mistSignals.clear();
     _dawnAlarm = null;
     _quietBud = null;
     _quietSpringPoint = null;
@@ -473,6 +477,18 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     _placeBonusPickups(tile);
     if (_dawnAlarm case final alarm?) world.add(alarm);
     if (_quietBud case final bud?) world.add(bud);
+    if (worldIndex == 2 && levelIndex == 2) {
+      _mistSignals.addAll([
+        for (final (column, width, low) in MistRailCourse.signals)
+          MistRailSignal(
+            left: column * tile,
+            width: width * tile,
+            floor: groundY - tile,
+            fixedLow: low,
+          ),
+      ]);
+      world.addAll(_mistSignals);
+    }
 
     totalCoins = coins.length;
     _cachedSolids = terrain.map((e) => e.rect).toList(growable: false);
@@ -604,6 +620,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 11, 4),
         (BonusKind.superman, 111, 7),
         (BonusKind.plane, 153, 6),
+      ],
+      (2, 2) => const [
+        (BonusKind.gum, 17, 6),
+        (BonusKind.superman, 97, 8),
+        (BonusKind.plane, 186, 5),
       ],
       (5, 1) => const [
         (BonusKind.gum, 13, 4),
@@ -1569,6 +1590,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     _resolveCheckpoints();
     _resolveEnemies(previousPlayerBottom: previousPlayerBottom);
     _resolveEnemyTraps();
+    _resolveMistSignals();
     _resolveEnemyShockwaves();
     _resolvePlayerShots();
     _resolveEnemyShots();
@@ -2830,6 +2852,20 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       break;
     }
     _enemyTraps.removeWhere((trap) => trap.spent);
+  }
+
+  void _resolveMistSignals() {
+    if (_mistSignals.isEmpty ||
+        player.isInvincible ||
+        gumTimer > 0 ||
+        planeTimer > 0) {
+      return;
+    }
+    final box = _playerHitbox();
+    if (_mistSignals.any((signal) => signal.catches(box))) {
+      _stickySlowTimer = GameConstants.enemyTrapSlowDuration;
+      fx.enemyTrapHit(player.position.clone());
+    }
   }
 
   void _resolveEnemyShockwaves() {

@@ -13,6 +13,7 @@ import 'package:macaron_girlfriend_run/data/level_scenes.dart';
 import 'package:macaron_girlfriend_run/data/lyric_world.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/game/render/reflection_fountain_art.dart';
+import 'package:macaron_girlfriend_run/game/render/mist_rail_art.dart';
 import 'package:macaron_girlfriend_run/game/render/reflection_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_lantern_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_turn_art.dart';
@@ -377,6 +378,9 @@ class TerrainRenderer extends PositionComponent {
         canvas,
         groundY - GameConstants.tileSize,
       );
+    } else if (worldIndex == 2 &&
+        sceneSeed == GameConstants.sceneSeedFor(2, 2)) {
+      MistRailArt.drawScenery(canvas, groundY - GameConstants.tileSize);
     } else if (worldIndex == 5 &&
         sceneSeed == GameConstants.sceneSeedFor(5, 0)) {
       LostLanternArt.drawTrail(canvas, groundY - GameConstants.tileSize);

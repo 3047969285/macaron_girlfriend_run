@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:macaron_girlfriend_run/data/enemy_kind.dart';
+import 'package:macaron_girlfriend_run/game/render/mist_rail_art.dart';
 import 'package:macaron_girlfriend_run/game/render/reflection_art.dart';
 import 'package:macaron_girlfriend_run/game/render/reflection_fountain_art.dart';
 
@@ -26,11 +27,25 @@ void main() {
       },
       ReflectionFountainArt.applies,
     ),
+    (
+      2,
+      {
+        EnemyKind.popper: const ui.Size(42, 36),
+        EnemyKind.trapper: const ui.Size(42, 36),
+        EnemyKind.roller: const ui.Size(46, 46),
+        EnemyKind.shell: const ui.Size(48, 40),
+      },
+      MistRailArt.applies,
+    ),
   ]) {
     test('《谁》第 ${level + 1} 关敌人的动作可辨且轮廓不超出命中区', () async {
       for (final kind in EnemyKind.values) {
         expect(applies(2, level, kind), cast.containsKey(kind));
-        expect(applies(2, 1 - level, kind), isFalse);
+        for (final other in [0, 1, 2]) {
+          if (other != level) {
+            expect(applies(2, other, kind), isFalse);
+          }
+        }
         expect(applies(1, 0, kind), isFalse);
       }
       for (final entry in cast.entries) {
@@ -51,7 +66,7 @@ void main() {
               airborne: frame == 3,
               hitPoints: frame == 4 ? 1 : 2,
             );
-          } else {
+          } else if (level == 1) {
             ReflectionFountainArt.drawEnemy(
               canvas,
               kind: kind,
@@ -60,6 +75,18 @@ void main() {
               clock: frame == 2 ? .5 : 0,
               warning: frame == 1,
               attacking: frame == 3,
+              hitPoints: frame == 4 ? 1 : 2,
+            );
+          } else {
+            MistRailArt.drawEnemy(
+              canvas,
+              kind: kind,
+              hitSize: size,
+              distance: frame == 2 ? 10 : 0,
+              warning: frame == 1,
+              guarding: frame == 3,
+              airborne: frame == 3,
+              advancing: frame == 3,
               hitPoints: frame == 4 ? 1 : 2,
             );
           }
