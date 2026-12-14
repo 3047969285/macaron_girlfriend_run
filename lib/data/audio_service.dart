@@ -234,6 +234,14 @@ class AudioService {
     _playFx(AudioCue.click);
   }
 
+  /// 手势直接触发预热的琴音；未解锁时不排队补响。
+  bool auditionNote(AudioCue cue) {
+    if (cue.pitchHz == null || !soundOn) return false;
+    _warmEffects();
+    _effects.unlock();
+    return _effects.play(cue);
+  }
+
   Future<void> jump() async {
     _playFx(AudioCue.jump);
     if (hapticOn) await HapticFeedback.selectionClick();

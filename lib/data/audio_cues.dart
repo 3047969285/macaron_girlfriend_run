@@ -15,6 +15,11 @@ enum AudioCue {
   dash(SynthWav.skillDash),
   shoot(SynthWav.shoot, voices: 2),
   enemy(SynthWav.enemySkill),
+  postcardDo(null, pitchHz: 261.63),
+  postcardRe(null, pitchHz: 293.66),
+  postcardMi(null, pitchHz: 329.63),
+  postcardSol(null, pitchHz: 392),
+  postcardLa(null, pitchHz: 440),
   march(SynthWav.marchLoop, asset: 'audio/meme_li_march.mp4', loop: true),
   gum(SynthWav.gumLoop, asset: 'audio/meme_orchid.mp4', loop: true),
   mamba(
@@ -31,15 +36,22 @@ enum AudioCue {
   );
 
   const AudioCue(
-    this.synthesize, {
+    this._synthesize, {
     this.voices = 1,
     this.asset,
     this.loop = false,
     this.offset = Duration.zero,
     this.length,
+    this.pitchHz,
   });
 
-  final Uint8List Function()? synthesize;
+  final Uint8List Function()? _synthesize;
+  final double? pitchHz;
+  Uint8List Function()? get synthesize {
+    final pitch = pitchHz;
+    return pitch == null ? _synthesize : () => SynthWav.postcardNote(pitch);
+  }
+
   final int voices;
   final String? asset;
   final bool loop;

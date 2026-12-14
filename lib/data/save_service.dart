@@ -34,6 +34,14 @@ class SaveService {
 
   SharedPreferences? _prefs;
 
+  // 歌曲世界作品独立存放，不参与经典关卡、解锁或积分。
+  static const _keySongWorldPostcard = 'song_world.suyan.postcard.v1';
+
+  String? get songWorldPostcard => _prefs?.getString(_keySongWorldPostcard);
+
+  Future<bool> saveSongWorldPostcard(String phrase) async =>
+      await _prefs?.setString(_keySongWorldPostcard, phrase) ?? false;
+
   Duration? songPosition(int song) {
     final millis = _prefs?.getInt('song_position_$song');
     return millis == null || millis < 0 ? null : Duration(milliseconds: millis);

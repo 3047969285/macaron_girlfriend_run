@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -118,6 +119,61 @@ void main() {
     await mutedMusic.startTheme('march');
     expect(next.events, ['warm', 'vehicle']);
     expect(next.musicVolume, 0);
+  });
+
+  test('明信片顺序按下立即派发，不等原曲或慢素材，也不补响', () {
+    final phrase = [
+      AudioCue.postcardDo,
+      AudioCue.postcardRe,
+      AudioCue.postcardSol,
+      AudioCue.postcardLa,
+    ];
+    for (final note in phrase) {
+      expect(audio.auditionNote(note), isTrue);
+    }
+    expect(audio.auditionNote(AudioCue.power), isFalse);
+    expect(bank.slowAsset.isCompleted, isFalse);
+    expect(bank.events, [
+      'warm',
+      for (final note in phrase) ...['unlock', note.name],
+    ]);
+  });
+
+  test('五个明信片音符各自是真实不同音高的短 PCM', () {
+    final notes = AudioCue.values.where((cue) => cue.pitchHz != null).toList();
+    expect(notes.length, 5);
+    for (final note in notes) {
+      final wav = note.synthesize!();
+      final header = ByteData.sublistView(wav);
+      final sampleRate = header.getUint32(24, Endian.little);
+      final samples = Int16List.sublistView(wav, 44);
+      final attack = samples.take(sampleRate * 3 ~/ 1000);
+      expect(attack.any((sample) => sample.abs() >= 1024), isTrue);
+      final peaks = {
+        for (final candidate in notes)
+          candidate: samples
+              .take(sampleRate ~/ 4)
+              .indexed
+              .fold<double>(
+                0,
+                (sum, sample) =>
+                    sum +
+                    sample.$2 *
+                        math.sin(
+                          2 *
+                              math.pi *
+                              candidate.pitchHz! *
+                              sample.$1 /
+                              sampleRate,
+                        ),
+              )
+              .abs(),
+      };
+      final strongest = peaks.entries.reduce(
+        (a, b) => a.value > b.value ? a : b,
+      );
+      expect(strongest.key, note, reason: note.name);
+    }
   });
 
   test('道具短音 PCM 的前 3ms 内已有清晰起音，无静音前缀', () {

@@ -268,6 +268,10 @@ class SynthWav {
     ]),
   );
 
+  /// 明信片五声音阶共用一件乐器，音符起音从触发点开始。
+  static Uint8List postcardNote(double pitch) =>
+      build(_bell(pitch, 0.36, vol: 0.23, decay: 8));
+
   /// 通关：柔和的上行大三和弦，尾音长一点。
   static Uint8List win() {
     final notes = [
