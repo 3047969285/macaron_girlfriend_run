@@ -13,6 +13,7 @@ import 'package:macaron_girlfriend_run/data/level_catalog.dart';
 import 'package:macaron_girlfriend_run/data/white_mane_cave.dart';
 import 'package:macaron_girlfriend_run/data/lost_turn.dart';
 import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
+import 'package:macaron_girlfriend_run/data/quiet_cloud.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/game/effects/fx_layer.dart';
 import 'package:macaron_girlfriend_run/game/effects/score_candy_burst.dart';
@@ -24,6 +25,7 @@ import 'package:macaron_girlfriend_run/game/render/dawn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/terrain_renderer.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_turn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_steps_art.dart';
+import 'package:macaron_girlfriend_run/game/render/quiet_cloud_art.dart';
 import 'package:macaron_girlfriend_run/game/render/song_backdrop.dart';
 import 'package:macaron_girlfriend_run/game/visual_frame_pacing.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
@@ -113,6 +115,8 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   final List<CheckpointPad> checkpoints = [];
   final List<StagePlatform> stagePlatforms = [];
   DawnAlarm? _dawnAlarm;
+  QuietCloudBud? _quietBud;
+  Vector2? _quietSpringPoint;
   GoalFlag? goal;
   MacaronBoss? boss;
   late FxLayer fx;
@@ -281,6 +285,8 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     checkpoints.clear();
     stagePlatforms.clear();
     _dawnAlarm = null;
+    _quietBud = null;
+    _quietSpringPoint = null;
     goal = null;
     boss = null;
     gunTimer = 0;
@@ -447,6 +453,16 @@ class MacaronGame extends FlameGame with VisualFramePacing {
               _dawnAlarm = DawnAlarm(Vector2(px + tile / 2, py + tile));
             }
             break;
+          case '@':
+            if (worldIndex == 3 && levelIndex == 2) {
+              _quietBud = QuietCloudBud(Vector2(px + tile / 2, py + tile / 2));
+            }
+            break;
+          case '&':
+            if (worldIndex == 3 && levelIndex == 2) {
+              _quietSpringPoint = Vector2(px, py + tile - 20);
+            }
+            break;
           case 'S':
             springs.add(SpringPad(position: Vector2(px, py + tile - 20)));
             break;
@@ -456,6 +472,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     _collectStagePlatforms(tile);
     _placeBonusPickups(tile);
     if (_dawnAlarm case final alarm?) world.add(alarm);
+    if (_quietBud case final bud?) world.add(bud);
 
     totalCoins = coins.length;
     _cachedSolids = terrain.map((e) => e.rect).toList(growable: false);
@@ -592,6 +609,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 13, 4),
         (BonusKind.superman, 115, 5),
         (BonusKind.plane, 236, 5),
+      ],
+      (3, 2) => const [
+        (BonusKind.gum, 12, 4),
+        (BonusKind.superman, 145, 7),
+        (BonusKind.plane, 223, 5),
       ],
       (3, 1) => const [
         (BonusKind.gum, 13, 4),
@@ -980,6 +1002,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     Vector2 direction, {
     required bool isPea,
     bool fromPlant = false,
+    bool fromPetalVolley = false,
     double speed = 520,
     Vector2? origin,
   }) {
@@ -991,6 +1014,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       direction: direction,
       isPea: isPea,
       fromPlant: fromPlant,
+      fromPetalVolley: fromPetalVolley,
       speed: speed,
     );
     _playerShots.add(shot);
@@ -1207,6 +1231,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       _spawnPlayerShot(
         Vector2(facing, (i - middle) * 0.32),
         isPea: true,
+        fromPetalVolley: true,
         speed: 470,
         origin: origin.clone(),
       );
@@ -1304,6 +1329,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           col < 48 &&
           player.position.y < (level.height - 5) * tile) {
         return '等花台靠近再走';
+      }
+    }
+    if (_quietBud case final bud?) {
+      if (col >= 51 && col < 63 && !bud.bloomed) return '先跳，再用花弹打种子';
+      if (col >= 63 && col <= QuietCloud.springColumn + 1 && bud.bloomed) {
+        return '跳上叶台，踩新弹垫';
       }
     }
     if (worldIndex == 3 && levelIndex == 1) {
@@ -1873,6 +1904,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
             pedalTravel: lostPedal ? LostTurn.liftDrop * tile : 0,
             paintSurface: lostPedal
                 ? LostTurnArt.drawLift
+                : worldIndex == 3 &&
+                      levelIndex == 2 &&
+                      marker == 'U' &&
+                      start == QuietCloud.islandStart
+                ? QuietCloudArt.drawIsland
                 : worldIndex == 3 &&
                       levelIndex == 1 &&
                       marker == 'U' &&
@@ -2677,6 +2713,20 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       ).any((solid) => solid.overlaps(hitbox));
       if (blocked) {
         shot.consume();
+        continue;
+      }
+      final bud = _quietBud;
+      final springPoint = _quietSpringPoint;
+      if (bud != null &&
+          springPoint != null &&
+          shot.fromPetalVolley &&
+          bud.bloomAgainst(hitbox)) {
+        final pad = SpringPad(position: springPoint.clone());
+        springs.add(pad);
+        world.add(pad);
+        shot.consume();
+        AudioService.instance.powerUp();
+        fx.powerUp(bud.position.clone());
         continue;
       }
       if (!shot.fromPlant && _swatEnemyCandy(shot)) {

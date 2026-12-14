@@ -23,6 +23,7 @@ import 'package:macaron_girlfriend_run/game/render/white_mane_cave_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_horse_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_garden_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_steps_art.dart';
+import 'package:macaron_girlfriend_run/game/render/quiet_cloud_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 
 int _sceneValue(int seed, int lane, int salt) =>
@@ -388,6 +389,9 @@ class TerrainRenderer extends PositionComponent {
     } else if (worldIndex == 3 &&
         sceneSeed == GameConstants.sceneSeedFor(3, 1)) {
       QuietStepsArt.draw(canvas, groundY - GameConstants.tileSize);
+    }
+    if (worldIndex == 3 && sceneSeed == GameConstants.sceneSeedFor(3, 2)) {
+      QuietCloudArt.drawSky(canvas, groundY - GameConstants.tileSize);
     }
     final rows = <(double, bool, bool), List<Rect>>{};
     for (final tile in solids) {

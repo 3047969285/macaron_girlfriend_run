@@ -339,6 +339,12 @@ class LevelScenes {
       banned.fillRange(108, 130, true);
       banned.fillRange(230, 241, true);
     }
+    if (world == 3 && level == 2) {
+      // 保留三发花弹的空中视线、弹垫支路和云端落区。
+      banned.fillRange(48, 101, true);
+      banned.fillRange(126, 147, true);
+      banned.fillRange(218, 226, true);
+    }
     for (var r = 0; r < g; r++) {
       for (var c = 0; c < w; c++) {
         if (grid[r][c] == 'S') {

@@ -8,6 +8,7 @@ import 'package:macaron_girlfriend_run/data/level_scenes.dart';
 import 'package:macaron_girlfriend_run/data/lost_opening.dart';
 import 'package:macaron_girlfriend_run/data/lost_turn.dart';
 import 'package:macaron_girlfriend_run/data/reflection_fountain.dart';
+import 'package:macaron_girlfriend_run/data/quiet_cloud.dart';
 import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
@@ -289,6 +290,10 @@ class LevelCatalog {
       // 折页屋的台面要保留长跳、蹲降和上层柜子的净空。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
+    if (world == 3 && level == 2) {
+      // 屏息浮岛由自己的种子和弹垫托起，只预留净空。
+      return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
+    }
     if (world == 3 && level == 1) {
       // 留出风铃阶长跳的净空，不生成撞上纸鹊台的天空岛。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
@@ -538,6 +543,11 @@ class LevelCatalog {
 
     if (world == 5 && level == 1) {
       LostTurn.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 3 && level == 2) {
+      QuietCloud.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -3835,58 +3845,6 @@ class LevelCatalog {
   static void _worldTaroStar(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 2: // 屏息浮岛 — 副歌前奏：浮岛感，弹簧路线
-        _platform(g, 6, ground - 2, 4);
-        _coin(g, 7, ground - 3);
-        _coin(g, 8, ground - 3);
-        _put(g, 14, ground, 'S');
-        _platform(g, 20, ground - 4, 3);
-        _coin(g, 21, ground - 5);
-        _coin(g, 22, ground - 5);
-        _gap(g, 30, 2);
-        _enemy(g, 36, ground);
-        _platform(g, 42, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 43 + i, ground - 4);
-        }
-        _put(g, 46, ground - 3, '?');
-        _put(g, 54, ground, 'S');
-        _platform(g, 60, ground - 4, 3);
-        _put(g, 61, ground - 4, 'M');
-        _gap(g, 68, 3);
-        _platform(g, 74, ground - 2, 4);
-        _coin(g, 75, ground - 3);
-        _coin(g, 76, ground - 3);
-        _enemy(g, 84, ground);
-        _put(g, 90, ground, 'S');
-        _platform(g, 96, ground - 3, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 97 + i, ground - 4);
-        }
-        _gap(g, 106, 2);
-        _platform(g, 112, ground - 4, 3);
-        _put(g, 113, ground - 5, 'H');
-        _put(g, 120, ground, 'S');
-        _enemy(g, 128, ground);
-        _platform(g, 134, ground - 2, 4);
-        _coin(g, 135, ground - 3);
-        _coin(g, 136, ground - 3);
-        _gap(g, 144, 3);
-        _platform(g, 150, ground - 3, 5);
-        _put(g, 152, ground - 3, '?');
-        _coin(g, 153, ground - 4);
-        _enemy(g, 162, ground);
-        _put(g, 168, ground, 'S');
-        _platform(g, 174, ground - 4, 3);
-        _put(g, 175, ground - 4, 'M');
-        _platform(g, 186, ground - 1, 4);
-        _coin(g, 187, ground - 2);
-        _coin(g, 188, ground - 2);
-        _gap(g, 196, 2);
-        _platform(g, 202, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 203 + i, ground - 4);
-        }
       case 3: // 月影断桥 — 副歌A：月夜断桥，跳跃密集
         _platform(g, 6, ground - 3, 3);
         _coin(g, 7, ground - 4);

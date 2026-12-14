@@ -10,6 +10,7 @@ import 'package:macaron_girlfriend_run/game/render/lost_turn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_horse_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_garden_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_steps_art.dart';
+import 'package:macaron_girlfriend_run/game/render/quiet_cloud_art.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'dart:math' as math;
 import 'dart:ui' show Picture;
@@ -334,6 +335,9 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   );
 
   late final _lostCourier = LostTurnArt.isCourier(worldIndex, levelIndex, kind);
+
+  late final _cloudMouse =
+      worldIndex == 3 && levelIndex == 2 && kind == EnemyKind.walker;
 
   static Vector2 _bodySize(EnemyKind kind) => switch (kind) {
     EnemyKind.bruiser => Vector2(52, 44),
@@ -693,7 +697,8 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
             _quietStepVisitor ||
             _dawnWorkshop ||
             _whiteManeCave ||
-            _lostCourier
+            _lostCourier ||
+            _cloudMouse
         ? 1.0
         : visualSquash;
     canvas.save();
@@ -1053,6 +1058,15 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
       LostTurnArt.drawCourier(
         canvas,
         kind,
+        size.toSize(),
+        _walkDistance,
+        _warningTimer > 0,
+      );
+      return;
+    }
+    if (_cloudMouse) {
+      QuietCloudArt.drawMouse(
+        canvas,
         size.toSize(),
         _walkDistance,
         _warningTimer > 0,
@@ -1926,6 +1940,7 @@ class PlayerCandyShot extends PositionComponent {
     required Vector2 direction,
     this.isPea = false,
     this.fromPlant = false,
+    this.fromPetalVolley = false,
     this.speed = 520,
   }) : direction = direction.clone()..normalize(),
        super(
@@ -1938,6 +1953,7 @@ class PlayerCandyShot extends PositionComponent {
   final Vector2 direction;
   final bool isPea;
   final bool fromPlant;
+  final bool fromPetalVolley;
   final double speed;
   double _life = 1.4;
   double _wobble = 0;

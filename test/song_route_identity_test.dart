@@ -7,6 +7,7 @@ import 'package:macaron_girlfriend_run/data/song_profile.dart';
 
 /// 比较玩家遇到的地形动作，而不是行列哈希。去掉装饰、敌人、道具、
 /// 水平间距、连续重复的相同操作与天空岛；换颜色、补金币、加长走廊不算新关。
+/// @ 是要瞄准的云种，& 是只在命中后能使用的弹垫，两者是不同操作。
 List<String> _route(LevelData map) {
   final g = map.height - 3;
   final route = <String>[];
@@ -17,7 +18,7 @@ List<String> _route(LevelData map) {
     }
     for (var y = g; y >= g - 7; y--) {
       final t = map.tileAt(x, y);
-      if (!'D=SUXOI?'.contains(t) || map.tileAt(x - 1, y) == t) continue;
+      if (!'D=SUXOI?@&'.contains(t) || map.tileAt(x - 1, y) == t) continue;
       final band = g - y <= 2
           ? 'low'
           : g - y <= 4
@@ -63,6 +64,7 @@ void main() {
       (1, 1),
       (2, 1),
       (3, 1),
+      (3, 2),
       (4, 1),
       (5, 1),
     ]) {
