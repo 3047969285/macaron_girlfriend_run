@@ -1,6 +1,7 @@
 import 'package:macaron_girlfriend_run/data/suyan_depth_eaves.dart';
 import 'package:macaron_girlfriend_run/data/dawn_depth_course.dart';
 import 'package:macaron_girlfriend_run/data/who_depth_echo.dart';
+import 'package:macaron_girlfriend_run/data/white_depth_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_finale_course.dart';
 import 'package:macaron_girlfriend_run/data/answer_court.dart';
 import 'package:macaron_girlfriend_run/game/render/answer_court_art.dart';
@@ -859,14 +860,16 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       ];
       for (final (kind, k) in plan) {
         final (x0, len, _, _) = layers[k];
-        final (column, row) = worldIndex == DawnDepthCourse.world
-            ? switch (kind) {
-                BonusKind.gum => DawnDepthCourse.bonus.gum,
-                BonusKind.plane => DawnDepthCourse.bonus.plane,
-                BonusKind.superman => DawnDepthCourse.bonus.superman,
-              }
-            : (x0 + len ~/ 2,
-                LevelCatalog.depthFirstRow + k * LevelCatalog.depthRowGap - 2);
+        final (column, row) = switch ((worldIndex, kind)) {
+          (DawnDepthCourse.world, BonusKind.gum) => DawnDepthCourse.bonus.gum,
+          (DawnDepthCourse.world, BonusKind.plane) => DawnDepthCourse.bonus.plane,
+          (DawnDepthCourse.world, BonusKind.superman) =>
+            DawnDepthCourse.bonus.superman,
+          (WhiteDepthCourse.world, BonusKind.plane) => WhiteDepthCourse.bonus.plane,
+          (WhiteDepthCourse.world, BonusKind.superman) => WhiteDepthCourse.bonus.superman,
+          _ => (x0 + len ~/ 2,
+                LevelCatalog.depthFirstRow + k * LevelCatalog.depthRowGap - 2),
+        };
         bonusPickups.add(
           BonusPickup(
             kind: kind,
@@ -1968,6 +1971,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           col >= LostDepthService.catcher.left && col < LostDepthService.catcher.right) {
         return '接住了，向右回到主路';
       }
+    }
+    if (worldIndex == WhiteDepthCourse.world &&
+        levelIndex == GameConstants.depthLevelIndex) {
+      return WhiteDepthCourse.cue(col, player.position.y / tile);
     }
     if (boss case final rival?
         when worldIndex == 3 && levelIndex == 10 &&
