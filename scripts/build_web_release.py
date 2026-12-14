@@ -47,10 +47,11 @@ def find_flutter() -> str:
     if os.environ.get("FLUTTER_ROOT"):
         roots.append(os.environ["FLUTTER_ROOT"])
     roots += [r"D:\flutter", r"C:\flutter", "/opt/flutter", "/usr/local/flutter"]
+    names = ("flutter.bat", "flutter") if os.name == "nt" else ("flutter",)
     for root in roots:
-        for name in ("flutter.bat", "flutter"):
+        for name in names:
             candidate = Path(root) / "bin" / name
-            if candidate.is_file():
+            if candidate.is_file() and (os.name == "nt" or os.access(candidate, os.X_OK)):
                 return str(candidate)
     raise SystemExit("找不到 flutter，请先把它加入 PATH 或设置 FLUTTER_ROOT。")
 

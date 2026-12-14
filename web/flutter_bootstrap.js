@@ -142,6 +142,8 @@
   // 预热范围：启动用到的核心文件 + 本页已加载的同源资源（含 canvaskit 实际用到的那一套）+ 清单里的全部资源。
   const warmUpUrls = async () => {
     const base = document.baseURI;
+    const audioPrefix = new URL('assets/assets/audio/', base).pathname;
+    const isForegroundAudio = (url) => url.pathname.startsWith(audioPrefix);
     const core = [
       base,
       new URL('index.html', base).href,
@@ -162,7 +164,11 @@
     // 必须先于清单请求取快照，否则 AssetManifest.json 的探测请求（可能 404）会混进来。
     const loaded = performance
       .getEntriesByType('resource')
-      .filter((entry) => new URL(entry.name).origin === location.origin && !(entry.responseStatus >= 400))
+      .filter((entry) => {
+        const url = new URL(entry.name);
+        return url.origin === location.origin &&
+          !isForegroundAudio(url) && !(entry.responseStatus >= 400);
+      })
       .map((entry) => entry.name);
     const urls = new Set([...core, ...loaded]);
     const fonts = await fetch(new URL('offline_fonts.json', base), {
