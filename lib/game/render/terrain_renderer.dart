@@ -1,5 +1,6 @@
 import 'package:macaron_girlfriend_run/game/render/dawn_finale_art.dart';
 import 'package:macaron_girlfriend_run/game/render/answer_court_art.dart';
+import 'package:macaron_girlfriend_run/game/render/white_finale_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_crown_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_snow_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_sand_art.dart';
@@ -456,6 +457,9 @@ class TerrainRenderer extends PositionComponent {
       DawnFinaleArt.drawPromenade(canvas, floor);
       DawnFinaleArt.drawBalcony(canvas, floor);
     }
+    if (worldIndex == 1 && sceneSeed == GameConstants.sceneSeedFor(1, 10)) {
+      WhiteFinaleArt.drawCourtyard(canvas, groundY - GameConstants.tileSize);
+    }
     _drawLyricLandmarks(canvas);
     if (worldIndex == 0 && sceneSeed == GameConstants.sceneSeedFor(0, 0)) {
       _drawFirstLoveOpening(canvas);
@@ -608,6 +612,8 @@ class TerrainRenderer extends PositionComponent {
       WhiteMeadowArt.drawGrassTrim(canvas, groundY - GameConstants.tileSize);
     } else if (worldIndex == 1 && sceneSeed == GameConstants.sceneSeedFor(1, 9)) {
       WhiteSnowArt.drawSnowline(canvas, groundY - GameConstants.tileSize);
+    } else if (worldIndex == 1 && sceneSeed == GameConstants.sceneSeedFor(1, 10)) {
+      WhiteFinaleArt.drawHorseTracks(canvas, groundY - GameConstants.tileSize);
     }
   }
 

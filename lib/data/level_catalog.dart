@@ -1,5 +1,6 @@
 import 'package:macaron_girlfriend_run/data/dawn_finale_course.dart';
 import 'package:macaron_girlfriend_run/data/answer_court.dart';
+import 'package:macaron_girlfriend_run/data/white_finale_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_crown_course.dart';
 import 'package:macaron_girlfriend_run/data/white_snow_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_sand_course.dart';
@@ -798,6 +799,11 @@ class LevelCatalog {
 
     if (world == 1 && level == 2) {
       WhiteReinPasture.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 1 && level == 10) {
+      WhiteFinaleCourse.build(grid);
       return [for (final row in grid) row.join()];
     }
 

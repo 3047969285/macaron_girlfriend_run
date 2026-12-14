@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/data/dawn_finale_course.dart';
+import 'package:macaron_girlfriend_run/data/white_finale_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_crown_course.dart';
 import 'package:macaron_girlfriend_run/data/white_snow_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_sand_course.dart';
@@ -336,6 +337,10 @@ class LevelScenes {
       banned.fillRange(60, 92, true);
       banned.fillRange(141, 160, true);
       banned.fillRange(170, 178, true);
+    } else if (world == 1 && level == 10) {
+      for (final (from, to) in WhiteFinaleCourse.clearSections) {
+        banned.fillRange(from, to, true);
+      }
     } else if (world == 1 && level == 9) {
       for (final (from, to) in WhiteSnowCourse.clearSections) {
         banned.fillRange(from, to, true);

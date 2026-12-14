@@ -1,6 +1,7 @@
 import 'package:macaron_girlfriend_run/data/dawn_finale_course.dart';
 import 'package:macaron_girlfriend_run/data/answer_court.dart';
 import 'package:macaron_girlfriend_run/game/render/answer_court_art.dart';
+import 'package:macaron_girlfriend_run/data/white_finale_course.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_crown_art.dart';
 import 'package:macaron_girlfriend_run/data/dawn_crown_course.dart';
 import 'package:macaron_girlfriend_run/data/white_snow_course.dart';
@@ -1005,6 +1006,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 7, 3),
         (BonusKind.superman, 131, 4),
         (BonusKind.plane, 145, 3),
+      ],
+      (1, 10) => const [
+        (BonusKind.gum, 11, 2),
+        (BonusKind.superman, 110, 6),
+        (BonusKind.plane, 275, 6),
       ],
       (1, 9) => const [
         (BonusKind.gum, 10, 2),
@@ -2103,6 +2109,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           ? '从灯廊跳下，踩它头顶'
           : '绕开陷阱，跳起来踩它';
     }
+    if (worldIndex == 1 && levelIndex == 10 && col >= 154 && col < 177 &&
+        boss?.dead == false) {
+      return boss!.isTelegraphing
+          ? '它要冲了，跳起来'
+          : '走地面，也可上台踩弹垫';
+    }
     if (_crownLedge != null && col >= 51 && col < 80) {
       return col >= DawnCrownCourse.ledge.right &&
               player.y < (level.height - 4) * tile
@@ -3165,6 +3177,8 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         final silver = worldIndex == 1 && levelIndex == 6 && marker == 'i';
         final finaleLedge = worldIndex == 4 && levelIndex == 10 &&
             marker == DawnFinaleCourse.ledgeMarker;
+        final whiteTread = worldIndex == 1 && levelIndex == 10 &&
+            marker == WhiteFinaleCourse.tread;
         final crownLedge = worldIndex == 4 &&
             levelIndex == 9 && marker == DawnCrownCourse.marker;
         final snowBridge = worldIndex == 1 &&
@@ -3180,7 +3194,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         final petalLeaf = petal != null && marker == 'p';
         final wayfinderDeck = _wayfinder != null && marker == LostWayfinder.pathMarker;
         final cometTrack = _cometStride != null && marker == QuietComet.marker;
-        if (!finaleLedge && !letterDeck && !crownLedge && !snowBridge && !sandRoof && !wayfinderDeck && !hoop && !silver &&
+        if (!finaleLedge && !whiteTread && !letterDeck && !crownLedge && !snowBridge && !sandRoof && !wayfinderDeck && !hoop && !silver &&
             !cometTrack &&
             !seaSlide &&
             !mirrorSpan &&
