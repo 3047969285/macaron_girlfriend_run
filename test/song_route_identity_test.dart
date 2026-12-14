@@ -18,7 +18,7 @@ List<String> _route(LevelData map) {
     }
     for (var y = g; y >= g - 7; y--) {
       final t = map.tileAt(x, y);
-      if (!'D=SUXOI?@&><*uvb%a:;'.contains(t) || map.tileAt(x - 1, y) == t) {
+      if (!'D=SUXOI?@&><~*uvb%a:;'.contains(t) || map.tileAt(x - 1, y) == t) {
         continue;
       }
       final band = g - y <= 2
@@ -81,6 +81,7 @@ void main() {
       (4, 4),
       (1, 2),
       (1, 3),
+      (1, 4),
       (5, 2),
       (5, 3),
     ]) {

@@ -1,5 +1,6 @@
 import 'package:macaron_girlfriend_run/data/lamp_steps.dart';
 import 'package:macaron_girlfriend_run/data/dawn_dew_course.dart';
+import 'package:macaron_girlfriend_run/data/white_river_course.dart';
 import 'package:macaron_girlfriend_run/data/shadow_bubble_course.dart';
 import 'dart:math' as math;
 
@@ -308,7 +309,7 @@ class LevelCatalog {
       // 清水湾的二段跳起弧较高，只补净空，别在两张相片台之间另加阶梯。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
-    if (world == 1 && level >= 1 && level <= 3) {
+    if (world == 1 && level >= 1 && level <= 4) {
       // 手作白马中段只补上方净空，避免程序岛挤进已验证的起跳弧。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
@@ -635,6 +636,11 @@ class LevelCatalog {
 
     if (world == 1 && level == 2) {
       WhiteReinPasture.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 1 && level == 4) {
+      WhiteRiverCourse.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -2746,55 +2752,6 @@ class LevelCatalog {
   static void _worldStrawberry(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 4: // 云驹河流 — 间奏：流水般的平台，舒缓
-        _platform(g, 6, ground - 2, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 7 + i, ground - 3);
-        }
-        _platform(g, 16, ground - 1, 3);
-        _coin(g, 17, ground - 2);
-        _platform(g, 26, ground - 3, 4);
-        _put(g, 27, ground - 3, '?');
-        _coin(g, 28, ground - 4);
-        _enemy(g, 36, ground);
-        _gap(g, 42, 2);
-        _platform(g, 48, ground - 2, 5);
-        _coin(g, 49, ground - 3);
-        _coin(g, 50, ground - 3);
-        _put(g, 56, ground, 'S');
-        _platform(g, 62, ground - 4, 3);
-        _put(g, 63, ground - 4, 'M');
-        _platform(g, 72, ground - 1, 4);
-        _coin(g, 73, ground - 2);
-        _coin(g, 74, ground - 2);
-        _enemy(g, 82, ground);
-        _gap(g, 88, 3);
-        _platform(g, 94, ground - 3, 5);
-        for (var i = 0; i < 5; i++) {
-          _coin(g, 94 + i, ground - 4);
-        }
-        _platform(g, 106, ground - 2, 3);
-        _put(g, 107, ground - 2, '?');
-        _enemy(g, 116, ground);
-        _put(g, 122, ground, 'S');
-        _platform(g, 128, ground - 4, 3);
-        _put(g, 129, ground - 5, 'H');
-        _gap(g, 138, 2);
-        _platform(g, 144, ground - 2, 4);
-        _coin(g, 145, ground - 3);
-        _coin(g, 146, ground - 3);
-        _platform(g, 158, ground - 3, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 159 + i, ground - 4);
-        }
-        _enemy(g, 168, ground);
-        _platform(g, 176, ground - 1, 4);
-        _coin(g, 177, ground - 2);
-        _gap(g, 186, 2);
-        _platform(g, 192, ground - 2, 5);
-        _coin(g, 193, ground - 3);
-        _coin(g, 194, ground - 3);
-        _put(g, 200, ground, 'S');
       case 5: // 长鞭螺旋 — 主歌B：螺旋上升，层次丰富
         _platform(g, 6, ground - 1, 4);
         _coin(g, 7, ground - 2);

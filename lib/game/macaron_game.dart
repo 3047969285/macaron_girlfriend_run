@@ -1,5 +1,7 @@
 import 'package:macaron_girlfriend_run/data/lamp_steps.dart';
 import 'package:macaron_girlfriend_run/game/render/lamp_steps_art.dart';
+import 'package:macaron_girlfriend_run/game/render/white_river_art.dart';
+import 'package:macaron_girlfriend_run/data/white_river_course.dart';
 import 'package:macaron_girlfriend_run/data/shadow_bubble_course.dart';
 import 'package:macaron_girlfriend_run/game/entities/shadow_bubble_relay.dart';
 import 'package:macaron_girlfriend_run/game/render/shadow_bubble_art.dart';
@@ -712,6 +714,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 7, 3),
         (BonusKind.superman, 131, 4),
         (BonusKind.plane, 145, 3),
+      ],
+      (1, 4) => const [
+        (BonusKind.gum, 8, 3),
+        (BonusKind.superman, 207, 7),
+        (BonusKind.plane, 193, 5),
       ],
       (1, 3) => const [
         (BonusKind.gum, 8, 3),
@@ -1551,6 +1558,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     if (worldIndex == 4 && levelIndex == 4 && col >= 55 && col < 68) {
       return '蹲过花叶，或从台上跳';
     }
+    if (worldIndex == 1 && levelIndex == 4 && col >= 53 && col < 86) {
+      return player.y < (level.height - 4) * tile
+          ? '站前端向前，回中间停'
+          : '跳上浮台，或走浅滩';
+    }
     if (_sunMirrors case final mirrors?
         when dir > 0 && mirrors.litCount < DawnSunCourse.mirrors.length) {
       for (final (i, (x, _)) in DawnSunCourse.mirrors.indexed) {
@@ -1797,8 +1809,18 @@ class MacaronGame extends FlameGame with VisualFramePacing {
               6 &&
           player.position.x > platform.origin.x - .9 * GameConstants.tileSize &&
           player.position.x < platform.origin.x;
+      var balance = 0.0;
+      if (platform.oarTravel > 0 &&
+          player.onGround &&
+          (player.y - platform.y).abs() <= 3) {
+        final weight = (player.x - platform.rect.center.dx) / platform.size.x;
+        if (weight.abs() <= .51 && weight.abs() >= .16) {
+          balance = weight.sign;
+        }
+      }
       platform.step(
         clampedDt,
+        balance: balance,
         lowering: wasStandingOnLift && (duckPressed || downPressed),
         nudge: nudge,
       );
@@ -2201,7 +2223,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
             worldIndex == 3 &&
             levelIndex == 4 &&
             (marker == QuietFirefly.amber || marker == QuietFirefly.jade);
-        if (!lampNiche && !moonStone && !bubble && !firefly && !'UXOI>'.contains(marker)) {
+        if (!lampNiche && !moonStone && !bubble && !firefly && !'UXOI>~'.contains(marker)) {
           x++;
           continue;
         }
@@ -2255,6 +2277,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           tiles: x - start,
           kind: kind,
           pedalTravel: lostPedal ? LostTurn.liftDrop * tile : 0,
+          oarTravel: marker == '~'
+              ? (WhiteRiverCourse.boat.dock - WhiteRiverCourse.boat.start) * tile
+              : 0,
           coastTravel: slopeCart
               ? math.max(0, level.rows[y].indexOf('<', x) - start) * tile
               : 0,
@@ -2266,6 +2291,8 @@ class MacaronGame extends FlameGame with VisualFramePacing {
                   size,
                   solid: platform.solid,
                 )
+              : marker == '~'
+              ? WhiteRiverArt.drawBoat
               : slopeCart
               ? SuyanSlopeArt.drawCart
               : lostPedal

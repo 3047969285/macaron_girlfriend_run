@@ -131,6 +131,17 @@ class PhoneRun {
     game.update(1 / hz);
   }
 
+  Future<void> coast(double seconds) async {
+    await _wheel.moveTo(_origin);
+    expect(game.rightPressed, isFalse);
+    expect(game.leftPressed, isFalse);
+    for (var i = 0; i < (seconds * hz).round(); i++) {
+      game.update(1 / hz);
+      expect(game.player.dead, isFalse);
+    }
+    await tester.pump();
+  }
+
   Future<void> release() async {
     await _wheel.up();
     expect(game.rightPressed, isFalse);

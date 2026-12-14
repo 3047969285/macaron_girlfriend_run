@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/game/render/lamp_steps_art.dart';
+import 'package:macaron_girlfriend_run/game/render/white_river_art.dart';
 import 'package:macaron_girlfriend_run/game/render/shadow_bubble_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_mane_cave_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_alarm_art.dart';
@@ -331,6 +332,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   late final _sunVisitor = DawnSunArt.applies(worldIndex, levelIndex, kind);
   late final _dawnHarbor = DawnTideArt.applies(worldIndex, levelIndex, kind);
   late final _saddleVisitor = WhiteSaddleArt.applies(worldIndex, levelIndex, kind);
+  bool get _riverVisitor => worldIndex == 1 && levelIndex == 4;
   late final _whiteReins = WhiteReinArt.applies(worldIndex, levelIndex, kind);
   late final _whiteManeCave = WhiteManeCaveArt.applies(worldIndex, levelIndex, kind);
   late final _whiteHorseArt = WhiteHorseArt.applies(
@@ -756,6 +758,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
             _dewVisitor ||
             _whiteManeCave ||
             _whiteReins ||
+            _riverVisitor ||
             _saddleVisitor ||
             _lostCourier ||
             _cloudMouse ||
@@ -1268,6 +1271,10 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
         distance: _walkDistance,
         warned: _warningTimer > 0,
       );
+      return;
+    }
+    if (_riverVisitor) {
+      WhiteRiverArt.drawVisitor(canvas, kind, size.toSize(), _wobble);
       return;
     }
     if (_whiteReins) {
@@ -2793,6 +2800,7 @@ class StagePlatform extends PositionComponent {
     this.paintSurface,
     this.pedalTravel = 0,
     this.coastTravel = 0,
+    this.oarTravel = 0,
   }) : origin = position.clone(),
        super(
          position: position,
@@ -2808,6 +2816,7 @@ class StagePlatform extends PositionComponent {
   final Vector2 origin;
   final double pedalTravel;
   final double coastTravel;
+  final double oarTravel;
   bool _rolling = false;
 
   double _phase = 0;
@@ -2824,9 +2833,15 @@ class StagePlatform extends PositionComponent {
 
   double get crumbleRatio => (_stand / 0.45).clamp(0.0, 1.0);
 
-  void step(double dt, {bool lowering = false, bool nudge = false}) {
+  void step(double dt, {bool lowering = false, bool nudge = false, double balance = 0}) {
     carriedDx = 0;
     carriedDy = 0;
+    if (oarTravel > 0) {
+      final before = position.x;
+      position.x = (before + balance * 255 * dt).clamp(origin.x, origin.x + oarTravel);
+      carriedDx = position.x - before;
+      return;
+    }
     if (kind == StagePlatformKind.crumble && solid && !_touched) {
       _stand = math.max(0, _stand - dt);
     }
