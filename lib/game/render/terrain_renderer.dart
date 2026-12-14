@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/game/render/dawn_finale_art.dart';
+import 'package:macaron_girlfriend_run/game/render/answer_court_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_crown_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_snow_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_sand_art.dart';
@@ -484,6 +485,9 @@ class TerrainRenderer extends PositionComponent {
     } else if (worldIndex == 2 &&
         sceneSeed == GameConstants.sceneSeedFor(2, 9)) {
       NamelessTowerArt.drawTower(canvas, groundY - GameConstants.tileSize);
+    } else if (worldIndex == 2 &&
+        sceneSeed == GameConstants.sceneSeedFor(2, 10)) {
+      AnswerCourtArt.drawCourt(canvas, groundY - GameConstants.tileSize);
     } else if (worldIndex == 5 &&
         sceneSeed == GameConstants.sceneSeedFor(5, 0)) {
       LostLanternArt.drawTrail(canvas, groundY - GameConstants.tileSize);

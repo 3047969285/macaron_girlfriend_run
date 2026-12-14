@@ -1,4 +1,6 @@
 import 'package:macaron_girlfriend_run/data/dawn_finale_course.dart';
+import 'package:macaron_girlfriend_run/data/answer_court.dart';
+import 'package:macaron_girlfriend_run/game/render/answer_court_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_crown_art.dart';
 import 'package:macaron_girlfriend_run/data/dawn_crown_course.dart';
 import 'package:macaron_girlfriend_run/data/white_snow_course.dart';
@@ -1925,6 +1927,15 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     final tile = GameConstants.tileSize;
     final col = (player.position.x / tile).floor();
     if (worldIndex == 2 &&
+        levelIndex == 10 &&
+        boss?.dead == false &&
+        col >= AnswerCourt.decks.first.left - 3 &&
+        col <= AnswerCourt.bossColumn) {
+      return player.y <= (level.height - 6) * tile + 4
+          ? '看准头顶，从台边落下'
+          : '跳上信台，或从地面跳踩';
+    }
+    if (worldIndex == 2 &&
         levelIndex == 4 &&
         col >= 84 &&
         col < 91 &&
@@ -3154,13 +3165,16 @@ class MacaronGame extends FlameGame with VisualFramePacing {
             levelIndex == 9 && marker == WhiteSnowCourse.marker;
         final sandRoof = worldIndex == 4 && levelIndex == 8 && marker == 'l';
         final seaSlide = worldIndex == 4 && levelIndex == 6 && marker == 'j';
+        final letterDeck = worldIndex == 2 &&
+            levelIndex == 10 &&
+            marker == AnswerCourt.deckMarker;
         final hoop = worldIndex == 1 && levelIndex == 7 && marker == 'k';
         final mirrorSpan = worldIndex == 2 && levelIndex == 5 && marker == 'q';
         final petal = _petalBridge;
         final petalLeaf = petal != null && marker == 'p';
         final wayfinderDeck = _wayfinder != null && marker == LostWayfinder.pathMarker;
         final cometTrack = _cometStride != null && marker == QuietComet.marker;
-        if (!finaleLedge && !crownLedge && !snowBridge && !sandRoof && !wayfinderDeck && !hoop && !silver &&
+        if (!finaleLedge && !letterDeck && !crownLedge && !snowBridge && !sandRoof && !wayfinderDeck && !hoop && !silver &&
             !cometTrack &&
             !seaSlide &&
             !mirrorSpan &&
@@ -3341,7 +3355,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           coastTravel: slopeCart
               ? math.max(0, level.rows[y].indexOf('<', x) - start) * tile
               : 0,
-          paintSurface: _windowBells.isNotEmpty &&
+          paintSurface: letterDeck
+              ? AnswerCourtArt.drawDeck
+              : _windowBells.isNotEmpty &&
                   marker == 'U' &&
                   (start == 10 || start == 23 || start == 38)
               ? SuyanBellArt.drawRail

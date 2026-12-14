@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/data/dawn_finale_course.dart';
+import 'package:macaron_girlfriend_run/data/answer_court.dart';
 import 'package:macaron_girlfriend_run/data/dawn_crown_course.dart';
 import 'package:macaron_girlfriend_run/data/white_snow_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_sand_course.dart';
@@ -973,6 +974,7 @@ class LevelCatalog {
     _placeStagePlatforms(grid, world, level);
     // 最后限流：只删普通巡逻怪，不改动前面各层已经定型的平台与路线。
     _capWalkerDensity(grid, world, level);
+    if (world == 2 && level == 10) AnswerCourt.place(grid);
     if (world >= 6) {
       final ground = grid.length - 3;
       for (var x = 0; x < grid.first.length; x++) {
