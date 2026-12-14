@@ -1,5 +1,6 @@
 import 'package:macaron_girlfriend_run/game/render/lamp_steps_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_river_art.dart';
+import 'package:macaron_girlfriend_run/game/entities/fog_tower_wind.dart';
 import 'package:macaron_girlfriend_run/game/render/shadow_bubble_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_mane_cave_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_alarm_art.dart';
@@ -324,6 +325,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   );
   late final _lostSeamArt = LostSeamArt.applies(worldIndex, levelIndex, kind);
   bool get _lampWatch => worldIndex == 2 && levelIndex == 4;
+  bool get _towerGuardian => worldIndex == 5 && levelIndex == 4;
   late final _briarArt = BriarArt.applies(worldIndex, levelIndex, kind);
   late final _lostArt = worldIndex == 5 && levelIndex == 0;
   late final _dawnArt = DawnArt.applies(worldIndex, levelIndex, kind);
@@ -334,7 +336,11 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   late final _saddleVisitor = WhiteSaddleArt.applies(worldIndex, levelIndex, kind);
   bool get _riverVisitor => worldIndex == 1 && levelIndex == 4;
   late final _whiteReins = WhiteReinArt.applies(worldIndex, levelIndex, kind);
-  late final _whiteManeCave = WhiteManeCaveArt.applies(worldIndex, levelIndex, kind);
+  late final _whiteManeCave = WhiteManeCaveArt.applies(
+    worldIndex,
+    levelIndex,
+    kind,
+  );
   late final _whiteHorseArt = WhiteHorseArt.applies(
     worldIndex,
     levelIndex,
@@ -746,6 +752,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
             _shadowBubbleArt ||
             _briarArt ||
             _lampWatch ||
+            _towerGuardian ||
             _dawnArt ||
             _reflectionArt ||
             _fountainArt ||
@@ -1038,6 +1045,16 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
       );
       return;
     }
+    if (_towerGuardian) {
+      FogTowerWind.drawGuardian(
+        canvas,
+        size.toSize(),
+        kind,
+        _walkDistance,
+        _warningTimer > 0 || _chargeTimer > 0,
+      );
+      return;
+    }
     if (_briarArt) {
       BriarArt.drawEnemy(
         canvas,
@@ -1265,7 +1282,8 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
         canvas,
         kind,
         size.toSize(),
-        suspended: kind == EnemyKind.walker &&
+        suspended:
+            kind == EnemyKind.walker &&
             leftBound > WhiteSaddleCourse.hangingFoal * GameConstants.tileSize,
         phase: _wobble,
         distance: _walkDistance,

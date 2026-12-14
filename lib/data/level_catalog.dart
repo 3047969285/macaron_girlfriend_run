@@ -1,6 +1,7 @@
 import 'package:macaron_girlfriend_run/data/lamp_steps.dart';
 import 'package:macaron_girlfriend_run/data/dawn_dew_course.dart';
 import 'package:macaron_girlfriend_run/data/white_river_course.dart';
+import 'package:macaron_girlfriend_run/data/fog_tower.dart';
 import 'package:macaron_girlfriend_run/data/shadow_bubble_course.dart';
 import 'dart:math' as math;
 
@@ -313,7 +314,7 @@ class LevelCatalog {
       // 手作白马中段只补上方净空，避免程序岛挤进已验证的起跳弧。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
-    if (world == 5 && level == 3) {
+    if (world == 5 && (level == 3 || level == 4)) {
       // 蔷薇高廊按两层独立校准，不插入随机天空岛。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
@@ -666,6 +667,11 @@ class LevelCatalog {
 
     if (world == 5 && level == 3) {
       BriarCorridor.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 5 && level == 4) {
+      FogTower.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -4444,74 +4450,6 @@ class LevelCatalog {
   static void _worldRoseCastle(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 4: // 雾中塔楼 — 副歌A：迷雾塔楼
-        _platform(g, 6, ground - 3, 4);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 7 + i, ground - 4);
-        }
-        _gap(g, 14, 3);
-        _enemy(g, 22, ground);
-        _put(g, 28, ground, 'S');
-        _platform(g, 34, ground - 4, 3);
-        _put(g, 35, ground - 4, 'M');
-        _platform(g, 46, ground - 2, 5);
-        _put(g, 48, ground - 2, '?');
-        _coin(g, 47, ground - 3);
-        _coin(g, 48, ground - 3);
-        _gap(g, 56, 2);
-        _enemy(g, 64, ground);
-        _platform(g, 70, ground - 3, 4);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 70 + i, ground - 4);
-        }
-        _put(g, 80, ground, 'S');
-        _platform(g, 86, ground - 4, 3);
-        _put(g, 87, ground - 5, 'H');
-        _gap(g, 94, 3);
-        _platform(g, 100, ground - 2, 5);
-        _coin(g, 101, ground - 3);
-        _coin(g, 102, ground - 3);
-        _enemy(g, 112, ground);
-        _platform(g, 118, ground - 3, 3);
-        _put(g, 119, ground - 3, '?');
-        _put(g, 126, ground, 'S');
-        _gap(g, 132, 2);
-        _platform(g, 138, ground - 4, 4);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 139 + i, ground - 5);
-        }
-        _enemy(g, 148, ground);
-        _platform(g, 156, ground - 1, 5);
-        _coin(g, 157, ground - 2);
-        _coin(g, 158, ground - 2);
-        _gap(g, 166, 3);
-        _put(g, 174, ground, 'S');
-        _platform(g, 180, ground - 4, 3);
-        _put(g, 181, ground - 4, 'M');
-        _enemy(g, 192, ground);
-        _platform(g, 198, ground - 2, 4);
-        _put(g, 200, ground - 2, '?');
-        _gap(g, 208, 2);
-        _platform(g, 214, ground - 3, 5);
-        for (var i = 0; i < 5; i++) {
-          _coin(g, 214 + i, ground - 4);
-        }
-        _enemy(g, 226, ground);
-        _put(g, 232, ground, 'S');
-        _platform(g, 238, ground - 4, 3);
-        _put(g, 239, ground - 5, 'H');
-        _gap(g, 246, 3);
-        _platform(g, 252, ground - 2, 4);
-        _coin(g, 253, ground - 3);
-        _coin(g, 254, ground - 3);
-        _enemy(g, 264, ground);
-        _platform(g, 272, ground - 3, 3);
-        _put(g, 273, ground - 3, 'M');
-        _platform(g, 284, ground - 1, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 285 + i, ground - 2);
-        }
-        _gap(g, 296, 2);
       case 5: // 花瓣断桥 — 间奏：花瓣飘落
         _platform(g, 6, ground - 2, 5);
         for (var i = 0; i < 4; i++) {

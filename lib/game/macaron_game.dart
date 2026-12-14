@@ -2,11 +2,13 @@ import 'package:macaron_girlfriend_run/data/lamp_steps.dart';
 import 'package:macaron_girlfriend_run/game/render/lamp_steps_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_river_art.dart';
 import 'package:macaron_girlfriend_run/data/white_river_course.dart';
+import 'package:macaron_girlfriend_run/game/entities/fog_tower_wind.dart';
 import 'package:macaron_girlfriend_run/data/shadow_bubble_course.dart';
 import 'package:macaron_girlfriend_run/game/entities/shadow_bubble_relay.dart';
 import 'package:macaron_girlfriend_run/game/render/shadow_bubble_art.dart';
 import 'package:macaron_girlfriend_run/data/lyric_world.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
+
 import 'dart:math' as math;
 
 import 'package:flame/components.dart';
@@ -147,6 +149,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   final _moonLinks = <StagePlatform, StagePlatform>{};
   final List<MistRailSignal> _mistSignals = [];
   ShadowBubbleRelay? _shadowRelay;
+  FogTowerWind? _towerWind;
   final List<BriarLatch> _briars = [];
   DawnAlarm? _dawnAlarm;
   QuietCloudBud? _quietBud;
@@ -534,6 +537,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           )
         : null;
     if (_shadowRelay case final relay?) world.add(relay);
+    _towerWind = worldIndex == 5 && levelIndex == 4
+        ? FogTowerWind(groundY - tile)
+        : null;
+    if (_towerWind case final shaft?) world.add(shaft);
     _collectStagePlatforms(tile);
     _placeBonusPickups(tile);
     world.addAll(_briars);
@@ -754,6 +761,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 12, 4),
         (BonusKind.superman, 145, 7),
         (BonusKind.plane, 223, 5),
+      ],
+      (5, 4) => const [
+        (BonusKind.gum, 18, 5),
+        (BonusKind.superman, 172, 4),
+        (BonusKind.plane, 294, 5),
       ],
       (5, 3) => const [
         (BonusKind.gum, 15, 5),
@@ -1484,6 +1496,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.position.y < (level.height - 4) * tile) {
       return '回头看灯下的小路';
     }
+    if (_towerWind != null && col >= 71 && col <= 82) {
+      return '跳进风柱，升高后向右走';
+    }
     if (_shadowRelay != null && dir > 0 && col >= 54 && col <= 61) {
       return '跳过镜框点亮上泡，跑过去点亮下泡';
     }
@@ -2104,6 +2119,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       player.velocity.y = 1400;
     }
 
+    if (!flying &&
+        (_towerWind?.lift(player.position, player.velocity) ?? false)) {
+      player.onGround = false;
+    }
     final wasRising = player.velocity.y < 0;
     _moveAxis(dt, horizontal: true);
     final feetBefore = player.position.y;
@@ -3136,9 +3155,8 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         continue;
       }
       final hitbox = shot.hitbox;
-      final blocked = _nearbySolids(
-        hitbox,
-      ).any((solid) => solid.overlaps(hitbox));
+      final blocked = _nearbySolids(hitbox)
+          .any((solid) => solid.overlaps(hitbox));
       if (blocked) {
         shot.consume();
         continue;
@@ -3235,9 +3253,8 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         continue;
       }
       final hitbox = shot.hitbox;
-      final blocked = _nearbySolids(
-        hitbox,
-      ).any((solid) => solid.overlaps(hitbox));
+      final blocked = _nearbySolids(hitbox)
+          .any((solid) => solid.overlaps(hitbox));
       if (blocked) {
         fx.enemyCandyPop(shot.position.clone());
         shot.consume();

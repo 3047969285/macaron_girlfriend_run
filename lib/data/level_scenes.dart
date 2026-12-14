@@ -1,6 +1,7 @@
 import 'package:macaron_girlfriend_run/data/lamp_steps.dart';
 import 'package:macaron_girlfriend_run/data/dawn_dew_course.dart';
 import 'package:macaron_girlfriend_run/data/white_river_course.dart';
+import 'package:macaron_girlfriend_run/data/fog_tower.dart';
 import 'package:macaron_girlfriend_run/data/dawn_sun_course.dart';
 import 'package:macaron_girlfriend_run/data/shadow_bubble_course.dart';
 import 'package:macaron_girlfriend_run/data/white_saddle_course.dart';
@@ -368,6 +369,11 @@ class LevelScenes {
     }
     if (world == 5 && level == 2) {
       for (final (from, to) in LostSeam.clearSections) {
+        banned.fillRange(from, to, true);
+      }
+    }
+    if (world == 5 && level == 4) {
+      for (final (from, to) in FogTower.clear) {
         banned.fillRange(from, to, true);
       }
     }
