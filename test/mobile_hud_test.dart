@@ -14,11 +14,40 @@ Future<void> _setView(WidgetTester tester, Size size) async {
 
 double _hintOpacity(WidgetTester tester) => tester
     .widget<AnimatedOpacity>(
-      find.ancestor(of: find.text('横置手机或加宽窗口'), matching: find.byType(AnimatedOpacity)),
+      find.ancestor(
+        of: find.text('横置手机或加宽窗口'),
+        matching: find.byType(AnimatedOpacity),
+      ),
     )
     .opacity;
 
 void main() {
+  testWidgets('歌词是有对比度的独立字幕，在手机宽度最多两行', (tester) async {
+    await _setView(tester, const Size(568, 320));
+    const line = '把声音留给这段旅程，把时间留给眼前的路';
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 168,
+              child: GameLyricCaption(
+                line: line,
+                song: '白马',
+                accent: Color(0xfff3bbce),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    final caption = tester.widget<Text>(find.text(line));
+    expect(caption.maxLines, 2);
+    expect(caption.textAlign, TextAlign.center);
+    expect(tester.getSize(find.byType(GameLyricCaption)).height, lessThan(75));
+  });
+
   testWidgets('Boss 血条紧凑，不拉满整行', (tester) async {
     await _setView(tester, const Size(800, 400));
     await tester.pumpWidget(
@@ -30,7 +59,17 @@ void main() {
               width: 800,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [Align(alignment: Alignment.topCenter, child: BossHpBar(hp: 2, maxHp: 3, enraged: false, counterWindow: false))],
+                children: [
+                  Align(
+                    alignment: Alignment.topCenter,
+                    child: BossHpBar(
+                      hp: 2,
+                      maxHp: 3,
+                      enraged: false,
+                      counterWindow: false,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -45,7 +84,16 @@ void main() {
 
     await tester.pumpWidget(
       const MaterialApp(
-        home: Scaffold(body: Center(child: BossHpBar(hp: 1, maxHp: 3, enraged: true, counterWindow: false))),
+        home: Scaffold(
+          body: Center(
+            child: BossHpBar(
+              hp: 1,
+              maxHp: 3,
+              enraged: true,
+              counterWindow: false,
+            ),
+          ),
+        ),
       ),
     );
     expect(find.text('Boss 狂暴中'), findsOneWidget);
@@ -63,7 +111,12 @@ void main() {
 
     await _setView(tester, const Size(800, 400));
     await tester.pumpWidget(
-      const MaterialApp(home: GameViewport(key: ValueKey('landscape'), child: SizedBox.expand())),
+      const MaterialApp(
+        home: GameViewport(
+          key: ValueKey('landscape'),
+          child: SizedBox.expand(),
+        ),
+      ),
     );
     expect(find.text('横置手机或加宽窗口'), findsNothing);
   });

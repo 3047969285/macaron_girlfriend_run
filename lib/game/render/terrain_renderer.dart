@@ -863,12 +863,12 @@ class TerrainRenderer extends PositionComponent {
       r.bottomCenter,
       [
         Colors.white,
-        Color.lerp(accent, Colors.white, .74)!,
-        Color.lerp(accent, Colors.white, .42)!,
+        Color.lerp(accent, const Color(0xffffedf0), .66)!,
+        Color.lerp(accent, const Color(0xffffdae4), .39)!,
         accent,
         rim,
       ],
-      const [0, .13, .76, .8, 1],
+      const [0, .14, .63, .86, 1],
     );
     canvas.drawRRect(rrect, Paint()..shader = shader);
     shader.dispose();
@@ -880,28 +880,34 @@ class TerrainRenderer extends PositionComponent {
         ..color = rim,
     );
     canvas.drawLine(
-      Offset(r.left + radius.x, r.top + 3),
-      Offset(r.right - radius.x, r.top + 3),
+      Offset(r.left + radius.x, r.top + 2.5),
+      Offset(r.right - radius.x, r.top + 2.5),
       Paint()
         ..color = Colors.white
-        ..strokeWidth = 2.4
+        ..strokeWidth = 1.55
         ..strokeCap = StrokeCap.round,
     );
     if (!duckCeiling) {
       // 一层浅色夹心，上下壳保留完整的落脚边界。
       final filling = RRect.fromRectAndRadius(
-        Rect.fromLTWH(r.left + 1, r.center.dy - 3.5, r.width - 2, 8),
+        Rect.fromLTWH(r.left + 1, r.center.dy - 1.5, r.width - 2, 5),
         const Radius.circular(4),
       );
       canvas.drawRRect(
         filling.shift(const Offset(0, 1.6)),
         Paint()..color = rim.withValues(alpha: .38),
       );
-      canvas.drawRRect(filling, Paint()..color = const Color(0xfffff8e9));
-      canvas.drawRRect(filling.deflate(1.5), Paint()..color = Colors.white);
+      canvas.drawRRect(
+        filling,
+        Paint()..color = Color.lerp(accent, const Color(0xffffe3ed), .75)!,
+      );
+      canvas.drawRRect(
+        filling.deflate(1.5),
+        Paint()..color = const Color(0x93fff8f5),
+      );
       final glaze = Paint()
         ..color = Colors.white.withValues(alpha: .85)
-        ..strokeWidth = 3
+        ..strokeWidth = 2
         ..strokeCap = StrokeCap.round;
       canvas.drawLine(
         Offset(r.left + 9, r.top + 9),

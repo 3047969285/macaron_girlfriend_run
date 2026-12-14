@@ -47,6 +47,7 @@ class MacaronGame extends FlameGame {
     required this.levelIndex,
     required this.role,
     this.enableSyncedLyrics = false,
+    this.focusCameraOnMobile = false,
     this.onHudChanged,
     this.onWin,
     this.onLoseLife,
@@ -57,6 +58,7 @@ class MacaronGame extends FlameGame {
   final int levelIndex;
   final PlayerRole role;
   final bool enableSyncedLyrics;
+  final bool focusCameraOnMobile;
   final VoidCallback? onHudChanged;
   final void Function(LevelResult result)? onWin;
   final VoidCallback? onLoseLife;
@@ -1117,6 +1119,36 @@ class MacaronGame extends FlameGame {
     return '★ 通关　★★ 糖果≥$two　★★★ 糖果≥$three 且剩≥45秒';
   }
 
+  bool get _focusedCamera =>
+      focusCameraOnMobile && size.y <= 520 && size.x > size.y;
+
+  double get _cameraBias =>
+      _focusedCamera ? (player.facingRight ? .10 : -.10) : cameraLeadBias;
+
+  // Only suggest a jump for a gap at the current ground elevation that has
+  // a visible landing shortly afterwards. Drops and ladders keep their design.
+  String? get routeCue {
+    if (!levelReady || player.dead || !player.visuallyGrounded) return null;
+    final dir = player.facingRight ? 1 : -1;
+    final tile = GameConstants.tileSize;
+    final col = (player.position.x / tile).floor();
+    final row = (player.position.y / tile).round();
+    if (row < 0 || row >= level.height) return null;
+    final cells = level.rows[row];
+    bool hasGround(int x) => x >= 0 && x < cells.length && cells[x] == '#';
+    bool gap(int x) => x >= 0 && x < cells.length && cells[x] == ' ';
+    if (hasGround(col) && gap(col + dir) && hasGround(col + 2 * dir)) {
+      return '前面有缺口，跳过去';
+    }
+    if (hasGround(col) &&
+        gap(col + dir) &&
+        gap(col + 2 * dir) &&
+        hasGround(col + 3 * dir)) {
+      return '前面有缺口，先跑再跳';
+    }
+    return null;
+  }
+
   void _snapCamera() {
     if (!levelReady || size.x <= 0 || size.y <= 0) {
       return;
@@ -1126,17 +1158,24 @@ class MacaronGame extends FlameGame {
     final look = player.facingRight
         ? GameConstants.cameraLookAhead * 0.55
         : -GameConstants.cameraLookAhead * 0.55;
-    var cx = player.position.x + look + size.x * cameraLeadBias;
-    var cy = player.position.y + 30;
-    final minX = size.x / 2;
-    final maxX = mathMax(minX, mapW - size.x / 2);
-    final minY = size.y / 2;
-    final maxY = mathMax(minY, mapH - size.y / 2);
+    camera.viewfinder.zoom = _focusedCamera
+        ? (size.x / 600).clamp(
+            1.05,
+            levelIndex == GameConstants.depthLevelIndex ? 1.06 : 1.14,
+          )
+        : 1.0;
+    final view = size / camera.viewfinder.zoom;
+    var cx = player.position.x + look + view.x * _cameraBias;
+    var cy = player.position.y + (_focusedCamera ? -14 : 30);
+    final minX = view.x / 2;
+    final maxX = mathMax(minX, mapW - view.x / 2);
+    final minY = view.y / 2;
+    final maxY = mathMax(minY, mapH - view.y / 2);
     camera.viewfinder.position = Vector2(
       cx.clamp(minX, maxX),
       cy.clamp(minY, maxY),
     );
-    ambient?.syncViewport(camera.viewfinder.position.x, size.x);
+    ambient?.syncViewport(camera.viewfinder.position.x, view.x);
   }
 
   @override
@@ -1164,7 +1203,9 @@ class MacaronGame extends FlameGame {
     if (enemies.isNotEmpty && size.x > 0) {
       // 相机为了让人物靠中偏左而整体前移了；敌人是否行动仍以原来的中心为准，
       // 画面偏移不影响关卡节奏。
-      final camX = camera.viewfinder.position.x - size.x * cameraLeadBias;
+      final camX =
+          camera.viewfinder.position.x -
+          size.x / camera.viewfinder.zoom * _cameraBias;
       final margin = size.x * 0.85 + 220;
       for (final e in enemies) {
         e.simActive = (e.position.x - camX).abs() < margin;
@@ -2630,18 +2671,19 @@ class MacaronGame extends FlameGame {
         GameConstants.cameraLookAhead *
         (player.wantsRun ? 1.0 : 0.55);
     _lookAhead = dampCamera(_lookAhead, wantLook, 6, dt);
-    var cx = player.position.x + _lookAhead + size.x * cameraLeadBias;
-    var cy = player.position.y + 30;
+    final view = size / camera.viewfinder.zoom;
+    var cx = player.position.x + _lookAhead + view.x * _cameraBias;
+    var cy = player.position.y + (_focusedCamera ? -14 : 30);
     if (_shakeTimer > 0) {
       final s = _shakeMag * (_shakeTimer / 0.18);
       final amp = GameConstants.cameraShakeMax * s * 0.3;
       cx += math.sin(_shakeTimer * 42) * amp;
       cy += math.cos(_shakeTimer * 38) * amp * 0.7;
     }
-    final minX = size.x / 2;
-    final maxX = mathMax(minX, mapW - size.x / 2);
-    final minY = size.y / 2;
-    final maxY = mathMax(minY, mapH - size.y / 2);
+    final minX = view.x / 2;
+    final maxX = mathMax(minX, mapW - view.x / 2);
+    final minY = view.y / 2;
+    final maxY = mathMax(minY, mapH - view.y / 2);
     cx = cx.clamp(minX, maxX);
     cy = cy.clamp(minY, maxY);
     final cur = camera.viewfinder.position;
@@ -2649,7 +2691,7 @@ class MacaronGame extends FlameGame {
       dampCamera(cur.x, cx, 8, dt),
       dampCamera(cur.y, cy, 8, dt),
     );
-    ambient?.syncViewport(camera.viewfinder.position.x, size.x);
+    ambient?.syncViewport(camera.viewfinder.position.x, view.x);
   }
 
   int starRating() {

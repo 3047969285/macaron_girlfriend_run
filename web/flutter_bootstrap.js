@@ -226,14 +226,12 @@
     if (!offlineReady) return;
     if (!sourceAvailable) {
       if (readStored(WARM_KEY) !== buildId) {
-        showStatus('离线资源尚未完整准备，请联网后重新打开。');
+        showStatus('离线资源尚未完整准备，请联网后重新打开。', true);
       }
       return;
     }
-    if (isSlowNetwork(firstFrameMs)) {
-      showStatus('网络较慢，已跳过后台离线下载，游戏会更流畅。', true);
-      return;
-    }
+    // Background-only state: do not lay a banner over lyrics or controls.
+    if (isSlowNetwork(firstFrameMs)) return;
     const sw = navigator.serviceWorker;
     if (!sw.controller) {
       // 首次访问时 Service Worker 可能刚接管页面；等它接管，否则请求不会进入缓存。
@@ -261,7 +259,6 @@
         if (entries.every(Boolean)) return;
       }
     }
-    showStatus('正在准备离线资源，请保持联网并不要关闭页面。');
     const nextBundle = `${BUNDLE_PREFIX}${buildId}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     try {
       const cache = await caches.open(nextBundle);
@@ -283,7 +280,6 @@
     if (currentBundle && currentBundle !== nextBundle) {
       await caches.delete(currentBundle).catch(() => {});
     }
-    showStatus('核心离线资源已准备，歌曲会在首次播放后缓存。', true);
   };
 
   // 新构建上线后旧缓存里的字体和图片都是过期文件，Service Worker 却会优先返回它们。
@@ -320,7 +316,7 @@
       // 首帧后先让菜单和第一关资源喘口气，再开始后台离线下载。
       setTimeout(() => {
         warmUp(buildId, firstFrameMs).catch((err) => {
-          showStatus('离线资源未准备完成，请保持联网并重新打开。');
+          showStatus('离线资源未准备完成，请保持联网并重新打开。', true);
           console.warn('离线预热未完成，下次打开会重试', err);
         });
       }, 3000);

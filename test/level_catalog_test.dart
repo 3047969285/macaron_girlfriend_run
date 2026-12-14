@@ -1226,7 +1226,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 150));
 
-    expect(find.text('Boss · 踩踏破防'), findsOneWidget);
+    expect(find.text('从上面踩，别正面撞'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

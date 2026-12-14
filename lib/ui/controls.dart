@@ -74,6 +74,7 @@ class TouchControls extends StatefulWidget {
     this.skillTint = MacaronColors.lilac,
     this.skillLabel = '冲刺',
     this.scale = 1,
+    this.compact = false,
   });
 
   final ValueChanged<bool> onLeft;
@@ -94,6 +95,7 @@ class TouchControls extends StatefulWidget {
   final Color skillTint;
   final String skillLabel;
   final double scale;
+  final bool compact;
 
   @override
   State<TouchControls> createState() => _TouchControlsState();
@@ -138,7 +140,9 @@ class _TouchControlsState extends State<TouchControls> {
     final width = MediaQuery.sizeOf(context).width;
     final available = width - pad.left - pad.right - 16;
     final maxScale = (available / _baseWidth).clamp(0.6, 1.25);
-    final s = widget.scale.clamp(0.6, maxScale).toDouble();
+    final compact = widget.compact && MediaQuery.sizeOf(context).height < 460;
+    final preferred = compact ? widget.scale * .86 : widget.scale;
+    final s = preferred.clamp(0.6, maxScale).toDouble();
     final rightPad = 10.0 + pad.right;
     final bottomPad = 8.0 + pad.bottom;
 
