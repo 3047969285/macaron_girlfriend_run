@@ -60,6 +60,7 @@ void main() {
     for (final chapter in [
       ...List.generate(6, (world) => (world, 0)),
       (2, 1),
+      (4, 1),
     ]) {
       final route = maps[chapter]!;
       final nearest = [

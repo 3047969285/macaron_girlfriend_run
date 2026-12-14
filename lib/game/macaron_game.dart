@@ -6,6 +6,7 @@ import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:macaron_girlfriend_run/data/audio_service.dart';
+import 'package:macaron_girlfriend_run/data/dawn_alarm_course.dart';
 import 'package:macaron_girlfriend_run/data/enemy_kind.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/level_catalog.dart';
@@ -15,6 +16,7 @@ import 'package:macaron_girlfriend_run/game/effects/score_candy_burst.dart';
 import 'package:macaron_girlfriend_run/game/entities/entities.dart';
 import 'package:macaron_girlfriend_run/game/enemy_patrol.dart';
 import 'package:macaron_girlfriend_run/game/player/girlfriend_player.dart';
+import 'package:macaron_girlfriend_run/game/render/dawn_alarm_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/terrain_renderer.dart';
 import 'package:macaron_girlfriend_run/game/render/song_backdrop.dart';
@@ -105,6 +107,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   final List<SpringPad> springs = [];
   final List<CheckpointPad> checkpoints = [];
   final List<StagePlatform> stagePlatforms = [];
+  DawnAlarm? _dawnAlarm;
   GoalFlag? goal;
   MacaronBoss? boss;
   late FxLayer fx;
@@ -272,6 +275,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     springs.clear();
     checkpoints.clear();
     stagePlatforms.clear();
+    _dawnAlarm = null;
     goal = null;
     boss = null;
     gunTimer = 0;
@@ -433,6 +437,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
               LifeHeart(position: Vector2(px + tile / 2, py + tile / 2)),
             );
             break;
+          case '!':
+            if (worldIndex == 4 && levelIndex == 1) {
+              _dawnAlarm = DawnAlarm(Vector2(px + tile / 2, py + tile));
+            }
+            break;
           case 'S':
             springs.add(SpringPad(position: Vector2(px, py + tile - 20)));
             break;
@@ -441,6 +450,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     }
     _collectStagePlatforms(tile);
     _placeBonusPickups(tile);
+    if (_dawnAlarm case final alarm?) world.add(alarm);
 
     totalCoins = coins.length;
     _cachedSolids = terrain.map((e) => e.rect).toList(growable: false);
@@ -562,6 +572,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 11, 4),
         (BonusKind.superman, 111, 7),
         (BonusKind.plane, 153, 6),
+      ],
+      (4, 1) => const [
+        (BonusKind.gum, 12, 3),
+        (BonusKind.superman, 167, 4),
+        (BonusKind.plane, 218, 3),
       ],
       _ => null,
     };
@@ -1099,6 +1114,22 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     player.pounding = false;
     player.velocity.y =
         GameConstants.playerJumpVelocityFor(level.difficulty) * 0.42;
+    final alarm = _dawnAlarm;
+    if (alarm != null && alarm.wakeAt(player.position)) {
+      final bridge = StagePlatform(
+        position: Vector2(
+          DawnAlarmCourse.crossingStart * GameConstants.tileSize,
+          alarm.y,
+        ),
+        tiles: DawnAlarmCourse.crossingTiles,
+        kind: StagePlatformKind.oneWay,
+        underlay: DawnAlarmArt.bridge,
+      );
+      stagePlatforms.add(bridge);
+      world.add(bridge);
+      fx.powerUp(alarm.position - Vector2(0, 60));
+      AudioService.instance.powerUp();
+    }
     var hit = false;
     for (final enemy in List<SoftEnemy>.from(enemies)) {
       if (enemy.dead) {
@@ -1243,6 +1274,21 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     }
     final row = (player.position.y / tile).round();
     if (row < 0 || row >= level.height) return null;
+    final alarm = _dawnAlarm;
+    if (alarm != null && row == level.height - 2) {
+      if (!alarm.awake &&
+          dir > 0 &&
+          col >= DawnAlarmCourse.alarmColumn - 4 &&
+          col <= DawnAlarmCourse.alarmColumn + 1) {
+        return '下砸开桥，也能跳过去';
+      }
+      if (alarm.awake &&
+          col + dir >= DawnAlarmCourse.crossingStart &&
+          col + dir <
+              DawnAlarmCourse.crossingStart + DawnAlarmCourse.crossingTiles) {
+        return null; // 已铺好桥，不再提示跳地图数据里的缺口。
+      }
+    }
     final cells = level.rows[row];
     bool hasGround(int x) => x >= 0 && x < cells.length && cells[x] == '#';
     bool gap(int x) => x >= 0 && x < cells.length && cells[x] == ' ';

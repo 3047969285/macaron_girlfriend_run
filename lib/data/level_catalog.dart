@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:macaron_girlfriend_run/data/dawn_alarm_course.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/level_names.dart';
 import 'package:macaron_girlfriend_run/data/level_scenes.dart';
@@ -272,9 +273,8 @@ class LevelCatalog {
   /// 通向一座空中岛屿（糖果弧线、生命心、能量马卡龙，岛上形状随世界不同）。
   /// 地面关卡本身一格都不动，只是整体下移 [skyRows] 行；找不到空地时不加。
   static List<String> _addSkyLayer(List<String> rows, int world, int level) {
-    if (world == 4 && level == 0) {
-      // 站梯最高接近八格，再起跳仍要留出完整人物和镜头的高度。
-      // 只加净空，不向车顶插入程序生成的弹簧岛。
+    if (world == 4 && level <= 1) {
+      // 手作清晨关只补高处净空，保留完整肖像与起跳空间，不插入程序生成的弹簧岛。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
     if (((world <= 1 || world == 3 || world == 5) && level == 0) ||
@@ -493,6 +493,11 @@ class LevelCatalog {
 
     if (world == 5 && level == 0) {
       LostOpening.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 4 && level == 1) {
+      DawnAlarmCourse.build(grid);
       return [for (final row in grid) row.join()];
     }
 

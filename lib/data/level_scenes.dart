@@ -299,6 +299,9 @@ class LevelScenes {
       banned.fillRange(48, 101, true);
       // 保持末班站的两件自选道具可从支路抵达。
       banned.fillRange(188, 198, true);
+    } else if (world == 4 && level == 1) {
+      // 保留闹钟的下砸入口及三次潮沟跳跃，不让随机砖改写两种方案。
+      banned.fillRange(55, 87, true);
     } else if (world == 5 && level == 0) {
       // 糖线按最近实台吸附。保留去程、折返和渡口的净空，避免新砖截走糖线。
       banned.fillRange(9, 31, true);
