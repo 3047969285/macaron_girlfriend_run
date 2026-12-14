@@ -1,3 +1,4 @@
+import 'package:macaron_girlfriend_run/data/dawn_finale_course.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_crown_art.dart';
 import 'package:macaron_girlfriend_run/data/dawn_crown_course.dart';
 import 'package:macaron_girlfriend_run/data/white_snow_course.dart';
@@ -3145,6 +3146,8 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         final dew =
             worldIndex == 0 && levelIndex == 4 && marker == SuyanDew.marker;
         final silver = worldIndex == 1 && levelIndex == 6 && marker == 'i';
+        final finaleLedge = worldIndex == 4 && levelIndex == 10 &&
+            marker == DawnFinaleCourse.ledgeMarker;
         final crownLedge = worldIndex == 4 &&
             levelIndex == 9 && marker == DawnCrownCourse.marker;
         final snowBridge = worldIndex == 1 &&
@@ -3157,7 +3160,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         final petalLeaf = petal != null && marker == 'p';
         final wayfinderDeck = _wayfinder != null && marker == LostWayfinder.pathMarker;
         final cometTrack = _cometStride != null && marker == QuietComet.marker;
-        if (!crownLedge && !snowBridge && !sandRoof && !wayfinderDeck && !hoop && !silver &&
+        if (!finaleLedge && !crownLedge && !snowBridge && !sandRoof && !wayfinderDeck && !hoop && !silver &&
             !cometTrack &&
             !seaSlide &&
             !mirrorSpan &&
