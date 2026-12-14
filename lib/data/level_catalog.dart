@@ -27,6 +27,7 @@ import 'package:macaron_girlfriend_run/data/reflection_fountain.dart';
 import 'package:macaron_girlfriend_run/data/quiet_cloud.dart';
 import 'package:macaron_girlfriend_run/data/quiet_firefly.dart';
 import 'package:macaron_girlfriend_run/data/quiet_hall.dart';
+import 'package:macaron_girlfriend_run/data/quiet_comet.dart';
 import 'package:macaron_girlfriend_run/data/quiet_moon_bridge.dart';
 import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
@@ -342,6 +343,10 @@ class LevelCatalog {
     }
     if (world == 5 && level == 1) {
       // 折页屋的台面要保留长跳、蹲降和上层柜子的净空。
+      return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
+    }
+    if (world == 3 && level == 6) {
+      // 加速跑道和长跨口上方保留完整的手作起落区。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
     if (world == 3 && level == 5) {
@@ -703,6 +708,11 @@ class LevelCatalog {
 
     if (world == 5 && level == 2) {
       LostSeam.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 3 && level == 6) {
+      QuietComet.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -3442,64 +3452,6 @@ class LevelCatalog {
   static void _worldTaroStar(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 6: // 流星滑道 — 副歌B：流星意象，快节奏
-        _platform(g, 6, ground - 3, 4);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 7 + i, ground - 4);
-        }
-        _put(g, 6, ground - 3, '?');
-        _gap(g, 16, 3);
-        _enemy(g, 24, ground);
-        _put(g, 30, ground, 'S');
-        _platform(g, 36, ground - 4, 3);
-        _put(g, 37, ground - 4, 'M');
-        _gap(g, 44, 2);
-        _platform(g, 50, ground - 2, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 51 + i, ground - 3);
-        }
-        _enemy(g, 60, ground);
-        _put(g, 66, ground, 'S');
-        _platform(g, 72, ground - 3, 4);
-        _coin(g, 73, ground - 4);
-        _coin(g, 74, ground - 4);
-        _put(g, 75, ground - 3, '?');
-        _gap(g, 82, 3);
-        _platform(g, 88, ground - 4, 3);
-        _put(g, 89, ground - 5, 'H');
-        _enemy(g, 98, ground);
-        _put(g, 104, ground, 'S');
-        _platform(g, 110, ground - 2, 5);
-        _coin(g, 111, ground - 3);
-        _coin(g, 112, ground - 3);
-        _coin(g, 113, ground - 3);
-        _gap(g, 120, 2);
-        _platform(g, 126, ground - 3, 4);
-        _put(g, 128, ground - 3, '?');
-        _enemy(g, 136, ground);
-        _put(g, 142, ground, 'S');
-        _platform(g, 148, ground - 4, 3);
-        _put(g, 149, ground - 4, 'M');
-        _gap(g, 156, 3);
-        _platform(g, 162, ground - 2, 5);
-        for (var i = 0; i < 5; i++) {
-          _coin(g, 162 + i, ground - 3);
-        }
-        _enemy(g, 172, ground);
-        _platform(g, 178, ground - 3, 3);
-        _coin(g, 179, ground - 4);
-        _gap(g, 186, 2);
-        _put(g, 194, ground, 'S');
-        _platform(g, 200, ground - 4, 3);
-        _coin(g, 201, ground - 5);
-        _coin(g, 202, ground - 5);
-        _enemy(g, 212, ground);
-        _platform(g, 218, ground - 1, 4);
-        _put(g, 220, ground - 1, '?');
-        _platform(g, 232, ground - 2, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 233 + i, ground - 3);
-        }
       case 7: // 安眠高台 — 桥段：安眠意象，高台俯瞰
         _platform(g, 6, ground - 2, 5);
         _coin(g, 7, ground - 3);

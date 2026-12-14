@@ -40,6 +40,7 @@ import 'package:macaron_girlfriend_run/game/render/quiet_steps_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_cloud_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_moon_bridge_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_hall_art.dart';
+import 'package:macaron_girlfriend_run/game/render/quiet_comet_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_firefly_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 
@@ -492,6 +493,9 @@ class TerrainRenderer extends PositionComponent {
     }
     if (worldIndex == 0 && sceneSeed == GameConstants.sceneSeedFor(0, 5)) {
       SuyanCanyonArt.drawCanyon(canvas, groundY - GameConstants.tileSize);
+    }
+    if (worldIndex == 3 && sceneSeed == GameConstants.sceneSeedFor(3, 6)) {
+      QuietCometArt.drawRidge(canvas, groundY - GameConstants.tileSize);
     }
   }
 

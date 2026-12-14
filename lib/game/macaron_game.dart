@@ -41,12 +41,14 @@ import 'package:macaron_girlfriend_run/data/quiet_cloud.dart';
 import 'package:macaron_girlfriend_run/data/quiet_moon_bridge.dart';
 import 'package:macaron_girlfriend_run/data/quiet_firefly.dart';
 import 'package:macaron_girlfriend_run/data/quiet_hall.dart';
+import 'package:macaron_girlfriend_run/data/quiet_comet.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/game/effects/fx_layer.dart';
 import 'package:macaron_girlfriend_run/game/effects/score_candy_burst.dart';
 import 'package:macaron_girlfriend_run/game/entities/dawn_tide_surge.dart';
 import 'package:macaron_girlfriend_run/game/entities/dawn_sun_mirrors.dart';
 import 'package:macaron_girlfriend_run/game/entities/entities.dart';
+import 'package:macaron_girlfriend_run/game/entities/comet_stride.dart';
 import 'package:macaron_girlfriend_run/game/entities/firefly_deck.dart';
 import 'package:macaron_girlfriend_run/game/entities/dew_membrane.dart';
 import 'package:macaron_girlfriend_run/game/entities/canyon_climb.dart';
@@ -68,6 +70,7 @@ import 'package:macaron_girlfriend_run/game/render/quiet_steps_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_cloud_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_moon_bridge_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_hall_art.dart';
+import 'package:macaron_girlfriend_run/game/render/quiet_comet_art.dart';
 import 'package:macaron_girlfriend_run/game/render/song_backdrop.dart';
 import 'package:macaron_girlfriend_run/game/visual_frame_pacing.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
@@ -166,6 +169,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   DawnAlarm? _dawnAlarm;
   QuietCloudBud? _quietBud;
   QuietHallRoost? _hallRoost;
+  CometStride? _cometStride;
   Vector2? _quietSpringPoint;
   DawnTideSurge? _dawnTide;
   DawnSunMirrors? _sunMirrors;
@@ -365,6 +369,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     final sceneSeed = GameConstants.sceneSeedFor(worldIndex, levelIndex);
     spawnPoint = Vector2(tile * 2, tile * 8);
     final groundY = (level.height - 1) * tile;
+    _cometStride = worldIndex == 3 && levelIndex == 6
+        ? CometStride(groundY - tile)
+        : null;
     _canyonClimb = worldIndex == 0 && levelIndex == 5
         ? CanyonClimb(groundY - tile)
         : null;
@@ -716,6 +723,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       ],
     };
     final detour = switch ((worldIndex, levelIndex)) {
+      (3, 6) => const [
+        (BonusKind.gum, 18, 4),
+        (BonusKind.superman, 175, 6),
+        (BonusKind.plane, 257, 7),
+      ],
       (3, 5) => const [
         (BonusKind.gum, 17, 4),
         (BonusKind.superman, 155, 6),
@@ -1699,6 +1711,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.position.y <= (level.height - 4) * tile + 5) {
       return '等叶台亮，再跳过去';
     }
+    if (_cometStride case final stride?
+        when dir > 0 && stride.onTrack(player.position.x, player.position.y)) {
+      return stride.charge >= CometStride.readyAt
+          ? '已提速，到边再跳'
+          : '顺着星光跑，再跳远';
+    }
     if (_hallRoost != null &&
         dir > 0 &&
         col >= QuietHall.boards.left - 7 &&
@@ -2182,6 +2200,21 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     // 蹲着按跳：允许起跳去顶砖；没按跳时绝不自动跳
     final wantJump = jumpedEdge || player.jumpBufferTimer > 0;
     final canJump = player.coyoteTimer > 0 && (!ducking || jumpedEdge);
+    if (_cometStride case final stride?) {
+      player.velocity.x = stride.adjust(
+        dt,
+        x: player.position.x,
+        feet: player.position.y,
+        velocity: player.velocity.x,
+        grounded: player.onGround,
+        running: player.wantsRun,
+        braking: ducking || player.skillDashing || planeTimer > 0 || vehicleTimer > 0,
+        takingOff: wantJump && canJump,
+      );
+      if (wantJump && canJump && stride.charge >= CometStride.readyAt) {
+        fx.softTrail(player.position.clone(), MacaronColors.lilac);
+      }
+    }
     if (wantJump && canJump) {
       player.velocity.y = player.poweredUp
           ? GameConstants.playerPoweredJumpVelocityFor(level.difficulty)
@@ -2420,7 +2453,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         final mirrorSpan = worldIndex == 2 && levelIndex == 5 && marker == 'q';
         final petal = _petalBridge;
         final petalLeaf = petal != null && marker == 'p';
-        if (!mirrorSpan &&
+        final cometTrack = _cometStride != null && marker == QuietComet.marker;
+        if (!cometTrack &&
+            !mirrorSpan &&
             !petalLeaf &&
             !lampNiche &&
             !moonStone &&
@@ -2521,7 +2556,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           coastTravel: slopeCart
               ? math.max(0, level.rows[y].indexOf('<', x) - start) * tile
               : 0,
-          paintSurface: lampNiche && start == LampSteps.niche.$1
+          paintSurface: cometTrack
+              ? QuietCometArt.drawTrack
+              : lampNiche && start == LampSteps.niche.$1
               ? LampStepsArt.draw
               : moonStone
               ? (canvas, size) => QuietMoonBridgeArt.drawStone(

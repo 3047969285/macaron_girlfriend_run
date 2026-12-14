@@ -34,6 +34,7 @@ import 'package:macaron_girlfriend_run/game/render/quiet_steps_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_cloud_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_moon_bridge_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_hall_art.dart';
+import 'package:macaron_girlfriend_run/game/render/quiet_comet_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_firefly_art.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 
@@ -385,6 +386,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
 
   late final _lostCourier = LostTurnArt.isCourier(worldIndex, levelIndex, kind);
 
+  late final _cometVisitor = QuietCometArt.isCometVisitor(worldIndex, levelIndex, kind);
   late final _hallVisitor = QuietHallArt.isHallVisitor(worldIndex, levelIndex, kind);
   late final _fireflyVisitor = QuietFireflyArt.isMarshVisitor(
     worldIndex,
@@ -1252,6 +1254,12 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
         size.toSize(),
         _walkDistance,
         _warningTimer > 0,
+      );
+      return;
+    }
+    if (_cometVisitor) {
+      QuietCometArt.drawVisitor(
+        canvas, kind, size.toSize(), _walkDistance, _warningTimer > 0,
       );
       return;
     }

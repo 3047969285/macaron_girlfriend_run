@@ -437,6 +437,14 @@ class LevelScenes {
       banned.fillRange(106, 115, true);
       banned.fillRange(163, 171, true);
     }
+    if (world == 3 && level == 6) {
+      // 流星长跨不能借到程序砖；低路仍留可见的跑跳入口。
+      banned.fillRange(29, 47, true);
+      banned.fillRange(66, 78, true);
+      banned.fillRange(81, 147, true);
+      banned.fillRange(180, 200, true);
+      banned.fillRange(259, 273, true);
+    }
     if (world == 3 && level == 5) {
       // 逐间露出的窗棂不能凭空堵住原来的起落路径。
       banned.fillRange(31, 46, true);
