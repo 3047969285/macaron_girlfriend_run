@@ -41,6 +41,7 @@ import 'package:macaron_girlfriend_run/game/render/lost_seam_art.dart';
 import 'package:macaron_girlfriend_run/game/render/echo_hall_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_maze_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_wayfinder_art.dart';
+import 'package:macaron_girlfriend_run/game/render/lost_roof_return_art.dart';
 import 'package:macaron_girlfriend_run/game/render/briar_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_turn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_rein_art.dart';
@@ -1210,6 +1211,10 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
     }
     if (_tunnelGuest) {
       SilentTunnelCreature.draw(canvas, size.x, size.y, kind);
+      return;
+    }
+    if (worldIndex == 5 && levelIndex == 9 && kind == EnemyKind.walker) {
+      LostRoofReturnArt.visitor(canvas, _walkDistance);
       return;
     }
     if (worldIndex == 5 && levelIndex == 8 && kind == EnemyKind.walker) {

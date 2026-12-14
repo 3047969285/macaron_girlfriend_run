@@ -25,6 +25,7 @@ import 'package:macaron_girlfriend_run/game/entities/mirror_balance_deck.dart';
 import 'package:macaron_girlfriend_run/data/echo_hall.dart';
 import 'package:macaron_girlfriend_run/data/lost_maze_stairs.dart';
 import 'package:macaron_girlfriend_run/data/lost_wayfinder.dart';
+import 'package:macaron_girlfriend_run/data/lost_roof_return.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_wayfinder_art.dart';
 import 'package:macaron_girlfriend_run/game/entities/echo_hall_shell.dart';
 import 'package:macaron_girlfriend_run/data/pale_photo_rail.dart';
@@ -893,6 +894,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 39, 4),
         (BonusKind.superman, 193, 6),
         (BonusKind.plane, 301, 6),
+      ],
+      (5, 9) => const [
+        (BonusKind.gum, 36, 7),
+        (BonusKind.superman, 244, 7),
+        (BonusKind.plane, 345, 6),
       ],
       (5, 8) => const [
         (BonusKind.gum, 44, 5),
@@ -2126,6 +2132,21 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         when col >= QuietWhisper.sender - 6 && col <= QuietWhisper.sentry &&
             player.y <= bells.y + 15) {
       return bells.received ? '对面听到了，向前跳' : '向铃发射，等怪物转身';
+    }
+    if (worldIndex == 5 && levelIndex == 9) {
+      final roof = LostRoofReturn.roof;
+      final gallery = LostRoofReturn.gallery;
+      final floor = (level.height - 2) * tile;
+      if (col >= roof.left && col < gallery.right &&
+          (player.y - floor + roof.rise * tile).abs() <= 6) {
+        return '走出右边，落向阳台';
+      }
+      if (col >= gallery.left && col < gallery.right &&
+          (player.y - floor + gallery.rise * tile).abs() <= 6) {
+        return col < LostRoofReturn.secret.col + 2
+            ? '向右原路回到街上'
+            : '落稳后，蹲下向左进屋';
+      }
     }
     if (_wayfinder case final lamp?
         when col >= LostWayfinder.booth.left - 1 &&

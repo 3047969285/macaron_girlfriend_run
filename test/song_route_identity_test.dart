@@ -21,7 +21,7 @@ List<String> _route(LevelData map) {
     }
     for (var y = g; y >= g - 7; y--) {
       final t = map.tileAt(x, y);
-      if (!'D=SUXOI?@&><~lkji*uvb%wa:;m}qfp^{eh[zgncdyortx)s]'.contains(t) ||
+      if (!'D=SUXOI?@&><~lkji*uvb%wa:;m}qfp^{eh[zgncdyortx)s]Z'.contains(t) ||
           map.tileAt(x - 1, y) == t) {
         continue;
       }
@@ -118,6 +118,7 @@ void main() {
       (5, 6),
       (5, 7),
       (5, 8),
+      (5, 9),
     ]) {
       final route = maps[chapter]!;
       final nearest = [

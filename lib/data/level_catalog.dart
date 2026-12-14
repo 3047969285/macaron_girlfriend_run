@@ -17,6 +17,7 @@ import 'package:macaron_girlfriend_run/data/petal_bridge.dart';
 import 'package:macaron_girlfriend_run/data/echo_hall.dart';
 import 'package:macaron_girlfriend_run/data/lost_maze_stairs.dart';
 import 'package:macaron_girlfriend_run/data/lost_wayfinder.dart';
+import 'package:macaron_girlfriend_run/data/lost_roof_return.dart';
 import 'package:macaron_girlfriend_run/data/lamp_steps.dart';
 import 'package:macaron_girlfriend_run/data/dawn_dew_course.dart';
 import 'package:macaron_girlfriend_run/data/white_river_course.dart';
@@ -874,6 +875,10 @@ class LevelCatalog {
       return [for (final row in grid) row.join()];
     }
 
+    if (world == 5 && level == 9) {
+      LostRoofReturn.build(grid);
+      return [for (final row in grid) row.join()];
+    }
     if (world == 5 && level == 8) {
       LostWayfinder.build(grid);
       return [for (final row in grid) row.join()];
@@ -3613,98 +3618,6 @@ class LevelCatalog {
         for (var i = 0; i < 3; i++) {
           _coin(g, 345 + i, ground - 3);
         }
-      case 9: // 归途尖塔 — 高潮：最终攀登
-        _platform(g, 6, ground - 3, 4);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 7 + i, ground - 4);
-        }
-        _put(g, 6, ground - 3, '?');
-        _gap(g, 14, 3);
-        _enemy(g, 22, ground);
-        _put(g, 28, ground, 'S');
-        _platform(g, 34, ground - 4, 3);
-        _put(g, 35, ground - 4, 'M');
-        _gap(g, 42, 2);
-        _platform(g, 48, ground - 3, 5);
-        for (var i = 0; i < 5; i++) {
-          _coin(g, 48 + i, ground - 4);
-        }
-        _enemy(g, 60, ground);
-        _gap(g, 66, 3);
-        _put(g, 74, ground, 'S');
-        _platform(g, 80, ground - 4, 3);
-        _put(g, 81, ground - 5, 'H');
-        _platform(g, 92, ground - 2, 4);
-        _put(g, 94, ground - 2, '?');
-        _coin(g, 93, ground - 3);
-        _coin(g, 94, ground - 3);
-        _enemy(g, 104, ground);
-        _gap(g, 110, 2);
-        _platform(g, 116, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 117 + i, ground - 4);
-        }
-        _put(g, 126, ground, 'S');
-        _platform(g, 132, ground - 4, 3);
-        _put(g, 133, ground - 4, 'M');
-        _enemy(g, 142, ground);
-        _gap(g, 148, 3);
-        _platform(g, 154, ground - 2, 4);
-        _coin(g, 155, ground - 3);
-        _coin(g, 156, ground - 3);
-        _put(g, 164, ground, 'S');
-        _gap(g, 170, 2);
-        _enemy(g, 178, ground);
-        _platform(g, 184, ground - 3, 5);
-        for (var i = 0; i < 5; i++) {
-          _coin(g, 184 + i, ground - 4);
-        }
-        _put(g, 188, ground - 3, '?');
-        _gap(g, 196, 3);
-        _platform(g, 202, ground - 4, 3);
-        _put(g, 203, ground - 5, 'H');
-        _put(g, 210, ground, 'S');
-        _enemy(g, 218, ground);
-        _platform(g, 224, ground - 2, 4);
-        _coin(g, 225, ground - 3);
-        _coin(g, 226, ground - 3);
-        _gap(g, 236, 2);
-        _platform(g, 242, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 243 + i, ground - 4);
-        }
-        _enemy(g, 254, ground);
-        _put(g, 260, ground, 'S');
-        _platform(g, 266, ground - 4, 3);
-        _put(g, 267, ground - 4, 'M');
-        _gap(g, 274, 3);
-        _platform(g, 280, ground - 2, 5);
-        _coin(g, 281, ground - 3);
-        _coin(g, 282, ground - 3);
-        _enemy(g, 294, ground);
-        _platform(g, 300, ground - 3, 4);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 301 + i, ground - 4);
-        }
-        _put(g, 303, ground - 3, '?');
-        _gap(g, 312, 2);
-        _put(g, 320, ground, 'S');
-        _platform(g, 326, ground - 4, 3);
-        _put(g, 327, ground - 5, 'H');
-        _platform(g, 338, ground - 1, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 339 + i, ground - 2);
-        }
-        _enemy(g, 352, ground);
-        _gap(g, 358, 3);
-        _platform(g, 364, ground - 3, 4);
-        _coin(g, 365, ground - 4);
-        _coin(g, 366, ground - 4);
-        _platform(g, 378, ground - 2, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 379 + i, ground - 3);
-        }
-        _enemy(g, 390, ground);
       case 10: // 找回之心 — Boss战：最终Boss
         _platform(g, 6, ground - 2, 4);
         _coin(g, 7, ground - 3);
