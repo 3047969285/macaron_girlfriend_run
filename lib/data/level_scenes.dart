@@ -300,6 +300,15 @@ class LevelScenes {
       banned.fillRange(100, 119, true);
       banned.fillRange(153, 182, true);
     }
+    if (world == 3 && level == 0) {
+      // 保留缓步引花的视线、渡台的完整行程，以及终点相拥的花瓣轮廓。
+      banned.fillRange(18, 30, true);
+      banned.fillRange(38, 65, true);
+      // 清空弹射后的落点和起跳区。避免随机谷顶把玩家压回月兔的弹跳高度。
+      banned.fillRange(106, 114, true);
+      banned.fillRange(130, 149, true);
+      banned.fillRange(178, 191, true);
+    }
     for (var r = 0; r < g; r++) {
       for (var c = 0; c < w; c++) {
         if (grid[r][c] == 'S') {

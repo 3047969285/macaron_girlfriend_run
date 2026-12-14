@@ -540,6 +540,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.superman, 126, 8),
         (BonusKind.plane, 151, 5),
       ],
+      3: [
+        (BonusKind.gum, 10, 4),
+        (BonusKind.superman, 109, 10),
+        (BonusKind.plane, 166, 7),
+      ],
       4: [
         (BonusKind.gum, 14, 3),
         (BonusKind.superman, 130, 3),
@@ -1215,6 +1220,19 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     final dir = player.facingRight ? 1 : -1;
     final tile = GameConstants.tileSize;
     final col = (player.position.x / tile).floor();
+    if (worldIndex == 3 && levelIndex == 0) {
+      if (col >=
+              LevelCatalog.quietFlowerStart - SongWorldTheme.rewardInterval &&
+          col < LevelCatalog.quietFlowerStart + SongWorldTheme.rewardInterval) {
+        if (_songMagnetTimer > 0) return '慢走，让花瓣靠近';
+        return col < LevelCatalog.quietFlowerStart ? '收满八片再慢走' : '跳起来收花';
+      }
+      if (col >= 44 &&
+          col < 48 &&
+          player.position.y < (level.height - 5) * tile) {
+        return '等花台靠近再走';
+      }
+    }
     final row = (player.position.y / tile).round();
     if (row < 0 || row >= level.height) return null;
     final cells = level.rows[row];
@@ -1898,7 +1916,26 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.dead) {
       return;
     }
-    final radius = freeShopping ? coinMagnetRadius * 2.4 : coinMagnetRadius;
+    // 夜庭的悬花比普通吸引半径高半格。只在花窗下轻步且已集齐八片时，
+    // 把原有三秒吸引扩展一圈；跳跃、飞行、疾跑和其他关卡照旧。
+    const start = LevelCatalog.quietFlowerStart;
+    const end = start + SongWorldTheme.rewardInterval;
+    const tile = GameConstants.tileSize;
+    final quietWalk =
+        worldIndex == 3 &&
+        levelIndex == 0 &&
+        _songMagnetTimer > 0 &&
+        !player.flying &&
+        player.position.y >= (level.height - 2) * tile &&
+        player.position.x >= (start - 3) * tile &&
+        player.position.x < (end + 2) * tile &&
+        player.velocity.x.abs() <=
+            GameConstants.playerMoveSpeedFor(level.difficulty);
+    final radius = freeShopping
+        ? coinMagnetRadius * 2.4
+        : quietWalk
+        ? 5 * tile
+        : coinMagnetRadius;
     final target = Vector2(
       player.position.x,
       player.position.y - player.size.y * 0.5,

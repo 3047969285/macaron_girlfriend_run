@@ -16,6 +16,7 @@ import 'package:macaron_girlfriend_run/game/render/reflection_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_lantern_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_horse_art.dart';
+import 'package:macaron_girlfriend_run/game/render/quiet_garden_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 
 int _sceneValue(int seed, int lane, int salt) =>
@@ -352,6 +353,9 @@ class TerrainRenderer extends PositionComponent {
     } else if (worldIndex == 5 &&
         sceneSeed == GameConstants.sceneSeedFor(5, 0)) {
       LostLanternArt.drawTrail(canvas, groundY - GameConstants.tileSize);
+    }
+    if (worldIndex == 3 && sceneSeed == GameConstants.sceneSeedFor(3, 0)) {
+      QuietGardenArt.drawOpening(canvas, groundY - GameConstants.tileSize);
     }
     final rows = <(double, bool, bool), List<Rect>>{};
     for (final tile in solids) {

@@ -276,7 +276,7 @@ class LevelCatalog {
       // 只加净空，不向车顶插入程序生成的弹簧岛。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
-    if (((world <= 1 || world == 5) && level == 0) ||
+    if (((world <= 1 || world == 3 || world == 5) && level == 0) ||
         level == GameConstants.levelsPerWorld - 1) {
       // 手作分岔已有完整上层路线，不能再向中间插入随机弹簧岛。
       return rows;
@@ -472,6 +472,11 @@ class LevelCatalog {
 
     if (world == 2 && level == 0) {
       _buildReflectionOpening(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 3 && level == 0) {
+      _buildQuietOpening(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -3797,51 +3802,110 @@ class LevelCatalog {
     }
   }
 
+  static const quietFlowerStart = 20;
+
+  /// 《静悄悄》夜庭：花瓣的位置也是路线提示。低头或缓步追花，灯下等渡台，
+  /// 或者照常跑到终点；月光下的额外奖励都不用改动玩家的跳跃和速度。
+  static void _buildQuietOpening(List<List<String>> grid) {
+    final g = grid.length - 3;
+    for (final x in [30, 40, 66, 77, 90, 110, 131, 151, 169, 182]) {
+      grid[g][x] = 'K';
+    }
+    for (final (x, kind) in [
+      (35, 'E'),
+      (74, 'L'),
+      (100, 'T'),
+      (126, 'Y'),
+      (143, 'G'),
+      (176, 'J'),
+    ]) {
+      grid[g][x] = kind;
+    }
+
+    // 第一串恰好触发花瓣相伴。第二串悬在普通磁吸范围外，慢走或起跳才能采到。
+    for (var i = 0; i < SongWorldTheme.rewardInterval; i++) {
+      _coin(grid, 4 + 2 * i, g);
+      _coin(grid, quietFlowerStart + i, g - 4);
+    }
+
+    // 茉莉水榭：横移的星灯渡台来回穿过暖窗，紧接着是短命的落花。
+    // 踏上左边的花台等它靠近，可以不跳就乘过去取心；下层是连续地面。
+    grid[g - 3].fillRange(44, 48, 'U');
+    grid[g - 3].fillRange(50, 52, 'O');
+    grid[g - 3].fillRange(54, 58, 'X');
+    grid[g - 4][52] = 'H';
+    grid[g - 5].fillRange(60, 64, 'U');
+    grid[g - 6][62] = 'W';
+    for (final x in [44, 46, 50, 54, 56]) {
+      _coin(grid, x, g - 4);
+    }
+
+    // 露水苔：弹簧托在低叶上，恰好能接住跑跳下落的脚。
+    // 若再上抬一格，30/60 Hz 下会先落到平台、错过弹射。
+    grid[g - 2].fillRange(81, 86, 'D');
+    grid[g - 1].fillRange(92, 96, 'U');
+    grid[g - 2][94] = 'S';
+    grid[g - 6].fillRange(100, 106, 'X');
+    grid[g - 7][103] = 'N';
+    for (final (x, rise) in [(96, 6), (98, 9), (101, 7), (105, 7)]) {
+      _coin(grid, x, g - rise);
+    }
+
+    // 心跳从缓到急。先越水沟，再借低叶跃上高叶；尾段的碎叶和浮叶
+    // 沿相反高度收束，没踩上浮叶也能直接从地面通关。
+    _gap(grid, 117, 2);
+    grid[g - 2].fillRange(135, 139, 'U');
+    grid[g - 5].fillRange(142, 148, 'U');
+    grid[g - 6][146] = 'V';
+    grid[g - 4].fillRange(153, 157, 'X');
+    _gap(grid, 157, 1);
+    grid[g - 2].fillRange(160, 167, 'O');
+    for (final (x, rise) in [
+      (117, 2),
+      (118, 2),
+      (136, 3),
+      (138, 3),
+      (143, 6),
+      (154, 5),
+      (156, 5),
+      (158, 2),
+      (162, 3),
+      (164, 3),
+    ]) {
+      _coin(grid, x, g - rise);
+    }
+
+    for (final section in const [
+      [32, 38, 41, 43, 47, 51, 55, 59, 63, 68],
+      [75, 79, 81, 83, 85, 87, 93, 96, 104, 107],
+      [113, 121, 123, 129, 133, 137, 141, 147],
+      [150, 154, 161, 165, 172, 179, 181],
+    ]) {
+      for (final x in section) {
+        _coin(grid, x, g);
+      }
+    }
+    // 终点两扇相拥的月窗之间，用花瓣围出心形。
+    for (final (x, rise) in [
+      (183, 2),
+      (184, 3),
+      (185, 3),
+      (186, 2),
+      (187, 3),
+      (188, 3),
+      (189, 2),
+      (184, 1),
+      (185, 0),
+      (187, 0),
+      (188, 1),
+    ]) {
+      _coin(grid, x, g - rise);
+    }
+  }
+
   static void _worldTaroStar(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 0: // 静夜星门 — 前奏：寂静入夜，星光点缀
-        _platform(g, 6, ground - 1, 4);
-        _coin(g, 7, ground - 2);
-        _coin(g, 8, ground - 2);
-        _platform(g, 18, ground - 2, 3);
-        _put(g, 19, ground - 2, '?');
-        _coin(g, 19, ground - 3);
-        _platform(g, 30, ground - 3, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 31 + i, ground - 4);
-        }
-        _enemy(g, 42, ground);
-        _platform(g, 50, ground - 1, 4);
-        _coin(g, 51, ground - 2);
-        _coin(g, 52, ground - 2);
-        _platform(g, 64, ground - 2, 3);
-        _coin(g, 65, ground - 3);
-        _put(g, 74, ground, 'S');
-        _platform(g, 82, ground - 3, 4);
-        _coin(g, 83, ground - 4);
-        _coin(g, 84, ground - 4);
-        _put(g, 85, ground - 3, '?');
-        _enemy(g, 96, ground);
-        _platform(g, 104, ground - 2, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 105 + i, ground - 3);
-        }
-        _platform(g, 118, ground - 1, 3);
-        _coin(g, 119, ground - 2);
-        _platform(g, 130, ground - 3, 4);
-        _coin(g, 131, ground - 4);
-        _put(g, 140, ground, 'S');
-        _platform(g, 148, ground - 2, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 149 + i, ground - 3);
-        }
-        _platform(g, 164, ground - 1, 4);
-        _coin(g, 165, ground - 2);
-        _coin(g, 166, ground - 2);
-        _enemy(g, 176, ground);
-        _platform(g, 184, ground - 3, 3);
-        _coin(g, 185, ground - 4);
       case 1: // 轻声台阶 — 主歌A：轻声细语般
         _platform(g, 6, ground - 2, 3);
         _coin(g, 7, ground - 3);
