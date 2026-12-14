@@ -110,7 +110,7 @@ class SaveService {
   }
 
   static int _normalizeWebFrameLimit(int value) =>
-      value == 30 || value == 60 ? value : 0;
+      value == 30 || value == 60 || value == 120 ? value : 0;
 
   PlayerRole get playerRole {
     final v = _prefs?.getString(_keyRole);

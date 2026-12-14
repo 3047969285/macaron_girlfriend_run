@@ -31,6 +31,9 @@ class _ProbeGame extends FlameGame with VisualFramePacing {
 void main() {
   test('集成帧时钟：各档位每秒重绘次数接近目标且不超过供帧', () {
     for (final variant in [
+      (limit: 120, supplied: 120, expected: 120),
+      (limit: 120, supplied: 144, expected: 120),
+      (limit: 120, supplied: 60, expected: 60),
       (limit: 60, supplied: 120, expected: 60),
       (limit: 60, supplied: 144, expected: 60),
       (limit: 60, supplied: 90, expected: 60),
@@ -58,7 +61,7 @@ void main() {
   });
 
   testWidgets('实际 Flame 层显示上限，不改变输入与物理所在的 update 次数和 dt', (tester) async {
-    for (final cap in [0, 60, 30]) {
+    for (final cap in [0, 120, 60, 30]) {
       final game = _ProbeGame(cap);
       await tester.pumpWidget(
         Directionality(
@@ -89,11 +92,13 @@ void main() {
     final save = SaveService.instance;
     await save.init();
     expect(save.webFrameLimit, 0);
-    await save.setWebFrameLimit(30);
-    await save.init();
-    expect(save.webFrameLimit, 30);
-    expect(save.fpsMode, 3);
-    await save.setWebFrameLimit(120);
+    for (final cap in [30, 60, 120]) {
+      await save.setWebFrameLimit(cap);
+      await save.init();
+      expect(save.webFrameLimit, cap);
+      expect(save.fpsMode, 3);
+    }
+    await save.setWebFrameLimit(90);
     expect(save.webFrameLimit, 0);
   });
 }

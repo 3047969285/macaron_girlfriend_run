@@ -1661,6 +1661,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 children: [
                   for (final option in const [
                     (0, '自动'),
+                    (120, '120 帧上限'),
                     (60, '60 帧上限'),
                     (30, '30 帧省电'),
                   ])
@@ -1678,7 +1679,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               const SizedBox(height: 8),
               Text(
-                '实际帧率由设备和浏览器决定。上限只限制关卡画面重绘，不改变操作和游戏速度。',
+                '设备和浏览器支持高刷新率时才可能达到 120 帧。上限只限制关卡画面重绘，不改变操作和游戏速度。',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 16),
