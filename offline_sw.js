@@ -131,18 +131,19 @@ async function networkFirst(event) {
 async function rangeFromCache(request) {
   const cached = await matchCache(request);
   if (!cached || cached.status !== 200) return fetch(request);
-  const bytes = await cached.arrayBuffer();
-  const range = parseRange(request.headers.get('Range'), bytes.byteLength);
+  // 音频保留为 Blob；浏览器请求小段字节时，不必在 JS 中分配整首歌的 ArrayBuffer。
+  const audio = await cached.blob();
+  const range = parseRange(request.headers.get('Range'), audio.size);
   if (!range) return fetch(request);
   const { start, end } = range;
-  const body = bytes.slice(start, end + 1);
+  const body = audio.slice(start, end + 1);
   return new Response(body, {
     status: 206,
     statusText: 'Partial Content',
     headers: {
       'Content-Type': cached.headers.get('Content-Type') || 'application/octet-stream',
-      'Content-Range': `bytes ${start}-${end}/${bytes.byteLength}`,
-      'Content-Length': String(body.byteLength),
+      'Content-Range': `bytes ${start}-${end}/${audio.size}`,
+      'Content-Length': String(body.size),
       'Accept-Ranges': 'bytes',
     },
   });
