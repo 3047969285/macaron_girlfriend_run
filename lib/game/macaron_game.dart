@@ -11,6 +11,7 @@ import 'package:macaron_girlfriend_run/data/enemy_kind.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/level_catalog.dart';
 import 'package:macaron_girlfriend_run/data/white_mane_cave.dart';
+import 'package:macaron_girlfriend_run/data/lost_turn.dart';
 import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/game/effects/fx_layer.dart';
@@ -21,6 +22,7 @@ import 'package:macaron_girlfriend_run/game/player/girlfriend_player.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_alarm_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/terrain_renderer.dart';
+import 'package:macaron_girlfriend_run/game/render/lost_turn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_steps_art.dart';
 import 'package:macaron_girlfriend_run/game/render/song_backdrop.dart';
 import 'package:macaron_girlfriend_run/game/visual_frame_pacing.dart';
@@ -585,6 +587,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 11, 4),
         (BonusKind.superman, 111, 7),
         (BonusKind.plane, 153, 6),
+      ],
+      (5, 1) => const [
+        (BonusKind.gum, 13, 4),
+        (BonusKind.superman, 115, 5),
+        (BonusKind.plane, 236, 5),
       ],
       (3, 1) => const [
         (BonusKind.gum, 13, 4),
@@ -1307,6 +1314,13 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         return '低头穿过叶下';
       }
     }
+    if (worldIndex == 5 &&
+        levelIndex == 1 &&
+        col >= LostTurn.liftStart &&
+        col < LostTurn.hatch.$2 &&
+        player.position.y <= (level.height - 4) * tile + 3) {
+      return col < LostTurn.liftEnd ? '站上台，按住蹲下降' : '朝右走，收好地图';
+    }
     final row = (player.position.y / tile).round();
     if (row < 0 || row >= level.height) return null;
     final alarm = _dawnAlarm;
@@ -1496,7 +1510,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           (player.position.y - platform.rect.top).abs() <= 2 &&
           _playerHitbox().right > platform.rect.left &&
           _playerHitbox().left < platform.rect.right;
-      platform.step(clampedDt);
+      platform.step(
+        clampedDt,
+        lowering: wasStandingOnLift && (duckPressed || downPressed),
+      );
       if (wasStandingOnLift) {
         player.position.y += platform.carriedDy;
       }
@@ -1843,16 +1860,23 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           'I' => StagePlatformKind.verticalMover,
           _ => StagePlatformKind.oneWay,
         };
+        final lostPedal =
+            worldIndex == 5 &&
+            levelIndex == 1 &&
+            marker == 'I' &&
+            start == LostTurn.liftStart;
         stagePlatforms.add(
           StagePlatform(
             position: Vector2(start * tile, y * tile),
             tiles: x - start,
             kind: kind,
-            paintSurface:
-                worldIndex == 3 &&
-                    levelIndex == 1 &&
-                    marker == 'U' &&
-                    QuietSteps.stairTreads.any((step) => step.$1 == start)
+            pedalTravel: lostPedal ? LostTurn.liftDrop * tile : 0,
+            paintSurface: lostPedal
+                ? LostTurnArt.drawLift
+                : worldIndex == 3 &&
+                      levelIndex == 1 &&
+                      marker == 'U' &&
+                      QuietSteps.stairTreads.any((step) => step.$1 == start)
                 ? QuietStepsArt.drawTread
                 : null,
             underlay:

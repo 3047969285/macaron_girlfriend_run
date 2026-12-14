@@ -333,6 +333,12 @@ class LevelScenes {
       banned.fillRange(127, 136, true);
       banned.fillRange(187, 199, true);
     }
+    if (world == 5 && level == 1) {
+      // 框住升降车厢、矮门和它们的出入口；其他地段仍保留歌曲叙事场景。
+      banned.fillRange(59, 98, true);
+      banned.fillRange(108, 130, true);
+      banned.fillRange(230, 241, true);
+    }
     for (var r = 0; r < g; r++) {
       for (var c = 0; c < w; c++) {
         if (grid[r][c] == 'S') {

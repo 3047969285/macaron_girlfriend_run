@@ -6,6 +6,7 @@ import 'package:macaron_girlfriend_run/data/white_mane_cave.dart';
 import 'package:macaron_girlfriend_run/data/level_names.dart';
 import 'package:macaron_girlfriend_run/data/level_scenes.dart';
 import 'package:macaron_girlfriend_run/data/lost_opening.dart';
+import 'package:macaron_girlfriend_run/data/lost_turn.dart';
 import 'package:macaron_girlfriend_run/data/reflection_fountain.dart';
 import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
@@ -284,6 +285,10 @@ class LevelCatalog {
       // 跨洞的白鬃台已有完整高线，只加镜头净空，不另造天空岛。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
+    if (world == 5 && level == 1) {
+      // 折页屋的台面要保留长跳、蹲降和上层柜子的净空。
+      return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
+    }
     if (world == 3 && level == 1) {
       // 留出风铃阶长跳的净空，不生成撞上纸鹊台的天空岛。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
@@ -528,6 +533,11 @@ class LevelCatalog {
 
     if (world == 1 && level == 1) {
       WhiteManeCave.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 5 && level == 1) {
+      LostTurn.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -5001,64 +5011,6 @@ class LevelCatalog {
   static void _worldRoseCastle(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 1: // 回旋台阶 — 主歌A：螺旋上升
-        _platform(g, 6, ground - 2, 4);
-        _coin(g, 7, ground - 3);
-        _coin(g, 8, ground - 3);
-        _put(g, 14, ground, 'S');
-        _platform(g, 20, ground - 3, 3);
-        _put(g, 21, ground - 3, '?');
-        _enemy(g, 30, ground);
-        _gap(g, 36, 2);
-        _platform(g, 42, ground - 4, 4);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 43 + i, ground - 5);
-        }
-        _platform(g, 54, ground - 2, 5);
-        _coin(g, 55, ground - 3);
-        _coin(g, 56, ground - 3);
-        _put(g, 64, ground, 'S');
-        _platform(g, 70, ground - 4, 3);
-        _put(g, 71, ground - 4, 'M');
-        _enemy(g, 80, ground);
-        _gap(g, 86, 3);
-        _platform(g, 92, ground - 3, 4);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 92 + i, ground - 4);
-        }
-        _put(g, 95, ground - 3, '?');
-        _platform(g, 104, ground - 1, 5);
-        _coin(g, 105, ground - 2);
-        _put(g, 114, ground, 'S');
-        _platform(g, 120, ground - 4, 3);
-        _put(g, 121, ground - 5, 'H');
-        _enemy(g, 130, ground);
-        _platform(g, 138, ground - 2, 4);
-        _coin(g, 139, ground - 3);
-        _coin(g, 140, ground - 3);
-        _gap(g, 150, 2);
-        _platform(g, 156, ground - 3, 5);
-        for (var i = 0; i < 5; i++) {
-          _coin(g, 156 + i, ground - 4);
-        }
-        _enemy(g, 168, ground);
-        _put(g, 174, ground, 'S');
-        _platform(g, 180, ground - 4, 3);
-        _put(g, 181, ground - 4, 'M');
-        _gap(g, 188, 3);
-        _platform(g, 194, ground - 2, 4);
-        _coin(g, 195, ground - 3);
-        _coin(g, 196, ground - 3);
-        _enemy(g, 206, ground);
-        _platform(g, 214, ground - 3, 3);
-        _put(g, 215, ground - 3, '?');
-        _platform(g, 226, ground - 1, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 227 + i, ground - 2);
-        }
-        _gap(g, 238, 2);
-        _platform(g, 244, ground - 2, 3);
-        _coin(g, 245, ground - 3);
       case 2: // 断线平台 — 主歌B：断裂失落
         _platform(g, 6, ground - 1, 3);
         _coin(g, 7, ground - 2);

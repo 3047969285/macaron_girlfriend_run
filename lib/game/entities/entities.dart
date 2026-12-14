@@ -6,6 +6,7 @@ import 'package:macaron_girlfriend_run/game/render/reflection_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_bay_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_enemy_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_lantern_art.dart';
+import 'package:macaron_girlfriend_run/game/render/lost_turn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_horse_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_garden_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_steps_art.dart';
@@ -331,6 +332,8 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
     levelIndex,
     kind,
   );
+
+  late final _lostCourier = LostTurnArt.isCourier(worldIndex, levelIndex, kind);
 
   static Vector2 _bodySize(EnemyKind kind) => switch (kind) {
     EnemyKind.bruiser => Vector2(52, 44),
@@ -689,7 +692,8 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
             _quietVisitor ||
             _quietStepVisitor ||
             _dawnWorkshop ||
-            _whiteManeCave
+            _whiteManeCave ||
+            _lostCourier
         ? 1.0
         : visualSquash;
     canvas.save();
@@ -1042,6 +1046,16 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
         warning: _warningTimer > 0,
         guarding: isGuarding,
         hp: hitPoints,
+      );
+      return;
+    }
+    if (_lostCourier) {
+      LostTurnArt.drawCourier(
+        canvas,
+        kind,
+        size.toSize(),
+        _walkDistance,
+        _warningTimer > 0,
       );
       return;
     }
@@ -2539,6 +2553,7 @@ class StagePlatform extends PositionComponent {
     required this.kind,
     this.underlay,
     this.paintSurface,
+    this.pedalTravel = 0,
   }) : origin = position.clone(),
        super(
          position: position,
@@ -2552,6 +2567,7 @@ class StagePlatform extends PositionComponent {
   final Picture? underlay;
   final void Function(Canvas, Size)? paintSurface;
   final Vector2 origin;
+  final double pedalTravel;
 
   double _phase = 0;
   double _stand = 0;
@@ -2567,7 +2583,7 @@ class StagePlatform extends PositionComponent {
 
   double get crumbleRatio => (_stand / 0.45).clamp(0.0, 1.0);
 
-  void step(double dt) {
+  void step(double dt, {bool lowering = false}) {
     carriedDx = 0;
     carriedDy = 0;
     if (kind == StagePlatformKind.crumble && solid && !_touched) {
@@ -2582,9 +2598,15 @@ class StagePlatform extends PositionComponent {
       carriedDx = position.x - before;
     } else if (kind == StagePlatformKind.verticalMover && solid) {
       final before = position.y;
-      _phase += dt;
-      position.y =
-          origin.y + math.sin(_phase * 1.3) * GameConstants.tileSize * 0.75;
+      if (pedalTravel > 0) {
+        final target = origin.y + (lowering ? pedalTravel : 0);
+        final speed = 144 * dt;
+        position.y += (target - position.y).clamp(-speed, speed);
+      } else {
+        _phase += dt;
+        position.y =
+            origin.y + math.sin(_phase * 1.3) * GameConstants.tileSize * 0.75;
+      }
       carriedDy = position.y - before;
     } else if (kind == StagePlatformKind.crumble && !solid) {
       position.y += 220 * dt;
