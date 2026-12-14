@@ -45,7 +45,7 @@ void main() {
     for (var i = 0; i < level.height; i++) {
       expect(level.rows[i].substring(45, 90), base.rows[i].substring(45, 90));
     }
-    expect(level.rows[g + 1].substring(60, 83), '#####  ' + '#' * 16);
+    expect(level.rows[g + 1].substring(60, 83), '#####  ${'#' * 16}');
     expect(level.tileAt(WhiteManeCave.buddyColumn, row - 1), 'N');
   });
 

@@ -1,3 +1,4 @@
+import 'package:macaron_girlfriend_run/game/render/white_mane_cave_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_alarm_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/reflection_fountain_art.dart';
@@ -299,6 +300,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   late final _lostArt = worldIndex == 5 && levelIndex == 0;
   late final _dawnArt = DawnArt.applies(worldIndex, levelIndex, kind);
   late final _dawnWorkshop = DawnAlarmArt.applies(worldIndex, levelIndex, kind);
+  late final _whiteManeCave = WhiteManeCaveArt.applies(worldIndex, levelIndex, kind);
   late final _whiteHorseArt = WhiteHorseArt.applies(
     worldIndex,
     levelIndex,
@@ -683,7 +685,8 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
             _fountainArt ||
             _quietVisitor ||
             _quietStepVisitor ||
-            _dawnWorkshop
+            _dawnWorkshop ||
+            _whiteManeCave
         ? 1.0
         : visualSquash;
     canvas.save();
@@ -1012,6 +1015,18 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
         phase: _wobble,
         warning: _warningTimer > 0,
         airborne: _popperAirborne,
+      );
+      return;
+    }
+    if (_whiteManeCave) {
+      WhiteManeCaveArt.drawEnemy(
+        canvas,
+        kind: kind,
+        hitSize: size.toSize(),
+        phase: kind == EnemyKind.swooper ? _wobble : _walkDistance / 6,
+        warning: _warningTimer > 0,
+        guarding: isGuarding,
+        hp: hitPoints,
       );
       return;
     }
