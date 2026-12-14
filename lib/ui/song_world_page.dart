@@ -5,7 +5,10 @@ import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
+import 'package:macaron_girlfriend_run/ui/dawn_director_page.dart';
+import 'package:macaron_girlfriend_run/ui/lost_bridge_page.dart';
 import 'package:macaron_girlfriend_run/ui/melody_postcard_page.dart';
+import 'package:macaron_girlfriend_run/ui/quiet_garden_page.dart';
 
 /// 歌曲玩法独立于经典地图。无页面的曲目只展示，不做占位入口。
 class SongWorldPage extends StatefulWidget {
@@ -37,22 +40,22 @@ class _SongWorldPageState extends State<SongWorldPage> {
           page: null,
         ),
         (
-          title: '悄悄花园',
-          hint: '用花瓣铺一条自己的小路。',
+          title: '夜庭',
+          hint: '布置夜里的小庭院，等不同的访客。',
           icon: Icons.local_florist_outlined,
-          page: null,
+          page: QuietGardenPage(),
         ),
         (
-          title: '清晨调钟',
-          hint: '拨动时针和分针，留住清晨。',
-          icon: Icons.schedule_rounded,
-          page: null,
+          title: '清晨导演',
+          hint: '排列四个镜头，再播放自己的清晨。',
+          icon: Icons.movie_outlined,
+          page: DawnDirectorPage(),
         ),
         (
-          title: '归路搭桥',
-          hint: '用有限的桥板搭出自己的归路。',
+          title: '夜路搭桥',
+          hint: '用三块桥板，找到灯下或湖边。',
           icon: Icons.explore_outlined,
-          page: null,
+          page: LostBridgePage(),
         ),
       ];
 
