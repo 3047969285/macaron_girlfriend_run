@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:macaron_girlfriend_run/data/dawn_alarm_course.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
+import 'package:macaron_girlfriend_run/data/white_mane_cave.dart';
 import 'package:macaron_girlfriend_run/data/level_names.dart';
 import 'package:macaron_girlfriend_run/data/level_scenes.dart';
 import 'package:macaron_girlfriend_run/data/lost_opening.dart';
@@ -274,6 +275,10 @@ class LevelCatalog {
   /// 通向一座空中岛屿（糖果弧线、生命心、能量马卡龙，岛上形状随世界不同）。
   /// 地面关卡本身一格都不动，只是整体下移 [skyRows] 行；找不到空地时不加。
   static List<String> _addSkyLayer(List<String> rows, int world, int level) {
+    if (world == 1 && level == 1) {
+      // 跨洞的白鬃台已有完整高线，只加镜头净空，不另造天空岛。
+      return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
+    }
     if (world == 3 && level == 1) {
       // 留出风铃阶长跳的净空，不生成撞上纸鹊台的天空岛。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
@@ -508,6 +513,11 @@ class LevelCatalog {
 
     if (world == 4 && level == 1) {
       DawnAlarmCourse.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 1 && level == 1) {
+      WhiteManeCave.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -2726,44 +2736,6 @@ class LevelCatalog {
   static void _worldStrawberry(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 1: // 白鬃洞穴 — 主歌A：探索洞穴意象
-        _platform(g, 6, ground - 2, 5);
-        _coin(g, 7, ground - 3);
-        _coin(g, 8, ground - 3);
-        _put(g, 10, ground - 2, '?');
-        _enemy(g, 18, ground);
-        _platform(g, 24, ground - 3, 4);
-        _coin(g, 25, ground - 4);
-        _coin(g, 26, ground - 4);
-        _gap(g, 34, 2);
-        _platform(g, 38, ground - 1, 3);
-        _coin(g, 39, ground - 2);
-        _platform(g, 48, ground - 4, 3);
-        _put(g, 49, ground - 4, 'M');
-        _enemy(g, 56, ground);
-        _platform(g, 62, ground - 2, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 63 + i, ground - 3);
-        }
-        _gap(g, 72, 2);
-        _platform(g, 78, ground - 3, 4);
-        _put(g, 79, ground - 3, '?');
-        _coin(g, 80, ground - 4);
-        _put(g, 88, ground, 'S');
-        _enemy(g, 96, ground);
-        _platform(g, 102, ground - 2, 4);
-        _coin(g, 103, ground - 3);
-        _coin(g, 104, ground - 3);
-        _platform(g, 114, ground - 4, 3);
-        _put(g, 115, ground - 5, 'H');
-        _gap(g, 124, 2);
-        _platform(g, 130, ground - 1, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 131 + i, ground - 2);
-        }
-        _enemy(g, 140, ground);
-        _platform(g, 148, ground - 3, 3);
-        _coin(g, 149, ground - 4);
       case 2: // 缰绳弹跳 — 副歌前奏：弹簧路线，白马奔驰感
         _platform(g, 6, ground - 1, 4);
         _coin(g, 7, ground - 2);

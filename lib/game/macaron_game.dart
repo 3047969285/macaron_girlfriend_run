@@ -10,6 +10,7 @@ import 'package:macaron_girlfriend_run/data/dawn_alarm_course.dart';
 import 'package:macaron_girlfriend_run/data/enemy_kind.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/level_catalog.dart';
+import 'package:macaron_girlfriend_run/data/white_mane_cave.dart';
 import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/game/effects/fx_layer.dart';
@@ -570,6 +571,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     };
     final detour = switch ((worldIndex, levelIndex)) {
       (final world, 0) => openingDetours[world],
+      (1, 1) => const [
+        (BonusKind.gum, 7, 3),
+        (BonusKind.superman, 131, 4),
+        (BonusKind.plane, 145, 3),
+      ],
       (2, 1) => const [
         (BonusKind.gum, 11, 4),
         (BonusKind.superman, 111, 7),
@@ -1266,6 +1272,15 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     final dir = player.facingRight ? 1 : -1;
     final tile = GameConstants.tileSize;
     final col = (player.position.x / tile).floor();
+    if (worldIndex == 1 && levelIndex == 1 && dir > 0) {
+      final ledge = WhiteManeCave.ledge;
+      final height = (level.height - 2 - ledge.rise) * tile;
+      if (col >= ledge.end - 3 &&
+          col < ledge.end &&
+          (player.position.y - height).abs() < 5) {
+        return '跑到边上，跳起再闪冲';
+      }
+    }
     if (worldIndex == 3 && levelIndex == 0) {
       if (col >=
               LevelCatalog.quietFlowerStart - SongWorldTheme.rewardInterval &&
@@ -1463,8 +1478,8 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     }
     _stickySlowTimer = (_stickySlowTimer - clampedDt).clamp(0.0, 2.0);
     player.skillDashing = _skillDashTimer > 0;
-    // 复用噜妹已有的白马动作，只在首章闪冲中出场，不改变速度、碰撞或载具状态。
-    if (worldIndex == 1 && levelIndex == 0 && role == PlayerRole.lumei) {
+    // 归途与白鬃洞穴复用噜妹已有白马动作，不改变速度、碰撞或载具状态。
+    if (worldIndex == 1 && levelIndex <= 1 && role == PlayerRole.lumei) {
       player.hasWhiteHorse = player.skillDashing;
     }
 
