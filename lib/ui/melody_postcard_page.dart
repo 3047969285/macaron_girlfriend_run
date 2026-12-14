@@ -40,6 +40,7 @@ class _MelodyPostcardPageState extends State<MelodyPostcardPage>
   bool _finished = false;
   bool _allNotesDispatched = true;
   bool _saveFailed = false;
+  bool _listeningOriginal = false;
 
   @override
   void initState() {
@@ -70,6 +71,7 @@ class _MelodyPostcardPageState extends State<MelodyPostcardPage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _phraseClock?.cancel();
+    if (_listeningOriginal) unawaited(_audio.stopBgm(owner: this));
     super.dispose();
   }
 
@@ -85,6 +87,10 @@ class _MelodyPostcardPageState extends State<MelodyPostcardPage>
 
   void _playPhrase() {
     if (_playing != null || _beats.contains(null)) return;
+    if (_listeningOriginal) {
+      unawaited(_audio.stopBgm(owner: this));
+      _listeningOriginal = false;
+    }
     final phrase = _beats.cast<_PostcardNote>().toList(growable: false);
     final beatLength = Duration(
       milliseconds: (60000 / SongProfile.of(0).bpm).round(),
@@ -149,6 +155,28 @@ class _MelodyPostcardPageState extends State<MelodyPostcardPage>
           backgroundColor: const Color(0xfffff4ed),
           foregroundColor: _theme.dark,
           title: const Text('素颜 · 旋律明信片'),
+          actions: [
+            TextButton.icon(
+              onPressed: playing
+                  ? null
+                  : () {
+                      setState(() => _listeningOriginal = !_listeningOriginal);
+                      if (_listeningOriginal) {
+                        unawaited(
+                          _audio.startBgm(owner: this, rememberPosition: false),
+                        );
+                      } else {
+                        unawaited(_audio.stopBgm(owner: this));
+                      }
+                    },
+              icon: Icon(
+                _listeningOriginal
+                    ? Icons.pause_rounded
+                    : Icons.headphones_rounded,
+              ),
+              label: Text(_listeningOriginal ? '暂停原曲' : '听原曲'),
+            ),
+          ],
         ),
         body: Stack(
           fit: StackFit.expand,

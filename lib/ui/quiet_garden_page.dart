@@ -35,7 +35,13 @@ class _QuietGardenPageState extends State<QuietGardenPage> {
       unawaited(AudioService.instance.stopBgm(owner: this));
     } else {
       unawaited(AudioService.instance.unlockAudio());
-      unawaited(AudioService.instance.startBgm(worldIndex: 3, owner: this));
+      unawaited(
+        AudioService.instance.startBgm(
+          worldIndex: 3,
+          owner: this,
+          rememberPosition: false,
+        ),
+      );
     }
     setState(() => _music = !_music);
   }

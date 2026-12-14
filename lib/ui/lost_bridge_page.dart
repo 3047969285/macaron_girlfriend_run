@@ -43,7 +43,13 @@ class _LostBridgePageState extends State<LostBridgePage> {
   @override
   void initState() {
     super.initState();
-    unawaited(AudioService.instance.startBgm(worldIndex: _world, owner: this));
+    unawaited(
+      AudioService.instance.startBgm(
+        worldIndex: _world,
+        owner: this,
+        rememberPosition: false,
+      ),
+    );
   }
 
   @override

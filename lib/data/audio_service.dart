@@ -137,13 +137,18 @@ class AudioService {
     int levelIndex = 0,
     bool boss = false,
     Object? owner,
+    bool rememberPosition = true,
   }) {
     _unlockPending = true;
     final nextOwner = owner ?? _defaultOwner;
     if (!identical(nextOwner, _owner)) unawaited(stopTheme());
     _owner = nextOwner;
     _browserSong?.setVolume(SaveService.instance.musicVolume);
-    return _music.start(worldIndex, nextOwner);
+    return _music.start(
+      worldIndex,
+      nextOwner,
+      rememberPosition: rememberPosition,
+    );
   }
 
   Future<void> stopBgm({Object? owner}) {

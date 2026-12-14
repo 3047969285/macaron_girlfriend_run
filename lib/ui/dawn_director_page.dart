@@ -46,7 +46,9 @@ class _DawnDirectorPageState extends State<DawnDirectorPage> {
       unawaited(audio.stopBgm(owner: this));
     } else {
       unawaited(audio.unlockAudio());
-      unawaited(audio.startBgm(worldIndex: 4, owner: this));
+      unawaited(
+        audio.startBgm(worldIndex: 4, owner: this, rememberPosition: false),
+      );
     }
     setState(() => _music = !_music);
   }

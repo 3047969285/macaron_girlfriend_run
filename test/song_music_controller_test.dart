@@ -75,6 +75,26 @@ void main() {
     expect(music.currentPosition, const Duration(seconds: 33));
   });
 
+  test(
+    'song world audio does not overwrite classic playback checkpoints',
+    () async {
+      saved[0] = const Duration(seconds: 37);
+      final classic = Object(), workshop = Object();
+      await music.start(0, classic);
+      player.current = const Duration(seconds: 42);
+      await music.start(0, workshop, rememberPosition: false);
+      expect(saved[0], const Duration(seconds: 42));
+      expect(player.events.last, 'play:0:0');
+      player.current = const Duration(seconds: 15);
+      music.onPosition(player.current);
+      await music.onComplete();
+      await music.leave(workshop);
+      expect(saved[0], const Duration(seconds: 42));
+      await music.start(0, Object());
+      expect(player.events.last, 'play:0:42');
+    },
+  );
+
   test('song positions survive reinitialising the real save service', () async {
     SharedPreferences.setMockInitialValues({});
     await SaveService.instance.init();

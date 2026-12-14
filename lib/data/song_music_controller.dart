@@ -30,6 +30,7 @@ class SongMusicController {
   bool _paused = true;
   bool _desiredPlaying = false;
   bool _acceptPositions = false;
+  bool _rememberPosition = true;
   Duration? _position;
   Duration? _lastSaved;
 
@@ -48,20 +49,21 @@ class SongMusicController {
     return result;
   }
 
-  Future<void> start(int world, Object owner) {
+  Future<void> start(int world, Object owner, {bool rememberPosition = true}) {
     _owner = owner;
     _desiredPlaying = true;
     final song = SongProfile.songIndexOf(world);
     return _enqueue(() async {
       if (!identical(_owner, owner)) return;
-      if (_song != song) {
+      if (_song != song || _rememberPosition != rememberPosition) {
         await _saveCurrent();
         _acceptPositions = false;
         _song = song;
         _loaded = false;
         _paused = true;
         _lastSaved = null;
-        _position = readPosition(song);
+        _rememberPosition = rememberPosition;
+        _position = rememberPosition ? readPosition(song) : null;
         try {
           await player.stop();
         } catch (_) {}
@@ -173,6 +175,7 @@ class SongMusicController {
   });
 
   Future<void> _persist(int song, Duration position) {
+    if (!_rememberPosition) return Future.value();
     final result = _saving.then((_) => writePosition(song, position));
     _saving = result.then((_) {}, onError: (Object _, StackTrace __) {});
     return result;
