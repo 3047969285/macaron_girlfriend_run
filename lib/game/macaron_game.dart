@@ -1693,7 +1693,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     if (_stormCrates.isNotEmpty && dir > 0) {
       for (final crate in _stormCrates) {
         if ((crate.x - player.x).abs() > 7 * tile ||
-            player.y < crate.floor - 2 * tile) continue;
+            player.y < crate.floor - 2 * tile) {
+          continue;
+        }
         if (!crate.armed) return '踩影后会落下，也能跳上问号台';
         if (!crate.seated) return '问号落下，跳过地面震波';
       }

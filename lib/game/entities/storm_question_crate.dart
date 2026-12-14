@@ -49,8 +49,9 @@ class StormQuestionCrate extends PositionComponent {
     if (!armed) {
       final inApproach =
           runner.center.dx >= x - 234 && runner.center.dx <= x - 137;
-      if (flying || !grounded || !inApproach || runner.bottom < floor - 16)
+      if (flying || !grounded || !inApproach || runner.bottom < floor - 16) {
         return StormCrateEvent.none;
+      }
       _time = 0;
       return StormCrateEvent.warning;
     }
@@ -70,8 +71,9 @@ class StormQuestionCrate extends PositionComponent {
     }
     final delta = (runner.center.dx - x).abs();
     final prevRadius = math.max(0, before - _impactTime) * _waveSpeed;
-    if (delta < prevRadius - 16 || delta > waveRadius + 19)
+    if (delta < prevRadius - 16 || delta > waveRadius + 19) {
       return StormCrateEvent.none;
+    }
     _caught = true;
     return StormCrateEvent.caught;
   }

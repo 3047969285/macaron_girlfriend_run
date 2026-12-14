@@ -46,8 +46,9 @@ void main() {
         flying: false,
       );
       cases.add(event);
-      if (crate.tread.y > ceiling && !crate.seated)
+      if (crate.tread.y > ceiling && !crate.seated) {
         expect(crate.tread.solid, isFalse);
+      }
     }
     expect(cases.where((e) => e == StormCrateEvent.impact), hasLength(1));
     expect(cases.where((e) => e == StormCrateEvent.caught), hasLength(1));
