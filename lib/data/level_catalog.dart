@@ -15,6 +15,7 @@ import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/data/suyan_bay.dart';
+import 'package:macaron_girlfriend_run/data/suyan_slope.dart';
 
 /// 99 关全量目录（每关独立构图规则，按世界主题手调）
 class LevelCatalog {
@@ -280,6 +281,10 @@ class LevelCatalog {
   /// 通向一座空中岛屿（糖果弧线、生命心、能量马卡龙，岛上形状随世界不同）。
   /// 地面关卡本身一格都不动，只是整体下移 [skyRows] 行；找不到空地时不加。
   static List<String> _addSkyLayer(List<String> rows, int world, int level) {
+    if (world == 0 && level == 2) {
+      // 保留坡边轨道和登顶时的净空，不添加随机天空岛。
+      return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
+    }
     if (world == 0 && level == 1) {
       // 清水湾的二段跳起弧较高，只补净空，别在两张相片台之间另加阶梯。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
@@ -560,6 +565,11 @@ class LevelCatalog {
 
     if (world == 4 && level == 2) {
       DawnTideCourse.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 0 && level == 2) {
+      SuyanSlope.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -2065,49 +2075,6 @@ class LevelCatalog {
   static void _worldCreamMeadow(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 2: // 素净坡 — 主歌B：引入坑洞，节奏渐起
-        _platform(g, 6, ground - 2, 4);
-        _coin(g, 7, ground - 3);
-        _coin(g, 8, ground - 3);
-        _gap(g, 14, 2);
-        _platform(g, 18, ground - 1, 3);
-        _coin(g, 19, ground - 2);
-        _enemy(g, 24, ground);
-        _platform(g, 30, ground - 3, 4);
-        _put(g, 31, ground - 3, '?');
-        _coin(g, 32, ground - 4);
-        _gap(g, 38, 2);
-        _platform(g, 42, ground - 2, 3);
-        _coin(g, 43, ground - 3);
-        _put(g, 48, ground, 'S');
-        _platform(g, 54, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 55 + i, ground - 4);
-        }
-        _enemy(g, 62, ground);
-        _gap(g, 68, 2);
-        _platform(g, 72, ground - 2, 4);
-        _coin(g, 73, ground - 3);
-        _coin(g, 74, ground - 3);
-        _platform(g, 82, ground - 1, 3);
-        _put(g, 83, ground - 1, '?');
-        _enemy(g, 90, ground);
-        _gap(g, 96, 2);
-        _platform(g, 100, ground - 3, 3);
-        _coin(g, 101, ground - 4);
-        _platform(g, 110, ground - 2, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 111 + i, ground - 3);
-        }
-        _enemy(g, 120, ground);
-        _platform(g, 128, ground - 1, 4);
-        _put(g, 130, ground - 2, 'M');
-        _platform(g, 140, ground - 3, 3);
-        _coin(g, 141, ground - 4);
-        _gap(g, 148, 2);
-        _platform(g, 154, ground - 2, 4);
-        _coin(g, 155, ground - 3);
-        _coin(g, 156, ground - 3);
       case 3: // 白纱河堤 — 副歌前奏：情绪铺垫，平台跳跃增多
         _platform(g, 6, ground - 2, 5);
         _coin(g, 7, ground - 3);

@@ -6,6 +6,7 @@ import 'package:macaron_girlfriend_run/game/render/reflection_fountain_art.dart'
 import 'package:macaron_girlfriend_run/game/render/mist_rail_art.dart';
 import 'package:macaron_girlfriend_run/game/render/reflection_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_bay_art.dart';
+import 'package:macaron_girlfriend_run/game/render/suyan_slope_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_enemy_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_lantern_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_turn_art.dart';
@@ -342,6 +343,11 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
 
   late final _cloudMouse =
       worldIndex == 3 && levelIndex == 2 && kind == EnemyKind.walker;
+  late final _slopePeddler = SuyanSlopeArt.isPeddler(
+    worldIndex,
+    levelIndex,
+    kind,
+  );
 
   static Vector2 _bodySize(EnemyKind kind) => switch (kind) {
     EnemyKind.bruiser => Vector2(52, 44),
@@ -704,7 +710,8 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
             _dawnHarbor ||
             _whiteManeCave ||
             _lostCourier ||
-            _cloudMouse
+            _cloudMouse ||
+            _slopePeddler
         ? 1.0
         : visualSquash;
     canvas.save();
@@ -1087,6 +1094,16 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
     if (_cloudMouse) {
       QuietCloudArt.drawMouse(
         canvas,
+        size.toSize(),
+        _walkDistance,
+        _warningTimer > 0,
+      );
+      return;
+    }
+    if (_slopePeddler) {
+      SuyanSlopeArt.drawPeddler(
+        canvas,
+        kind,
         size.toSize(),
         _walkDistance,
         _warningTimer > 0,
@@ -2592,7 +2609,7 @@ class GoalFlag extends PositionComponent {
 }
 
 /// 关卡里额外的可踩台。只接脚底，从下面跳可以穿过去。
-enum StagePlatformKind { oneWay, crumble, mover, verticalMover }
+enum StagePlatformKind { oneWay, crumble, mover, verticalMover, coastCart }
 
 class StagePlatform extends PositionComponent {
   StagePlatform({
@@ -2602,6 +2619,7 @@ class StagePlatform extends PositionComponent {
     this.underlay,
     this.paintSurface,
     this.pedalTravel = 0,
+    this.coastTravel = 0,
   }) : origin = position.clone(),
        super(
          position: position,
@@ -2616,6 +2634,8 @@ class StagePlatform extends PositionComponent {
   final void Function(Canvas, Size)? paintSurface;
   final Vector2 origin;
   final double pedalTravel;
+  final double coastTravel;
+  bool _rolling = false;
 
   double _phase = 0;
   double _stand = 0;
@@ -2631,18 +2651,27 @@ class StagePlatform extends PositionComponent {
 
   double get crumbleRatio => (_stand / 0.45).clamp(0.0, 1.0);
 
-  void step(double dt, {bool lowering = false}) {
+  void step(double dt, {bool lowering = false, bool nudge = false}) {
     carriedDx = 0;
     carriedDy = 0;
     if (kind == StagePlatformKind.crumble && solid && !_touched) {
       _stand = math.max(0, _stand - dt);
     }
     _touched = false;
-    if (kind == StagePlatformKind.mover && solid) {
+    if ((kind == StagePlatformKind.mover ||
+            kind == StagePlatformKind.coastCart) &&
+        solid) {
       final before = position.x;
-      _phase += dt;
-      position.x =
-          origin.x + math.sin(_phase * 1.3) * GameConstants.tileSize * 2;
+      if (kind == StagePlatformKind.coastCart) {
+        _rolling = _rolling || nudge;
+        if (_rolling) {
+          position.x = math.min(origin.x + coastTravel, position.x + 174 * dt);
+        }
+      } else {
+        _phase += dt;
+        position.x =
+            origin.x + math.sin(_phase * 1.3) * GameConstants.tileSize * 2;
+      }
       carriedDx = position.x - before;
     } else if (kind == StagePlatformKind.verticalMover && solid) {
       final before = position.y;
@@ -2691,6 +2720,7 @@ class StagePlatform extends PositionComponent {
       StagePlatformKind.crumble => MacaronColors.lemon,
       StagePlatformKind.mover => MacaronColors.lilac,
       StagePlatformKind.verticalMover => MacaronColors.mint,
+      StagePlatformKind.coastCart => MacaronColors.lemon,
     };
     final slab = Rect.fromLTWH(0, 0, size.x, size.y);
     canvas.drawRRect(

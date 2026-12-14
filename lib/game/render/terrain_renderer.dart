@@ -19,6 +19,7 @@ import 'package:macaron_girlfriend_run/game/render/lost_lantern_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_turn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_alarm_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_bay_art.dart';
+import 'package:macaron_girlfriend_run/game/render/suyan_slope_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_tide_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_mane_cave_art.dart';
@@ -405,6 +406,9 @@ class TerrainRenderer extends PositionComponent {
     }
     if (worldIndex == 3 && sceneSeed == GameConstants.sceneSeedFor(3, 2)) {
       QuietCloudArt.drawSky(canvas, groundY - GameConstants.tileSize);
+    }
+    if (worldIndex == 0 && sceneSeed == GameConstants.sceneSeedFor(0, 2)) {
+      SuyanSlopeArt.drawSlope(canvas, groundY - GameConstants.tileSize);
     }
     final rows = <(double, bool, bool), List<Rect>>{};
     for (final tile in solids) {

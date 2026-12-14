@@ -356,6 +356,12 @@ class LevelScenes {
       banned.fillRange(126, 147, true);
       banned.fillRange(218, 226, true);
     }
+    if (world == 0 && level == 2) {
+      // 上坡、推车到位和落回旧街都不能被生成的砖截住。
+      banned.fillRange(54, 91, true);
+      banned.fillRange(106, 115, true);
+      banned.fillRange(163, 171, true);
+    }
     for (var r = 0; r < g; r++) {
       for (var c = 0; c < w; c++) {
         if (grid[r][c] == 'S') {

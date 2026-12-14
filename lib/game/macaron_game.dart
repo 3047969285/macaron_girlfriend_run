@@ -11,6 +11,7 @@ import 'package:macaron_girlfriend_run/data/dawn_tide_course.dart';
 import 'package:macaron_girlfriend_run/data/enemy_kind.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/level_catalog.dart';
+import 'package:macaron_girlfriend_run/data/suyan_slope.dart';
 import 'package:macaron_girlfriend_run/data/white_mane_cave.dart';
 import 'package:macaron_girlfriend_run/data/lost_turn.dart';
 import 'package:macaron_girlfriend_run/data/mist_rail_course.dart';
@@ -28,6 +29,7 @@ import 'package:macaron_girlfriend_run/game/render/dawn_alarm_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_tide_art.dart';
 import 'package:macaron_girlfriend_run/game/render/terrain_renderer.dart';
+import 'package:macaron_girlfriend_run/game/render/suyan_slope_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_turn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_steps_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_cloud_art.dart';
@@ -616,6 +618,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       ],
     };
     final detour = switch ((worldIndex, levelIndex)) {
+      (0, 2) => const [
+        (BonusKind.gum, 12, 4),
+        (BonusKind.superman, 101, 6),
+        (BonusKind.plane, 168, 5),
+      ],
       (final world, 0) => openingDetours[world],
       (0, 1) => const [
         (BonusKind.gum, 12, 5),
@@ -1398,6 +1405,13 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         col < DawnTideCourse.breakwater.right) {
       return '跳过潮水，或在板后等';
     }
+    if (worldIndex == 0 &&
+        levelIndex == 2 &&
+        col >= 61 &&
+        col <= SuyanSlope.cartColumn + SuyanSlope.cartTravel &&
+        player.position.y <= (level.height - 4) * tile + 5) {
+      return col < SuyanSlope.cartColumn ? '走到车后向右推' : '跳上车，顺坡去看风车';
+    }
     final row = (player.position.y / tile).round();
     if (row < 0 || row >= level.height) return null;
     final alarm = _dawnAlarm;
@@ -1587,9 +1601,22 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           (player.position.y - platform.rect.top).abs() <= 2 &&
           _playerHitbox().right > platform.rect.left &&
           _playerHitbox().left < platform.rect.right;
+      final nudge =
+          platform.coastTravel > 0 &&
+          rightPressed &&
+          !leftPressed &&
+          !duckPressed &&
+          !player.flying &&
+          (player.onGround || player.coyoteTimer > 0) &&
+          (player.position.y - platform.origin.y - GameConstants.tileSize)
+                  .abs() <
+              6 &&
+          player.position.x > platform.origin.x - .9 * GameConstants.tileSize &&
+          player.position.x < platform.origin.x;
       platform.step(
         clampedDt,
         lowering: wasStandingOnLift && (duckPressed || downPressed),
+        nudge: nudge,
       );
       if (wasStandingOnLift) {
         player.position.y += platform.carriedDy;
@@ -1937,7 +1964,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       var x = 0;
       while (x < level.width) {
         final marker = level.tileAt(x, y);
-        if (marker != 'U' && marker != 'X' && marker != 'O' && marker != 'I') {
+        if (!'UXOI>'.contains(marker)) {
           x++;
           continue;
         }
@@ -1948,6 +1975,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         final kind = switch (marker) {
           'X' => StagePlatformKind.crumble,
           'O' => StagePlatformKind.mover,
+          '>' => StagePlatformKind.coastCart,
           'I' => StagePlatformKind.verticalMover,
           _ => StagePlatformKind.oneWay,
         };
@@ -1956,13 +1984,19 @@ class MacaronGame extends FlameGame with VisualFramePacing {
             levelIndex == 1 &&
             marker == 'I' &&
             start == LostTurn.liftStart;
+        final slopeCart = worldIndex == 0 && levelIndex == 2 && marker == '>';
         stagePlatforms.add(
           StagePlatform(
             position: Vector2(start * tile, y * tile),
             tiles: x - start,
             kind: kind,
             pedalTravel: lostPedal ? LostTurn.liftDrop * tile : 0,
-            paintSurface: lostPedal
+            coastTravel: slopeCart
+                ? math.max(0, level.rows[y].indexOf('<', x) - start) * tile
+                : 0,
+            paintSurface: slopeCart
+                ? SuyanSlopeArt.drawCart
+                : lostPedal
                 ? LostTurnArt.drawLift
                 : worldIndex == 3 &&
                       levelIndex == 2 &&
