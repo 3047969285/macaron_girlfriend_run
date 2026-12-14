@@ -21,7 +21,7 @@ List<String> _route(LevelData map) {
     }
     for (var y = g; y >= g - 7; y--) {
       final t = map.tileAt(x, y);
-      if (!'D=SUXOI?@&><~kji*uvb%wa:;m}qfp^{eh[zgncd'.contains(t) ||
+      if (!'D=SUXOI?@&><~lkji*uvb%wa:;m}qfp^{eh[zgncd'.contains(t) ||
           map.tileAt(x - 1, y) == t) {
         continue;
       }
@@ -97,6 +97,7 @@ void main() {
       (4, 5),
       (4, 6),
       (4, 7),
+      (4, 8),
       (1, 2),
       (1, 3),
       (1, 4),

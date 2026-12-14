@@ -1,3 +1,4 @@
+import 'package:macaron_girlfriend_run/game/render/dawn_sand_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_hoop_art.dart';
 import 'package:macaron_girlfriend_run/game/entities/white_hoop_ride.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_slip_art.dart';
@@ -203,6 +204,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   DawnTideSurge? _dawnTide;
   DawnSunMirrors? _sunMirrors;
   StagePlatform? _seaSlide;
+  StagePlatform? _sandRoof;
   SilverLiftPair? _silverLifts;
   WhiteHoopRide? _hoopRide;
   GoalFlag? goal;
@@ -1007,6 +1009,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 13, 4),
         (BonusKind.superman, 89, 8),
         (BonusKind.plane, 195, 5),
+      ],
+      (4, 8) => const [
+        (BonusKind.gum, 11, 2),
+        (BonusKind.superman, 150, 7),
+        (BonusKind.plane, 227, 6),
       ],
       (4, 7) => const [
         (BonusKind.gum, 10, 2),
@@ -1910,6 +1917,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       if (rise >= 380) return '再往右跳';
       if (rise >= 235) return '向左跳上高台';
       return '连跳向上，或沿街走';
+    }
+    if (_sandRoof case final roof? when col >= 49 && col < 73) {
+      if (!roof.solid && player.y < (level.height - 5) * tile) return '取心后向右跳出';
+      return player.y <= roof.y + 3 ? '下砸进沙堡，或从顶上走' : '走沙滩，或跳上沙堡';
     }
     if (_seaSlide case final slide? when col >= 50 && col < 73) {
       return player.y <= slide.y + 3 ? '蹲下稳住，再跳上岸' : '走沙路，或跳上海风滑道';
@@ -2842,13 +2853,14 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         final dew =
             worldIndex == 0 && levelIndex == 4 && marker == SuyanDew.marker;
         final silver = worldIndex == 1 && levelIndex == 6 && marker == 'i';
+        final sandRoof = worldIndex == 4 && levelIndex == 8 && marker == 'l';
         final seaSlide = worldIndex == 4 && levelIndex == 6 && marker == 'j';
         final hoop = worldIndex == 1 && levelIndex == 7 && marker == 'k';
         final mirrorSpan = worldIndex == 2 && levelIndex == 5 && marker == 'q';
         final petal = _petalBridge;
         final petalLeaf = petal != null && marker == 'p';
         final cometTrack = _cometStride != null && marker == QuietComet.marker;
-        if (!hoop && !silver &&
+        if (!sandRoof && !hoop && !silver &&
             !cometTrack &&
             !seaSlide &&
             !mirrorSpan &&
@@ -2909,6 +2921,19 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           );
           _hoopRide = WhiteHoopRide(platform);
           stagePlatforms.add(platform);
+          continue;
+        }
+        if (sandRoof) {
+          late final StagePlatform roof;
+          roof = StagePlatform(
+            position: Vector2(start * tile, y * tile),
+            tiles: x - start,
+            kind: StagePlatformKind.oneWay,
+            paintSurface: (canvas, size) =>
+                DawnSandArt.drawRoof(canvas, size, solid: roof.solid),
+          );
+          _sandRoof = roof;
+          stagePlatforms.add(roof);
           continue;
         }
         final kind = switch (marker) {
@@ -3115,6 +3140,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       next.solid = true;
       AudioService.instance.coin();
       fx.powerUp(next.position + Vector2(next.size.x * .5, 0));
+    }
+    if (_pounding && identical(landed, _sandRoof)) {
+      landed.solid = false;
+      fx.jumpDust(player.position.clone(), tint: MacaronColors.lemon);
     }
     if (_pounding) {
       _landPound();
