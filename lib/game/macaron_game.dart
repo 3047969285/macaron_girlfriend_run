@@ -46,6 +46,7 @@ import 'package:macaron_girlfriend_run/data/suyan_veil.dart';
 import 'package:macaron_girlfriend_run/data/suyan_dew.dart';
 import 'package:macaron_girlfriend_run/data/suyan_canyon.dart';
 import 'package:macaron_girlfriend_run/data/suyan_light_bridge.dart';
+import 'package:macaron_girlfriend_run/data/suyan_flower_field.dart';
 import 'package:macaron_girlfriend_run/data/white_mane_cave.dart';
 import 'package:macaron_girlfriend_run/data/white_rein_pasture.dart';
 import 'package:macaron_girlfriend_run/data/white_saddle_course.dart';
@@ -224,6 +225,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   Rect? _veilWind;
   CanyonClimb? _canyonClimb;
   BridgeGrip? _bridgeGrip;
+  SoftEnemy? _flowerWatcher;
   bool _caughtVeilWind = false;
   bool _finished = false;
   int collected = 0;
@@ -379,6 +381,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     _dawnAlarm = null;
     _quietBud = null;
     _hallRoost = null;
+    _flowerWatcher = null;
     _quietSpringPoint = null;
     _veilWind = null;
     _caughtVeilWind = false;
@@ -493,7 +496,14 @@ class MacaronGame extends FlameGame with VisualFramePacing {
             }
             break;
           case 'E':
+            final count = enemies.length;
             _addEnemy(px, py, tile, EnemyKind.walker);
+            if (worldIndex == 0 &&
+                levelIndex == 7 &&
+                x == SuyanFlowerField.watcher &&
+                enemies.length > count) {
+              _flowerWatcher = enemies.last;
+            }
             break;
           case 'G':
             _addEnemy(px, py, tile, EnemyKind.hopper);
@@ -803,6 +813,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.superman, 211, 7),
         (BonusKind.plane, 300, 6),
       ],
+      (0, 7) => const [
+        (BonusKind.gum, 16, 4),
+        (BonusKind.superman, 43, 6),
+        (BonusKind.plane, 255, 6),
+      ],
       (3, 6) => const [
         (BonusKind.gum, 18, 4),
         (BonusKind.superman, 175, 6),
@@ -1104,7 +1119,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         levelIndex == 7 &&
         kind == EnemyKind.walker &&
         px == LostMazeStairs.sentry * tile;
-    final (patrolLeftX, patrolRightX) = suspended || mazeWeight
+    final flowerWatch =
+        worldIndex == 0 &&
+        levelIndex == 7 &&
+        px == SuyanFlowerField.watcher * tile;
+    final (patrolLeftX, patrolRightX) = suspended || mazeWeight || flowerWatch
         ? (px + .36 * tile, px + .64 * tile)
         : EnemyPatrol.boundsFor(level: level, spawnX: px, kind: kind);
     enemies.add(
@@ -1694,6 +1713,14 @@ class MacaronGame extends FlameGame with VisualFramePacing {
 
   // Only suggest a jump for a gap at the current ground elevation that has
   // a visible landing shortly afterwards. Drops and ladders keep their design.
+  bool get _inFlowerShadow {
+    if (_flowerWatcher == null || !duckPressed) return false;
+    const tile = GameConstants.tileSize;
+    final col = (player.position.x / tile).floor();
+    return (player.position.y - (level.height - 2) * tile).abs() < 5 &&
+        level.tileAt(col, level.height - 3) == SuyanFlowerField.shadowMarker;
+  }
+
   String? get routeCue {
     if (!levelReady || player.dead) return null;
     if (_bridgeGrip?.holding ?? false) {
@@ -1945,6 +1972,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
             5) {
       return '蹲一下，落进露珠';
     }
+    if (_flowerWatcher != null && col >= SuyanFlowerField.shadows.first.$1 - 2 && col < SuyanFlowerField.watcher) {
+      if (_inFlowerShadow) return '花影里，先别起身';
+      if (player.position.y >= (level.height - 3) * tile) return '蹲下藏进花影';
+    }
     if (_bridgeGrip != null &&
         dir > 0 &&
         col >= SuyanLightBridge.porch.left &&
@@ -2051,9 +2082,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       return;
     }
     for (final enemy in enemies) {
+      final obscured = identical(enemy, _flowerWatcher) && _inFlowerShadow;
+      if (obscured) enemy.dropTelegraph();
       enemy
-        ..targetX = player.dead ? null : player.position.x
-        ..targetY = player.dead ? null : player.position.y;
+        ..targetX = player.dead || obscured ? null : player.position.x
+        ..targetY = player.dead || obscured ? null : player.position.y;
     }
     final currentBoss = boss;
     if (currentBoss != null) {

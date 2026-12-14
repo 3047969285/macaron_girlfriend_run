@@ -27,6 +27,7 @@ import 'package:macaron_girlfriend_run/game/render/suyan_veil_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_dew_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_canyon_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_light_bridge_art.dart';
+import 'package:macaron_girlfriend_run/game/render/suyan_flower_field_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_enemy_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_lantern_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_seam_art.dart';
@@ -54,6 +55,7 @@ import 'dart:ui' show Picture;
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 import 'package:macaron_girlfriend_run/data/enemy_kind.dart';
+import 'package:macaron_girlfriend_run/data/suyan_flower_field.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 
@@ -414,6 +416,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   );
   late final _cloudMouse =
       worldIndex == 3 && levelIndex == 2 && kind == EnemyKind.walker;
+  late final _fieldVisitor = SuyanFlowerFieldArt.isFieldVisitor(worldIndex, levelIndex, kind);
   late final _bridgeVisitor = SuyanLightBridgeArt.isBridgeVisitor(worldIndex, levelIndex, kind);
   late final _canyonVisitor = SuyanCanyonArt.isCanyonVisitor(worldIndex, levelIndex, kind);
   late final _suyanDewVisitor = SuyanDewArt.isDewVisitor(
@@ -459,6 +462,15 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   double _chargeTimer = 0;
   double _chargeDir = 1;
   double _guardTimer = 0;
+  bool get isTelegraphing => _warningTimer > 0;
+
+  // Cancel an uncommitted flower-field shot. Fired projectiles are independent.
+  void dropTelegraph() {
+    if (_warningTimer <= 0) return;
+    _warningTimer = 0;
+    _skillCooldown = math.max(_skillCooldown, .18);
+  }
+
   double? targetX;
   double? targetY;
   bool _justLanded = true;
@@ -1354,6 +1366,17 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
         size.toSize(),
         _walkDistance,
         _warningTimer > 0,
+      );
+      return;
+    }
+    if (_fieldVisitor) {
+      SuyanFlowerFieldArt.drawVisitor(
+        canvas,
+        kind,
+        size.toSize(),
+        _walkDistance,
+        _warningTimer > 0,
+        sentry: (leftBound / GameConstants.tileSize).floor() == SuyanFlowerField.watcher,
       );
       return;
     }

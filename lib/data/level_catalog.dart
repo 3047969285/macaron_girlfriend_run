@@ -44,6 +44,7 @@ import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/data/suyan_bay.dart';
 import 'package:macaron_girlfriend_run/data/suyan_canyon.dart';
 import 'package:macaron_girlfriend_run/data/suyan_light_bridge.dart';
+import 'package:macaron_girlfriend_run/data/suyan_flower_field.dart';
 import 'package:macaron_girlfriend_run/data/suyan_dew.dart';
 import 'package:macaron_girlfriend_run/data/suyan_slope.dart';
 import 'package:macaron_girlfriend_run/data/suyan_veil.dart';
@@ -314,6 +315,10 @@ class LevelCatalog {
   static List<String> _addSkyLayer(List<String> rows, int world, int level) {
     if (world == 2 && (level >= 3 && level <= 5)) {
       // 两层气泡的跳跃路线需保留，只有天空净空。
+      return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
+    }
+    if (world == 0 && level == 7) {
+      // 花影里的两段掩蔽与花架跳弧都用手作净空。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
     if (world == 0 && level == 6) {
@@ -697,6 +702,11 @@ class LevelCatalog {
 
     if (world == 4 && level == 3) {
       DawnSunCourse.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 0 && level == 7) {
+      SuyanFlowerField.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -2316,68 +2326,6 @@ class LevelCatalog {
   static void _worldCreamMeadow(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 7: // 花影田 — 副歌2：再次升华，对比强烈
-        _platform(g, 6, ground - 3, 4);
-        _coin(g, 7, ground - 4);
-        _coin(g, 8, ground - 4);
-        _coin(g, 9, ground - 4);
-        _put(g, 6, ground - 3, '?');
-        _gap(g, 14, 3);
-        _platform(g, 20, ground - 2, 5);
-        _enemy(g, 24, ground);
-        _platform(g, 30, ground - 4, 3);
-        _put(g, 31, ground - 4, 'M');
-        _coin(g, 31, ground - 5);
-        _put(g, 38, ground, 'S');
-        _gap(g, 44, 2);
-        _platform(g, 48, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 49 + i, ground - 4);
-        }
-        _put(g, 52, ground - 3, '?');
-        _enemy(g, 58, ground);
-        _platform(g, 64, ground - 1, 4);
-        _coin(g, 65, ground - 2);
-        _coin(g, 66, ground - 2);
-        _gap(g, 74, 3);
-        _platform(g, 80, ground - 4, 3);
-        _put(g, 81, ground - 5, 'H');
-        _platform(g, 90, ground - 2, 5);
-        _coin(g, 91, ground - 3);
-        _coin(g, 92, ground - 3);
-        _coin(g, 93, ground - 3);
-        _enemy(g, 100, ground);
-        _put(g, 106, ground, 'S');
-        _gap(g, 112, 2);
-        _platform(g, 118, ground - 3, 4);
-        _coin(g, 119, ground - 4);
-        _coin(g, 120, ground - 4);
-        _put(g, 121, ground - 3, '?');
-        _platform(g, 128, ground - 1, 5);
-        _enemy(g, 134, ground);
-        _gap(g, 140, 3);
-        _platform(g, 146, ground - 4, 3);
-        _put(g, 147, ground - 4, 'M');
-        _platform(g, 156, ground - 2, 5);
-        for (var i = 0; i < 5; i++) {
-          _coin(g, 156 + i, ground - 3);
-        }
-        _enemy(g, 166, ground);
-        _platform(g, 172, ground - 3, 4);
-        _put(g, 174, ground - 3, '?');
-        _gap(g, 182, 2);
-        _put(g, 188, ground, 'S');
-        _platform(g, 194, ground - 4, 3);
-        _put(g, 195, ground - 5, 'H');
-        _platform(g, 204, ground - 2, 5);
-        _coin(g, 205, ground - 3);
-        _coin(g, 206, ground - 3);
-        _enemy(g, 216, ground);
-        _platform(g, 224, ground - 1, 4);
-        _coin(g, 225, ground - 2);
-        _coin(g, 226, ground - 2);
-        _platform(g, 238, ground - 3, 3);
-        _coin(g, 239, ground - 4);
       case 8: // 浅色滑轨 — 桥段：独特节奏，弹簧路线多
         _platform(g, 6, ground - 2, 4);
         _coin(g, 7, ground - 3);
