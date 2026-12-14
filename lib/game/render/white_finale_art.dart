@@ -56,7 +56,58 @@ abstract final class WhiteFinaleArt {
         )
         ..lineTo(x + width * .30, floor)
         ..close();
-      canvas.drawPath(recess, _p..color = const Color(0xca634b61));
+      canvas.drawPath(
+        recess,
+        _p
+          ..shader = Gradient.linear(
+            Offset(x - width * .23, top + rise * .5),
+            Offset(x + width * .31, floor),
+            const [Color(0xf1604c61), Color(0xef534350), Color(0xea80717e)],
+          ),
+      );
+      _p.shader = null;
+      canvas.drawPath(
+        recess,
+        _p
+          ..style = PaintingStyle.stroke
+          ..color = const Color(0xaaeee3e8)
+          ..strokeWidth = 4.5,
+      );
+      _p.style = PaintingStyle.fill;
+      for (final lane in [-.24, -.16, -.08, 0.0, .08, .16, .24]) {
+        final barX = x + width * lane;
+        final barTop = top + rise * (.42 + lane.abs() * .46);
+        canvas.drawLine(
+          Offset(barX, barTop),
+          Offset(barX, floor - 4),
+          _p
+            ..color = const Color(0x48523f50)
+            ..strokeWidth = 2.6,
+        );
+      }
+      for (final (lane, lift, length) in [
+        (-.49, 46.0, .18),
+        (-.30, 25.0, .12),
+        (-.16, 0.0, .32),
+        (.18, 25.0, .12),
+        (.32, 46.0, .17),
+      ]) {
+        final from = x + width * lane;
+        final y = top + lift;
+        final end = from + width * length;
+        final powder = Path()
+          ..moveTo(from, y)
+          ..lineTo(end, y)
+          ..quadraticBezierTo(
+            end - width * .04,
+            y + 11,
+            from + width * .068,
+            y + 8,
+          )
+          ..quadraticBezierTo(from + width * .026, y + 15, from, y)
+          ..close();
+        canvas.drawPath(powder, _p..color = const Color(0xeff9f3f4));
+      }
       for (var y = top + 90; y < floor - 8; y += 22) {
         for (final sign in [-1, 1]) {
           canvas.drawLine(
@@ -71,6 +122,15 @@ abstract final class WhiteFinaleArt {
       final badge = Offset(x, top + 67);
       canvas.drawCircle(badge, 24, _p..color = _ink);
       canvas.drawCircle(badge, 21, _p..color = _gold);
+      canvas.drawCircle(
+        badge,
+        18.4,
+        _p
+          ..color = const Color(0x88664d59)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = .85,
+      );
+      _p.style = PaintingStyle.fill;
       final horse = Path()
         ..moveTo(badge.dx - 14, badge.dy + 10)
         ..quadraticBezierTo(
