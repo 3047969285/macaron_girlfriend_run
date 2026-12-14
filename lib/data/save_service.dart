@@ -268,8 +268,8 @@ class SaveService {
     return fromGlobal(frontier);
   }
 
-  static const _keyCloseCamera = 'close_camera';
-  bool get closeCamera => _prefs?.getBool(_keyCloseCamera) ?? true;
+  static const _keyCloseCamera = 'close_camera_v2';
+  bool get closeCamera => _prefs?.getBool(_keyCloseCamera) ?? false;
 
   Future<void> setCloseCamera(bool enabled) async {
     await _prefs?.setBool(_keyCloseCamera, enabled);

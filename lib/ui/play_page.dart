@@ -157,6 +157,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     }
     game = MacaronGame(
       focusCameraOnMobile: SaveService.instance.closeCamera,
+      enableWiderMapCamera: true,
       worldIndex: widget.worldIndex,
       levelIndex: widget.levelIndex,
       role: SaveService.instance.playerRole,
@@ -815,9 +816,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
             if (game.userPaused && !_showTutorial)
               _PauseOverlay(
                 inputMode: _inputMode,
-                closeCamera: MediaQuery.sizeOf(context).height <= 520
-                    ? game.focusCameraOnMobile
-                    : null,
+                closeCamera: game.focusCameraOnMobile,
                 onCameraChanged: (close) {
                   game.setCloseCamera(close);
                   setState(() {});

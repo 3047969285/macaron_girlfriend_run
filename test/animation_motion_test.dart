@@ -31,6 +31,7 @@ void main() {
       levelIndex: 0,
       role: PlayerRole.girlfriend,
       focusCameraOnMobile: true,
+      enableWiderMapCamera: true,
     );
     await tester.pumpWidget(GameWidget(game: game));
     await tester.pump(const Duration(milliseconds: 100));
@@ -50,7 +51,7 @@ void main() {
     for (final close in [false, true]) {
       game.player.position.y = 576;
       game.setCloseCamera(close);
-      expect(game.camera.viewfinder.zoom, closeTo(close ? 1.24 : 1.0, .001));
+      expect(game.camera.viewfinder.zoom, closeTo(close ? 1.24 : .86, .001));
       var speedY = -986.0;
       for (var tick = 0; tick < 28; tick++) {
         game.player.position.y += speedY / 60;
@@ -70,6 +71,48 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets(
+    'wide default fits a larger map and reveals a lower depth ledge',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(568, 320);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      SharedPreferences.setMockInitialValues({
+        'sound_on': false,
+        'music_on': false,
+        'close_camera':
+            true, // Older close-up choice does not hide the new default.
+      });
+      await SaveService.instance.init();
+      expect(SaveService.instance.closeCamera, isFalse);
+      final game = MacaronGame(
+        worldIndex: 0,
+        levelIndex: GameConstants.depthLevelIndex,
+        role: PlayerRole.girlfriend,
+        enableWiderMapCamera: true,
+        focusCameraOnMobile: SaveService.instance.closeCamera,
+      );
+      await tester.pumpWidget(GameWidget(game: game));
+      await tester.pump(const Duration(milliseconds: 100));
+      game.pauseEngine();
+      game.player.position.setValues(600, 288);
+      for (var step = 0; step < 120; step++) {
+        game.updateCameraForTesting(1 / 60);
+      }
+      final zoom = game.camera.viewfinder.zoom;
+      final nextLedge = game.player.position.y + 5 * GameConstants.tileSize;
+      final screenY =
+          (nextLedge - game.camera.viewfinder.position.y) * zoom + 160;
+      expect(320 / zoom, greaterThanOrEqualTo(504));
+      expect(568 / zoom, greaterThan(890));
+      expect(screenY, inInclusiveRange(0, 300));
+      await SaveService.instance.setCloseCamera(true);
+      expect(SaveService.instance.closeCamera, isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets('game physics stays smooth during steady running', (
     tester,

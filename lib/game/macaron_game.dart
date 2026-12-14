@@ -48,6 +48,7 @@ class MacaronGame extends FlameGame {
     required this.role,
     this.enableSyncedLyrics = false,
     this.focusCameraOnMobile = false,
+    this.enableWiderMapCamera = false,
     this.onHudChanged,
     this.onWin,
     this.onLoseLife,
@@ -59,6 +60,7 @@ class MacaronGame extends FlameGame {
   final PlayerRole role;
   final bool enableSyncedLyrics;
   bool focusCameraOnMobile;
+  final bool enableWiderMapCamera;
 
   void setCloseCamera(bool value) {
     if (focusCameraOnMobile == value) return;
@@ -1128,9 +1130,30 @@ class MacaronGame extends FlameGame {
 
   bool get _phoneViewport => size.y <= 520 && size.x > size.y;
   bool get _focusedCamera => focusCameraOnMobile && _phoneViewport;
+  bool get _wideCamera => enableWiderMapCamera && !focusCameraOnMobile;
+  bool get _showNextDepth =>
+      _wideCamera && levelIndex == GameConstants.depthLevelIndex;
 
-  double get _cameraBias =>
-      _phoneViewport ? (player.facingRight ? .15 : -.15) : cameraLeadBias;
+  double get _cameraBias => _phoneViewport || _wideCamera
+      ? (player.facingRight ? 1.0 : -1.0) * (_wideCamera ? .19 : .15)
+      : cameraLeadBias;
+
+  double _playCameraZoom() {
+    if (_focusedCamera) {
+      final cap = levelIndex == GameConstants.depthLevelIndex ? 1.14 : 1.24;
+      return (size.x / 585).clamp(1.12, cap);
+    }
+    if (!_wideCamera) return 1;
+    if (!_phoneViewport) return .9;
+    // Readable on short landscape phones: keep a minimum world-space height
+    // so the lower ledge is visible before the player commits to a descent.
+    final minWorldHeight = _showNextDepth ? 505.0 : 440.0;
+    final maxZoom = _showNextDepth ? .80 : .86;
+    return (size.y / minWorldHeight).clamp(.60, maxZoom);
+  }
+
+  double get _cameraYOffset =>
+      _showNextDepth ? 60 : (_focusedCamera ? -14 : 30);
 
   // Only suggest a jump for a gap at the current ground elevation that has
   // a visible landing shortly afterwards. Drops and ladders keep their design.
@@ -1178,15 +1201,10 @@ class MacaronGame extends FlameGame {
     final look = player.facingRight
         ? GameConstants.cameraLookAhead * 0.55
         : -GameConstants.cameraLookAhead * 0.55;
-    camera.viewfinder.zoom = _focusedCamera
-        ? (size.x / 585).clamp(
-            1.12,
-            levelIndex == GameConstants.depthLevelIndex ? 1.14 : 1.24,
-          )
-        : 1.0;
+    camera.viewfinder.zoom = _playCameraZoom();
     final view = size / camera.viewfinder.zoom;
     var cx = player.position.x + look + view.x * _cameraBias;
-    var cy = player.position.y + (_focusedCamera ? -14 : 30);
+    var cy = player.position.y + _cameraYOffset;
     final minX = view.x / 2;
     final maxX = mathMax(minX, mapW - view.x / 2);
     final minY = view.y / 2;
@@ -2693,7 +2711,7 @@ class MacaronGame extends FlameGame {
     _lookAhead = dampCamera(_lookAhead, wantLook, 6, dt);
     final view = size / camera.viewfinder.zoom;
     var cx = player.position.x + _lookAhead + view.x * _cameraBias;
-    var cy = player.position.y + (_focusedCamera ? -14 : 30);
+    var cy = player.position.y + _cameraYOffset;
     if (_shakeTimer > 0) {
       final s = _shakeMag * (_shakeTimer / 0.18);
       final amp = GameConstants.cameraShakeMax * s * 0.3;
