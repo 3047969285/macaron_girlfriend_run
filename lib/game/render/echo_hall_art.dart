@@ -9,16 +9,28 @@ abstract final class EchoHallArt {
   static const _tile = GameConstants.tileSize;
   static final _glass = Paint()
     ..shader = Gradient.linear(
-      const Offset(0, -410),
+      const Offset(0, -395),
       Offset.zero,
-      const [Color(0xA65F426F), Color(0xA5685B83), Color(0xC72E3857)],
-      const [0, .34, 1],
+      const [
+        Color(0x00675D92),
+        Color(0x6D696086),
+        Color(0xA95B557A),
+        Color(0xD52D3755),
+      ],
+      const [0, .33, .69, 1],
     );
   static final _rim = Paint()
     ..color = const Color(0xE3DAB4CF)
     ..strokeWidth = 2.8
     ..style = PaintingStyle.stroke;
   static final _flute = Paint()..color = const Color(0x87666991);
+  static final _panes = Paint()
+    ..shader = Gradient.linear(
+      const Offset(0, -350),
+      const Offset(0, -33),
+      const [Color(0x38F5C7DF), Color(0x086D719A), Color(0x426A799C)],
+      const [0, .54, 1],
+    );
   static final _light = Paint()..color = const Color(0xEEE8C9D7);
   static final _bumper = Paint()..color = const Color(0xFF695C88);
   static final _rail = Paint()
@@ -50,7 +62,7 @@ abstract final class EchoHallArt {
         ..quadraticBezierTo(x + 55, -326, x + 58, -258)
         ..lineTo(x + 58, -33)
         ..close();
-      canvas.drawPath(window, _flute);
+      canvas.drawPath(window, _panes);
       canvas.drawPath(window, _rim);
       canvas.drawLine(Offset(x, -337), Offset(x, -33), _rim);
       canvas.drawOval(
