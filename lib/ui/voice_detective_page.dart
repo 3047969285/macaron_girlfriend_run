@@ -164,7 +164,11 @@ class _VoiceDetectivePageState extends State<VoiceDetectivePage>
     });
     try {
       final play = starting
-          ? _audio.startBgm(worldIndex: _world, owner: _owner)
+          ? _audio.startBgm(
+              worldIndex: _world,
+              owner: _owner,
+              rememberPosition: false,
+            )
           : Future<void>.value();
       await Future.wait([play, _audio.unlockAudio(force: true)]);
       if (mounted && _song) setState(() => _retrySong = _audio.musicNeedsTap);

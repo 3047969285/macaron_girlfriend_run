@@ -9,9 +9,10 @@ import 'package:macaron_girlfriend_run/ui/dawn_director_page.dart';
 import 'package:macaron_girlfriend_run/ui/lost_bridge_page.dart';
 import 'package:macaron_girlfriend_run/ui/melody_postcard_page.dart';
 import 'package:macaron_girlfriend_run/ui/quiet_garden_page.dart';
+import 'package:macaron_girlfriend_run/ui/voice_detective_page.dart';
 import 'package:macaron_girlfriend_run/ui/white_horse_ride_page.dart';
 
-/// 歌曲玩法独立于经典地图。无页面的曲目只展示，不做占位入口。
+/// 歌曲玩法独立于经典地图。
 class SongWorldPage extends StatefulWidget {
   const SongWorldPage({super.key});
 
@@ -21,7 +22,7 @@ class SongWorldPage extends StatefulWidget {
 
 class _SongWorldPageState extends State<SongWorldPage> {
   static const _chapters =
-      <({String title, String hint, IconData icon, Widget? page})>[
+      <({String title, String hint, IconData icon, Widget page})>[
         (
           title: '旋律明信片',
           hint: '选四个音符，写一段只属于你的旋律。',
@@ -35,10 +36,10 @@ class _SongWorldPageState extends State<SongWorldPage> {
           page: WhiteHorseRidePage(),
         ),
         (
-          title: '镜片配对',
-          hint: '翻看倒影，找回成对的片段。',
-          icon: Icons.filter_none_rounded,
-          page: null,
+          title: '声音侦探',
+          hint: '比对节奏和现场记号，找出是谁。',
+          icon: Icons.hearing_outlined,
+          page: VoiceDetectivePage(),
         ),
         (
           title: '夜庭',
@@ -129,13 +130,12 @@ class _SongWorldPageState extends State<SongWorldPage> {
   Widget _chapterCard(int song) {
     final chapter = _chapters[song];
     final theme = SongWorldTheme.values[song];
-    final page = chapter.page;
-    final available = page != null;
     final sent = song == 0 && SaveService.instance.songWorldPostcard != null;
-    final ink = available ? theme.dark : MacaronColors.cocoa;
-    final colors = available
-        ? [theme.light.withValues(alpha: .21), MacaronColors.softWhite]
-        : [MacaronColors.softWhite, MacaronColors.softWhite];
+    final ink = theme.dark;
+    final colors = [
+      theme.light.withValues(alpha: .21),
+      MacaronColors.softWhite,
+    ];
     return Material(
       borderRadius: BorderRadius.circular(15),
       color: Colors.transparent,
@@ -148,7 +148,7 @@ class _SongWorldPageState extends State<SongWorldPage> {
         child: InkWell(
           key: ValueKey('song-world-chapter-$song'),
           borderRadius: BorderRadius.circular(15),
-          onTap: available ? () => _openChapter(page) : null,
+          onTap: () => _openChapter(chapter.page),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
             child: Row(
@@ -181,13 +181,7 @@ class _SongWorldPageState extends State<SongWorldPage> {
                   ),
                 ),
                 const SizedBox(width: 6),
-                if (available)
-                  Icon(Icons.arrow_forward_rounded, color: ink, size: 19)
-                else
-                  const Text(
-                    '准备中',
-                    style: TextStyle(color: MacaronColors.cocoa, fontSize: 11),
-                  ),
+                Icon(Icons.arrow_forward_rounded, color: ink, size: 19),
               ],
             ),
           ),
