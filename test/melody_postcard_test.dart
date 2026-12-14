@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
-import 'package:macaron_girlfriend_run/main.dart';
 import 'package:macaron_girlfriend_run/ui/home_page.dart';
 import 'package:macaron_girlfriend_run/ui/dawn_director_page.dart';
 import 'package:macaron_girlfriend_run/ui/lost_bridge_page.dart';
@@ -52,21 +51,13 @@ void main() {
     }
   });
 
-  testWidgets('全新开屏双入口；素颜首章可以创作两封独立留存的明信片', (tester) async {
+  testWidgets('已下架的素颜明信片逻辑不改变已存作品', (tester) async {
     tester.view.physicalSize = const Size(844, 390);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const MacaronApp());
-    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pumpWidget(const MaterialApp(home: SongWorldPage()));
     await tester.pumpAndSettle();
-    expect(find.byType(HomePage), findsOneWidget);
-    expect(find.text('经典跑酷'), findsOneWidget);
-    expect(find.text('歌曲世界'), findsOneWidget);
-
-    await tester.tap(find.text('歌曲世界'));
-    await tester.pumpAndSettle();
-    expect(find.byType(SongWorldPage), findsOneWidget);
     expect(find.text('从《素颜》开始'), findsOneWidget);
     final firstChapter = find.byKey(const ValueKey('song-world-chapter-0'));
     for (var song = 0; song < 6; song++) {
@@ -139,7 +130,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('旧档的新玩法入口不改原键；经典跑酷继续原来的世界和关卡', (tester) async {
+  testWidgets('下架独立小游戏后保留原键；经典跑酷继续原来的世界和关卡', (tester) async {
     tester.view.physicalSize = const Size(844, 390);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -152,6 +143,7 @@ void main() {
       'last_level': 6,
       'wallet_coins': 147,
       'player_role_v2': 'lumei',
+      'song_world.suyan.postcard.v1': '5555',
       'song_position_0': 53000,
       'song_position_1': 74000,
       'sound_on': false,
@@ -164,31 +156,8 @@ void main() {
 
     await tester.pumpWidget(const MaterialApp(home: HomePage()));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('歌曲世界'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('song-world-chapter-0')));
-    await tester.pumpAndSettle();
-
-    for (final degree in ['5', '5', '5', '5']) {
-      await tester.tap(find.byKey(ValueKey('note-$degree')));
-      await tester.pump();
-    }
-    await tester.tap(find.byKey(const ValueKey('play-postcard')));
-    await tester.pump();
-    final beatLength = Duration(
-      milliseconds: (60000 / SongProfile.of(0).bpm).round(),
-    );
-    for (var beat = 0; beat < 4; beat++) {
-      await tester.pump(beatLength);
-    }
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    expect(SaveService.instance.songWorldPostcard, '5555');
-    expect(prefs.getKeys().difference(before.keys.toSet()), {
-      'song_world.suyan.postcard.v1',
-    });
+    expect(find.text('歌曲世界'), findsNothing);
+    expect(prefs.getKeys(), before.keys.toSet());
     for (final entry in before.entries) {
       expect(prefs.get(entry.key), entry.value, reason: entry.key);
     }

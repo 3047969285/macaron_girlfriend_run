@@ -589,18 +589,7 @@ class _SkillButton extends StatefulWidget {
 }
 
 class _SkillButtonState extends State<_SkillButton> {
-  bool _down = false;
-
-  void _setPressed(bool value) {
-    if (_down == value) {
-      return;
-    }
-    setState(() => _down = value);
-    if (value) {
-      widget.onInteract?.call();
-      widget.onPressed();
-    }
-  }
+  int? _activePointer;
 
   @override
   Widget build(BuildContext context) {
@@ -608,15 +597,28 @@ class _SkillButtonState extends State<_SkillButton> {
     final ready = ratio <= 0.001;
     return Listener(
       behavior: HitTestBehavior.opaque,
-      onPointerDown: (_) => _setPressed(true),
-      onPointerUp: (_) => _setPressed(false),
-      onPointerCancel: (_) => _setPressed(false),
+      onPointerDown: (event) {
+        if (_activePointer != null) return;
+        setState(() => _activePointer = event.pointer);
+        widget.onInteract?.call();
+        widget.onPressed();
+      },
+      onPointerUp: (event) {
+        if (_activePointer == event.pointer) {
+          setState(() => _activePointer = null);
+        }
+      },
+      onPointerCancel: (event) {
+        if (_activePointer == event.pointer) {
+          setState(() => _activePointer = null);
+        }
+      },
       child: SizedBox(
         width: widget.size,
         height: widget.size,
         child: AnimatedScale(
           duration: const Duration(milliseconds: 80),
-          scale: _down ? 0.92 : 1,
+          scale: _activePointer != null ? 0.92 : 1,
           child: Container(
             width: widget.size,
             height: widget.size,

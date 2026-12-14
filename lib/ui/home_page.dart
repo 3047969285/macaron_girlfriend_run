@@ -17,7 +17,6 @@ import 'package:macaron_girlfriend_run/ui/input_mode.dart';
 import 'package:macaron_girlfriend_run/ui/macaron_dialogs.dart';
 import 'package:macaron_girlfriend_run/ui/play_page.dart';
 import 'package:macaron_girlfriend_run/ui/shop_page.dart';
-import 'package:macaron_girlfriend_run/ui/song_world_page.dart';
 
 /// 首页
 class HomePage extends StatefulWidget {
@@ -89,7 +88,6 @@ class _HomePageState extends State<HomePage> {
             world: world,
             compact: constraints.maxHeight < 420,
             onContinue: _continue,
-            onSongWorld: () => _open(const SongWorldPage()),
             onMap: () => _open(WorldMapPage(initialWorld: world)),
             onShop: () => _open(const ShopPage()),
             onHow: () => _open(const HowToPlayPage()),
@@ -192,7 +190,6 @@ class _HomeMenu extends StatelessWidget {
     required this.world,
     required this.compact,
     required this.onContinue,
-    required this.onSongWorld,
     required this.onMap,
     required this.onShop,
     required this.onHow,
@@ -204,7 +201,6 @@ class _HomeMenu extends StatelessWidget {
   final int world;
   final bool compact;
   final VoidCallback onContinue;
-  final VoidCallback onSongWorld;
   final VoidCallback onMap;
   final VoidCallback onShop;
   final VoidCallback onHow;
@@ -310,56 +306,36 @@ class _HomeMenu extends StatelessWidget {
           ],
         ),
         SizedBox(height: compact ? 13 : 20),
-        Row(
-          children: [
-            for (final (title, icon, onTap, featured) in [
-              ('经典跑酷', Icons.play_arrow_rounded, onContinue, false),
-              ('歌曲世界', Icons.graphic_eq_rounded, onSongWorld, true),
-            ]) ...[
-              if (featured) const SizedBox(width: 9),
-              Expanded(
-                child: CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  minimumSize: Size.zero,
-                  onPressed: onTap,
-                  child: Container(
-                    height: compact ? 52 : 60,
-                    padding: const EdgeInsets.symmetric(horizontal: 9),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: featured ? null : MacaronColors.softWhite,
-                      gradient: featured
-                          ? LinearGradient(colors: [ink, accent])
-                          : null,
-                      border: Border.all(color: accent.withValues(alpha: .28)),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        children: [
-                          Icon(
-                            icon,
-                            size: 21,
-                            color: featured ? Colors.white : ink,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            title,
-                            style: TextStyle(
-                              fontSize: compact ? 16 : 18,
-                              fontWeight: FontWeight.w800,
-                              color: featured ? Colors.white : ink,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+        CupertinoButton(
+          padding: EdgeInsets.zero,
+          onPressed: onContinue,
+          child: Container(
+            height: compact ? 52 : 60,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: [ink, accent]),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.play_arrow_rounded,
+                  size: 22,
+                  color: Colors.white,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  '经典跑酷',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: compact ? 16 : 18,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-              ),
-            ],
-          ],
+              ],
+            ),
+          ),
         ),
         SizedBox(height: compact ? 10 : 18),
         Row(

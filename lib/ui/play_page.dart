@@ -662,7 +662,6 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   Widget _buildPlayView(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
     final levelTitle = LevelNames.of(widget.worldIndex, widget.levelIndex);
-    final songTitle = AudioService.songTitleFor(widget.worldIndex);
     final sky = WorldCatalog.paletteOf(widget.worldIndex).skyBottom;
 
     return Focus(
@@ -721,6 +720,8 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
                 valueListenable: _hudTick,
                 builder: (_, _, _) => _GameHudHeader(
                   game: game,
+                  lyrics: game.userPaused || _showTutorial ? null : _lyric,
+                  lyricFont: _hasLyricFont,
                   title: game.playerRoleLabel == null
                       ? levelTitle
                       : '${game.playerRoleLabel} · $levelTitle',
@@ -734,34 +735,6 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
                 ),
               ),
             ),
-            if (!game.userPaused && !_showTutorial)
-              Positioned(
-                bottom: pad.bottom + 12,
-                left: pad.left + 120,
-                right: pad.right + 120,
-                child: IgnorePointer(
-                  child: ValueListenableBuilder<String?>(
-                    valueListenable: _lyric,
-                    builder: (_, line, _) {
-                      if (line == null || line.trim().isEmpty) {
-                        return const SizedBox.shrink();
-                      }
-                      return Align(
-                        alignment: Alignment.bottomCenter,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 380),
-                          child: GameLyricCaption(
-                            line: line,
-                            song: songTitle,
-                            accent: game.songTheme.light,
-                            lyricFont: _hasLyricFont,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
             if (!game.userPaused && !_showTutorial)
               Positioned(
                 left: 0,
@@ -998,60 +971,39 @@ class GameHudTitle extends StatelessWidget {
   );
 }
 
-/// Shared with the compact landscape/portrait-host layout.
+/// One optional line in the top HUD; gameplay prompts take priority.
 class GameLyricCaption extends StatelessWidget {
   const GameLyricCaption({
     super.key,
     required this.line,
-    required this.song,
-    required this.accent,
     this.lyricFont = false,
   });
 
   final String line;
-  final String song;
-  final Color accent;
   final bool lyricFont;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: _plumPanel(accent),
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(12, 5, 12, 7),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            '♪  $song',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: accent,
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-            ),
+  Widget build(BuildContext context) => IgnorePointer(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0xa6302334),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+        child: Text(
+          line,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontFamily: lyricFont ? MacaronColors.lyricFallbackFamily : null,
+            color: const Color(0xfffff5ee),
+            height: 1.2,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
           ),
-          const SizedBox(height: 2),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 160),
-            child: Text(
-              line,
-              key: ValueKey(line),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: lyricFont
-                    ? MacaronColors.lyricFallbackFamily
-                    : null,
-                color: const Color(0xfffff5ee),
-                height: 1.22,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     ),
   );
@@ -1067,12 +1019,16 @@ class _GameHudHeader extends StatelessWidget {
   const _GameHudHeader({
     required this.game,
     required this.title,
+    required this.lyrics,
+    required this.lyricFont,
     this.onMusic,
     this.onPause,
   });
 
   final MacaronGame game;
   final String title;
+  final ValueListenable<String?>? lyrics;
+  final bool lyricFont;
   final VoidCallback? onMusic;
   final VoidCallback? onPause;
 
@@ -1137,7 +1093,21 @@ class _GameHudHeader extends StatelessWidget {
           flex: 17,
           fit: FlexFit.tight,
           child: cue == null
-              ? const SizedBox.shrink()
+              ? lyrics == null
+                    ? const SizedBox.shrink()
+                    : Align(
+                        alignment: Alignment.topCenter,
+                        child: ValueListenableBuilder<String?>(
+                          valueListenable: lyrics!,
+                          builder: (_, line, _) =>
+                              line == null || line.trim().isEmpty
+                              ? const SizedBox.shrink()
+                              : GameLyricCaption(
+                                  line: line,
+                                  lyricFont: lyricFont,
+                                ),
+                        ),
+                      )
               : Align(
                   alignment: Alignment.topCenter,
                   child: DecoratedBox(

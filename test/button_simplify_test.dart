@@ -34,7 +34,7 @@ Future<void> _useTallView(WidgetTester tester) async {
 
 void main() {
   group('R1 首页精简', () {
-    testWidgets('首页保留常用入口并分开两种玩法，没有 iPhone 版和关于链接', (tester) async {
+    testWidgets('首页保留跑酷和常用入口，不显示独立歌曲小游戏', (tester) async {
       await _initSave();
       await _useTallView(tester);
       await tester.pumpWidget(const MaterialApp(home: HomePage()));
@@ -42,7 +42,8 @@ void main() {
 
       expect(find.text('iPhone 版'), findsNothing);
       expect(find.text('关于与上架说明'), findsNothing);
-      for (final label in ['经典跑酷', '歌曲世界', '选关地图', '糖果商店', '玩法', '任务', '设置']) {
+      expect(find.text('歌曲世界'), findsNothing);
+      for (final label in ['经典跑酷', '选关地图', '糖果商店', '玩法', '任务', '设置']) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
     });

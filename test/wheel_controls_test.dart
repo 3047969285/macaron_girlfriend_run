@@ -8,6 +8,7 @@ Widget _controls({
   void Function(bool)? onLeft,
   void Function(bool)? onRight,
   void Function(bool)? onRun,
+  VoidCallback? onSkill,
 }) => MaterialApp(
   home: Scaffold(
     body: Stack(
@@ -22,7 +23,7 @@ Widget _controls({
             onRun: onRun ?? (_) {},
             onDuck: (_) {},
             onJumpHeld: (_) {},
-            onSkill: () {},
+            onSkill: onSkill ?? () {},
             onCycleSkill: () {},
             onShoot: (_) {},
             skillLabel: '闪冲',
@@ -34,6 +35,31 @@ Widget _controls({
 );
 
 void main() {
+  testWidgets('技能落指即释放，第二指抬起或取消不会抢走第一指', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(812, 375);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var casts = 0;
+    await tester.pumpWidget(_controls(onSkill: () => casts++));
+    final skill = tester.getCenter(find.text('闪冲'));
+    final wheel = tester.getCenter(_wheelFinder);
+    final move = await tester.startGesture(wheel, pointer: 10);
+    await move.moveTo(wheel + const Offset(30, 0));
+    final cast = await tester.startGesture(skill, pointer: 11);
+    expect(casts, 1);
+    final extra = await tester.startGesture(skill, pointer: 12);
+    await extra.up();
+    final cancelled = await tester.startGesture(skill, pointer: 13);
+    await cancelled.cancel();
+    expect(casts, 1);
+    await cast.cancel();
+    final next = await tester.startGesture(skill, pointer: 14);
+    expect(casts, 2);
+    await next.up();
+    await move.up();
+  });
+
   testWidgets('the stick floats: any touch on the left half is the centre', (
     tester,
   ) async {

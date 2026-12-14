@@ -22,30 +22,24 @@ double _hintOpacity(WidgetTester tester) => tester
     .opacity;
 
 void main() {
-  testWidgets('歌词是有对比度的独立字幕，在手机宽度最多两行', (tester) async {
+  testWidgets('手机歌词是一行窄字幕，不占用触控或角色区域', (tester) async {
     await _setView(tester, const Size(568, 320));
     const line = '把声音留给这段旅程，把时间留给眼前的路';
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
           body: Center(
-            child: SizedBox(
-              width: 168,
-              child: GameLyricCaption(
-                line: line,
-                song: '白马',
-                accent: Color(0xfff3bbce),
-              ),
-            ),
+            child: SizedBox(width: 168, child: GameLyricCaption(line: line)),
           ),
         ),
       ),
     );
     expect(tester.takeException(), isNull);
     final caption = tester.widget<Text>(find.text(line));
-    expect(caption.maxLines, 2);
+    expect(caption.maxLines, 1);
     expect(caption.textAlign, TextAlign.center);
-    expect(tester.getSize(find.byType(GameLyricCaption)).height, lessThan(75));
+    expect(find.text(line).hitTestable(), findsNothing);
+    expect(tester.getSize(find.byType(GameLyricCaption)).height, lessThan(30));
   });
 
   testWidgets('Boss 血条紧凑，不拉满整行', (tester) async {
