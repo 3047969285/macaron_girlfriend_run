@@ -43,6 +43,7 @@ import 'package:macaron_girlfriend_run/game/render/lost_maze_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_wayfinder_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_roof_return_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_last_yard_art.dart';
+import 'package:macaron_girlfriend_run/game/render/lost_depth_service_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_turn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_alarm_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_bay_art.dart';
@@ -518,6 +519,9 @@ class TerrainRenderer extends PositionComponent {
     }
     if (worldIndex == 5 && sceneSeed == GameConstants.sceneSeedFor(5, 2)) {
       LostSeamArt.drawScenery(canvas, groundY - GameConstants.tileSize);
+    }
+    if (isSongDepth && worldIndex == 5) {
+      LostDepthServiceArt.draw(canvas);
     }
     if (!isSongDepth && worldIndex == 5 && sceneSeed == GameConstants.sceneSeedFor(5, 10)) {
       LostLastYardArt.draw(canvas, groundY - GameConstants.tileSize, mapWidth / 2);

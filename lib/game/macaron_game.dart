@@ -31,6 +31,7 @@ import 'package:macaron_girlfriend_run/game/entities/mirror_balance_deck.dart';
 import 'package:macaron_girlfriend_run/data/echo_hall.dart';
 import 'package:macaron_girlfriend_run/data/lost_maze_stairs.dart';
 import 'package:macaron_girlfriend_run/data/lost_wayfinder.dart';
+import 'package:macaron_girlfriend_run/data/lost_depth_service.dart';
 import 'package:macaron_girlfriend_run/data/lost_roof_return.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_wayfinder_art.dart';
 import 'package:macaron_girlfriend_run/game/entities/echo_hall_shell.dart';
@@ -1954,6 +1955,18 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     if (worldIndex == DawnDepthCourse.world &&
         levelIndex == GameConstants.depthLevelIndex) {
       return DawnDepthCourse.cue(col, player.position.y / tile);
+    }
+    if (worldIndex == 5 && levelIndex == GameConstants.depthLevelIndex) {
+      final y = player.y / tile;
+      if ((y - LostDepthService.upperRow).abs() < .13 && col >= 41 && col < LostDepthService.throat.right) {
+        return col < LostDepthService.throat.left
+            ? '短跳去小台，或沿原路下去'
+            : '走出右边，落到下方大台';
+      }
+      if ((y - LostDepthService.catchRow).abs() < .13 &&
+          col >= LostDepthService.catcher.left && col < LostDepthService.catcher.right) {
+        return '接住了，向右回到主路';
+      }
     }
     if (boss case final rival?
         when worldIndex == 3 && levelIndex == 10 &&

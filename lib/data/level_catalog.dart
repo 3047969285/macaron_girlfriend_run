@@ -25,6 +25,7 @@ import 'package:macaron_girlfriend_run/data/lost_maze_stairs.dart';
 import 'package:macaron_girlfriend_run/data/lost_wayfinder.dart';
 import 'package:macaron_girlfriend_run/data/lost_roof_return.dart';
 import 'package:macaron_girlfriend_run/data/lost_last_yard.dart';
+import 'package:macaron_girlfriend_run/data/lost_depth_service.dart';
 import 'package:macaron_girlfriend_run/data/lamp_steps.dart';
 import 'package:macaron_girlfriend_run/data/dawn_dew_course.dart';
 import 'package:macaron_girlfriend_run/data/white_river_course.dart';
@@ -329,6 +330,7 @@ class LevelCatalog {
       }
     }
     if (world == 3) QuietDepthGarden.attach(grid);
+    if (world == 5) LostDepthService.attach(grid);
     return [for (final r in grid) r.join()];
   }
 
