@@ -29,12 +29,14 @@ import 'package:macaron_girlfriend_run/data/briar_corridor.dart';
 import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
 import 'package:macaron_girlfriend_run/data/quiet_cloud.dart';
 import 'package:macaron_girlfriend_run/data/quiet_moon_bridge.dart';
+import 'package:macaron_girlfriend_run/data/quiet_firefly.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/game/effects/fx_layer.dart';
 import 'package:macaron_girlfriend_run/game/effects/score_candy_burst.dart';
 import 'package:macaron_girlfriend_run/game/entities/dawn_tide_surge.dart';
 import 'package:macaron_girlfriend_run/game/entities/dawn_sun_mirrors.dart';
 import 'package:macaron_girlfriend_run/game/entities/entities.dart';
+import 'package:macaron_girlfriend_run/game/entities/firefly_deck.dart';
 import 'package:macaron_girlfriend_run/game/entities/briar_latch.dart';
 import 'package:macaron_girlfriend_run/game/entities/mist_rail_signal.dart';
 import 'package:macaron_girlfriend_run/game/enemy_patrol.dart';
@@ -675,6 +677,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       ],
     };
     final detour = switch ((worldIndex, levelIndex)) {
+      (3, 4) => const [
+        (BonusKind.gum, 17, 4),
+        (BonusKind.superman, 76, 6),
+        (BonusKind.plane, 221, 5),
+      ],
       (3, 3) => const [
         (BonusKind.gum, 12, 4),
         (BonusKind.superman, 129, 6),
@@ -1568,6 +1575,14 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.position.y <= (level.height - 4) * tile + 5) {
       return col < SuyanSlope.cartColumn ? '走到车后向右推' : '跳上车，顺坡去看风车';
     }
+    if (worldIndex == 3 &&
+        levelIndex == 4 &&
+        dir > 0 &&
+        col >= QuietFirefly.launch.left &&
+        col < QuietFirefly.second.right &&
+        player.position.y <= (level.height - 4) * tile + 5) {
+      return '等叶台亮，再跳过去';
+    }
     if (_moonLinks.isNotEmpty &&
         col >= QuietMoonBridge.echoes.first.$1 - 7 &&
         col < QuietMoonBridge.echoes.last.$1 &&
@@ -2182,13 +2197,27 @@ class MacaronGame extends FlameGame with VisualFramePacing {
             relay != null &&
             (upperBubble || marker == ShadowBubbleCourse.lowMarker);
         final lampNiche = worldIndex == 2 && levelIndex == 4 && marker == 'a';
-        if (!lampNiche && !moonStone && !bubble && !'UXOI>'.contains(marker)) {
+        final firefly =
+            worldIndex == 3 &&
+            levelIndex == 4 &&
+            (marker == QuietFirefly.amber || marker == QuietFirefly.jade);
+        if (!lampNiche && !moonStone && !bubble && !firefly && !'UXOI>'.contains(marker)) {
           x++;
           continue;
         }
         final start = x;
         while (x < level.width && level.tileAt(x, y) == marker) {
           x++;
+        }
+        if (firefly) {
+          stagePlatforms.add(
+            FireflyDeck(
+              position: Vector2(start * tile, y * tile),
+              tiles: x - start,
+              jade: marker == QuietFirefly.jade,
+            ),
+          );
+          continue;
         }
         final kind = switch (marker) {
           'X' => StagePlatformKind.crumble,

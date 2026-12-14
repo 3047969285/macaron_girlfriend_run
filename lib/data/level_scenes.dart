@@ -405,6 +405,15 @@ class LevelScenes {
       banned.fillRange(106, 115, true);
       banned.fillRange(163, 171, true);
     }
+    if (world == 3 && level == 4) {
+      // 萤火叶台淡入淡出，不能由程序砖替玩家补上完整落点。
+      banned.fillRange(35, 54, true);
+      banned.fillRange(108, 175, true);
+      banned.fillRange(92, 104, true);
+      banned.fillRange(176, 193, true);
+      banned.fillRange(239, 252, true);
+      banned.fillRange(205, 230, true);
+    }
     if (world == 3 && level == 3) {
       // 四块月影及落回河岸的整段跳跃不要被自动场景改写。
       banned.fillRange(51, 96, true);
