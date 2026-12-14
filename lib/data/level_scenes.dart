@@ -460,6 +460,14 @@ class LevelScenes {
       banned.fillRange(134, 158, true);
       banned.fillRange(234, 243, true);
     }
+    if (world == 0 && level == 5) {
+      // 确保峡壁可借力，且峡谷中的小径仍看得清。
+      banned.fillRange(83, 133, true);
+      banned.fillRange(35, 46, true);
+      banned.fillRange(168, 177, true);
+      banned.fillRange(189, 200, true);
+      banned.fillRange(209, 218, true);
+    }
     if (world == 0 && level == 4) {
       // 露珠腔不由随机砖改写，保留池岸怪物的正规起跳弧。
       banned.fillRange(31, 40, true);

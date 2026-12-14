@@ -26,6 +26,7 @@ import 'package:macaron_girlfriend_run/game/render/suyan_bay_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_slope_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_veil_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_dew_art.dart';
+import 'package:macaron_girlfriend_run/game/render/suyan_canyon_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_tide_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_sun_art.dart';
@@ -488,6 +489,9 @@ class TerrainRenderer extends PositionComponent {
     }
     if (worldIndex == 4 && sceneSeed == GameConstants.sceneSeedFor(4, 5)) {
       DawnDikeArt.drawDike(canvas, groundY - GameConstants.tileSize);
+    }
+    if (worldIndex == 0 && sceneSeed == GameConstants.sceneSeedFor(0, 5)) {
+      SuyanCanyonArt.drawCanyon(canvas, groundY - GameConstants.tileSize);
     }
   }
 

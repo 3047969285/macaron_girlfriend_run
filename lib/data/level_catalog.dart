@@ -32,6 +32,7 @@ import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/data/suyan_bay.dart';
+import 'package:macaron_girlfriend_run/data/suyan_canyon.dart';
 import 'package:macaron_girlfriend_run/data/suyan_dew.dart';
 import 'package:macaron_girlfriend_run/data/suyan_slope.dart';
 import 'package:macaron_girlfriend_run/data/suyan_veil.dart';
@@ -303,6 +304,13 @@ class LevelCatalog {
     if (world == 2 && (level >= 3 && level <= 5)) {
       // 两层气泡的跳跃路线需保留，只有天空净空。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
+    }
+    if (world == 0 && level == 5) {
+      // 把作者加高的四行计入同样的镜头空间。
+      return [
+        ...List.filled(skyRows - SuyanCanyon.extraRows, ' ' * rows.first.length),
+        ...rows,
+      ];
     }
     if (world == 0 && level == 4) {
       // 露珠膜的高处进路与内室无额外随机抬升。
@@ -647,6 +655,15 @@ class LevelCatalog {
     if (world == 4 && level == 3) {
       DawnSunCourse.build(grid);
       return [for (final row in grid) row.join()];
+    }
+
+    if (world == 0 && level == 5) {
+      final cliffs = [
+        ...List.generate(SuyanCanyon.extraRows, (_) => List.filled(width, ' ')),
+        ...grid,
+      ];
+      SuyanCanyon.build(cliffs);
+      return [for (final row in cliffs) row.join()];
     }
 
     if (world == 0 && level == 4) {
@@ -2221,61 +2238,6 @@ class LevelCatalog {
   static void _worldCreamMeadow(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 5: // 淡妆峡谷 — 间奏：节奏放缓，探索感
-        _platform(g, 6, ground - 2, 4);
-        _coin(g, 7, ground - 3);
-        _coin(g, 8, ground - 3);
-        _platform(g, 14, ground - 4, 3);
-        _put(g, 15, ground - 4, '?');
-        _coin(g, 15, ground - 5);
-        _gap(g, 22, 2);
-        _enemy(g, 28, ground);
-        _platform(g, 34, ground - 3, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 35 + i, ground - 4);
-        }
-        _put(g, 38, ground - 3, 'M');
-        _put(g, 44, ground, 'S');
-        _platform(g, 50, ground - 2, 3);
-        _coin(g, 51, ground - 3);
-        _gap(g, 58, 3);
-        _platform(g, 64, ground - 3, 4);
-        _coin(g, 65, ground - 4);
-        _coin(g, 66, ground - 4);
-        _put(g, 67, ground - 3, '?');
-        _enemy(g, 74, ground);
-        _platform(g, 80, ground - 1, 5);
-        _coin(g, 81, ground - 2);
-        _coin(g, 82, ground - 2);
-        _gap(g, 90, 2);
-        _platform(g, 96, ground - 4, 3);
-        _put(g, 97, ground - 5, 'H');
-        _enemy(g, 104, ground);
-        _put(g, 110, ground, 'S');
-        _platform(g, 116, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 117 + i, ground - 4);
-        }
-        _gap(g, 126, 2);
-        _platform(g, 132, ground - 2, 4);
-        _coin(g, 133, ground - 3);
-        _coin(g, 134, ground - 3);
-        _enemy(g, 142, ground);
-        _platform(g, 148, ground - 3, 3);
-        _put(g, 149, ground - 3, '?');
-        _platform(g, 158, ground - 1, 4);
-        _coin(g, 159, ground - 2);
-        _gap(g, 166, 3);
-        _platform(g, 172, ground - 2, 5);
-        _coin(g, 173, ground - 3);
-        _coin(g, 174, ground - 3);
-        _enemy(g, 182, ground);
-        _platform(g, 188, ground - 4, 3);
-        _put(g, 189, ground - 4, 'M');
-        _platform(g, 198, ground - 2, 4);
-        _coin(g, 199, ground - 3);
-        _coin(g, 200, ground - 3);
-        _put(g, 208, ground, 'S');
       case 6: // 微光桥 — 主歌2：温暖回忆，平稳但有层次
         _platform(g, 6, ground - 1, 5);
         for (var i = 0; i < 4; i++) {

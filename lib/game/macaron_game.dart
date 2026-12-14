@@ -28,6 +28,7 @@ import 'package:macaron_girlfriend_run/data/level_catalog.dart';
 import 'package:macaron_girlfriend_run/data/suyan_slope.dart';
 import 'package:macaron_girlfriend_run/data/suyan_veil.dart';
 import 'package:macaron_girlfriend_run/data/suyan_dew.dart';
+import 'package:macaron_girlfriend_run/data/suyan_canyon.dart';
 import 'package:macaron_girlfriend_run/data/white_mane_cave.dart';
 import 'package:macaron_girlfriend_run/data/white_rein_pasture.dart';
 import 'package:macaron_girlfriend_run/data/white_saddle_course.dart';
@@ -48,6 +49,7 @@ import 'package:macaron_girlfriend_run/game/entities/dawn_sun_mirrors.dart';
 import 'package:macaron_girlfriend_run/game/entities/entities.dart';
 import 'package:macaron_girlfriend_run/game/entities/firefly_deck.dart';
 import 'package:macaron_girlfriend_run/game/entities/dew_membrane.dart';
+import 'package:macaron_girlfriend_run/game/entities/canyon_climb.dart';
 import 'package:macaron_girlfriend_run/game/entities/briar_latch.dart';
 import 'package:macaron_girlfriend_run/game/entities/mist_rail_signal.dart';
 import 'package:macaron_girlfriend_run/game/enemy_patrol.dart';
@@ -188,6 +190,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   bool userPaused = false;
   bool levelReady = false;
   Rect? _veilWind;
+  CanyonClimb? _canyonClimb;
   bool _caughtVeilWind = false;
   bool _finished = false;
   int collected = 0;
@@ -362,6 +365,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     final sceneSeed = GameConstants.sceneSeedFor(worldIndex, levelIndex);
     spawnPoint = Vector2(tile * 2, tile * 8);
     final groundY = (level.height - 1) * tile;
+    _canyonClimb = worldIndex == 0 && levelIndex == 5
+        ? CanyonClimb(groundY - tile)
+        : null;
 
     world.add(
       WorldBackdrop(
@@ -714,6 +720,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 17, 4),
         (BonusKind.superman, 155, 6),
         (BonusKind.plane, 248, 5),
+      ],
+      (0, 5) => const [
+        (BonusKind.gum, 20, 4),
+        (BonusKind.superman, 85, 6),
+        (BonusKind.plane, 223, 6),
       ],
       (3, 4) => const [
         (BonusKind.gum, 17, 4),
@@ -1709,6 +1720,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
             5) {
       return '蹲一下，落进露珠';
     }
+    if (_canyonClimb case final climb?
+        when col > SuyanCanyon.leftWall.col &&
+            col < SuyanCanyon.rightWall.col &&
+            player.position.y < climb.floor - 2 * tile) {
+      return '贴墙再跳，左右换边';
+    }
     if (_veilWind != null &&
         dir > 0 &&
         col >= SuyanVeil.launchStart &&
@@ -2180,6 +2197,28 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       );
     } else if (ducking) {
       player.jumpBufferTimer = 0;
+    }
+
+    if (_canyonClimb case final climb?) {
+      final kick = climb.take(
+        dt,
+        player.position.x,
+        player.position.y,
+        player.size.x * .5,
+        request:
+            jumpedEdge && !canJump && !ducking && planeTimer <= 0 && !player.skillDashing,
+      );
+      if (kick != 0) {
+        player.velocity.y = GameConstants.playerJumpVelocityFor(level.difficulty) * .935;
+        player.jumpBufferTimer = 0;
+        _springBoost = true;
+        AudioService.instance.jump();
+        fx.jumpDust(player.position.clone(), tint: MacaronColors.lemon);
+      }
+      if (climb.lateralBoost != 0 && !player.skillDashing && planeTimer <= 0) {
+        player.velocity.x = climb.lateralBoost;
+        player.facingRight = player.velocity.x > 0;
+      }
     }
 
     final flying = planeTimer > 0;
