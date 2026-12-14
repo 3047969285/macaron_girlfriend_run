@@ -19,6 +19,8 @@ import 'package:macaron_girlfriend_run/game/entities/mirror_balance_deck.dart';
 import 'package:macaron_girlfriend_run/data/echo_hall.dart';
 import 'package:macaron_girlfriend_run/data/lost_maze_stairs.dart';
 import 'package:macaron_girlfriend_run/game/entities/echo_hall_shell.dart';
+import 'package:macaron_girlfriend_run/data/pale_photo_rail.dart';
+import 'package:macaron_girlfriend_run/game/entities/photo_impact_pad.dart';
 import 'package:macaron_girlfriend_run/game/entities/lost_maze_gate.dart';
 import 'package:macaron_girlfriend_run/game/render/echo_hall_art.dart';
 import 'package:macaron_girlfriend_run/data/lamp_steps.dart';
@@ -195,6 +197,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   MirrorBalancePair? _mirrorBalance;
   final _stormCrates = <StormQuestionCrate>[];
   EchoHallShell? _echoShell;
+  final _photoPads = <PhotoImpactPad>[];
   LostMazeGate? _lostMaze;
   final List<BriarLatch> _briars = [];
   DawnAlarm? _dawnAlarm;
@@ -383,6 +386,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     springs.clear();
     checkpoints.clear();
     stagePlatforms.clear();
+    _photoPads.clear();
     _stormCrates.clear();
     _moonLinks.clear();
     _mistSignals.clear();
@@ -691,6 +695,13 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       _whisperBells = bells;
       world.add(bells);
     }
+    if (worldIndex == 0 && levelIndex == 8) {
+      for (final (col: col, rise: rise) in PalePhotoRail.pads) {
+        final pad = PhotoImpactPad(col: col, atY: groundY - (rise + 1) * tile);
+        _photoPads.add(pad);
+        world.add(pad);
+      }
+    }
     _collectStagePlatforms(tile);
     if (worldIndex == 3 && levelIndex == 5) {
       final roost = QuietHallRoost(
@@ -852,6 +863,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 17, 4),
         (BonusKind.superman, 211, 7),
         (BonusKind.plane, 300, 6),
+      ],
+      (0, 8) => const [
+        (BonusKind.gum, 10, 4),
+        (BonusKind.superman, 144, 4),
+        (BonusKind.plane, 241, 4),
       ],
       (0, 7) => const [
         (BonusKind.gum, 16, 4),
@@ -2038,6 +2054,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
             5) {
       return '蹲一下，落进露珠';
     }
+    if (_photoPads.isNotEmpty && dir > 0 && col >= 12 && col <= 34) {
+      return '跳到粉色垫上再弹起，也能走下面';
+    }
     if (_flowerWatcher != null && col >= SuyanFlowerField.shadows.first.$1 - 2 && col < SuyanFlowerField.watcher) {
       if (_inFlowerShadow) return '花影里，先别起身';
       if (player.position.y >= (level.height - 3) * tile) return '蹲下藏进花影';
@@ -2727,7 +2746,8 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (_towerWind?.lift(player.position, player.velocity) ?? false)) {
       player.onGround = false;
     }
-    final wasRising = player.velocity.y < 0;
+    final fallingSpeed = player.velocity.y;
+    final wasRising = fallingSpeed < 0;
     _moveAxis(dt, horizontal: true);
     final feetBefore = player.position.y;
     _moveAxis(dt, horizontal: false);
@@ -2739,6 +2759,28 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       AudioService.instance.powerUp();
     }
     _landOnStagePlatforms(feetBefore, dt);
+    if (_photoPads.isNotEmpty && !flying) {
+      for (final pad in _photoPads) {
+        final impulse = pad.press(
+          x: player.x,
+          before: feetBefore,
+          feet: player.y,
+          speed: fallingSpeed,
+          contact: player.onGround,
+        );
+        if (impulse > 0) {
+          player.velocity.y = -impulse;
+          player.onGround = false;
+          player.coyoteTimer = 0;
+          player.jumpBufferTimer = 0;
+          _springBoost = true;
+          AudioService.instance.jump();
+          fx.springPop(pad.position.clone());
+          break;
+        }
+      }
+    }
+
     if (wasRising || player.velocity.y <= 0) {
       _tryHeadBumpBlocks();
     }

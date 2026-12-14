@@ -24,6 +24,7 @@ import 'package:macaron_girlfriend_run/game/render/reflection_fountain_art.dart'
 import 'package:macaron_girlfriend_run/game/render/mist_rail_art.dart';
 import 'package:macaron_girlfriend_run/game/render/reflection_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_bay_art.dart';
+import 'package:macaron_girlfriend_run/game/render/pale_photo_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_slope_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_veil_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_dew_art.dart';
@@ -355,6 +356,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   bool get _stormGuest => worldIndex == 2 && levelIndex == 7;
   bool get _tunnelGuest => worldIndex == 2 && levelIndex == 6;
   bool get _mazeGuest => worldIndex == 5 && levelIndex == 7;
+  bool get _photoRailGuest => worldIndex == 0 && levelIndex == 8;
   bool get _echoGuest => worldIndex == 5 && levelIndex == 6;
   bool get _petalGuest => worldIndex == 5 && levelIndex == 5;
   late final _briarArt = BriarArt.applies(worldIndex, levelIndex, kind);
@@ -815,6 +817,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
     final squash =
         _suyanArt ||
             _suyanBayArt ||
+            _photoRailGuest ||
             _whiteHorseArt ||
             _lostArt ||
             _lostSeamArt ||
@@ -1090,6 +1093,15 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
         warning: _warningTimer > 0,
         airborne: position.y < _baseY - 1,
         landing: _landing,
+      );
+      return;
+    }
+    if (_photoRailGuest) {
+      PalePhotoArt.drawGuest(
+        canvas,
+        size.toSize(),
+        kind,
+        _warningTimer > 0 || _chargeTimer > 0 || isGuarding,
       );
       return;
     }

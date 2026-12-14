@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/data/dawn_sand_course.dart';
+import 'package:macaron_girlfriend_run/data/pale_photo_rail.dart';
 import 'package:macaron_girlfriend_run/data/dawn_beacon_course.dart';
 import 'package:macaron_girlfriend_run/data/white_hoop_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_slip_course.dart';
@@ -534,6 +535,11 @@ class LevelScenes {
       banned.fillRange(97, 110, true);
       banned.fillRange(134, 158, true);
       banned.fillRange(234, 243, true);
+    }
+    if (world == 0 && level == 8) {
+      for (final (from, to) in PalePhotoRail.clear) {
+        banned.fillRange(from, to, true);
+      }
     }
     if (world == 0 && level == 7) {
       banned.fillRange(32, 47, true);

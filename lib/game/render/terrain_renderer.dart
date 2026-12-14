@@ -32,6 +32,7 @@ import 'package:macaron_girlfriend_run/game/render/lost_maze_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_turn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_alarm_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_bay_art.dart';
+import 'package:macaron_girlfriend_run/game/render/pale_photo_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_slope_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_veil_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_dew_art.dart';
@@ -423,6 +424,9 @@ class TerrainRenderer extends PositionComponent {
     }
     if (worldIndex == 4 && sceneSeed == GameConstants.sceneSeedFor(4, 8)) {
       DawnSandArt.drawSandworks(canvas, groundY - GameConstants.tileSize);
+    }
+    if (worldIndex == 0 && sceneSeed == GameConstants.sceneSeedFor(0, 8)) {
+      PalePhotoArt.drawGallery(canvas, groundY - GameConstants.tileSize);
     }
     _drawLyricLandmarks(canvas);
     if (worldIndex == 0 && sceneSeed == GameConstants.sceneSeedFor(0, 0)) {

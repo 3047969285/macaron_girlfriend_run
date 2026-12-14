@@ -51,6 +51,7 @@ import 'package:macaron_girlfriend_run/data/suyan_flower_field.dart';
 import 'package:macaron_girlfriend_run/data/suyan_dew.dart';
 import 'package:macaron_girlfriend_run/data/suyan_slope.dart';
 import 'package:macaron_girlfriend_run/data/suyan_veil.dart';
+import 'package:macaron_girlfriend_run/data/pale_photo_rail.dart';
 
 /// 99 关全量目录（每关独立构图规则，按世界主题手调）
 class LevelCatalog {
@@ -318,6 +319,10 @@ class LevelCatalog {
   static List<String> _addSkyLayer(List<String> rows, int world, int level) {
     if (world == 2 && (level >= 3 && level <= 5)) {
       // 两层气泡的跳跃路线需保留，只有天空净空。
+      return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
+    }
+    if (world == 0 && level == 8) {
+      // 回弹高台的上方保留视野和完整跳弧，不插入程序屋顶。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
     if (world == 0 && level == 7) {
@@ -718,6 +723,11 @@ class LevelCatalog {
 
     if (world == 4 && level == 3) {
       DawnSunCourse.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 0 && level == 8) {
+      PalePhotoRail.build(grid);
       return [for (final row in grid) row.join()];
     }
 
