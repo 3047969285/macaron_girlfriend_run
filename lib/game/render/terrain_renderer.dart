@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 
-import 'package:flame/components.dart';
+import 'package:flame/components.dart' show CameraComponent, PositionComponent;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
@@ -58,6 +58,23 @@ class TerrainRenderer extends PositionComponent {
   final SongWorldTheme? songTheme;
 
   ui.Picture? _picture;
+  late final List<Rect> _floorSpans = _makeFloorSpans();
+  ui.Image? _soilTile;
+  late final Paint _soilPaint = Paint()..color = _subsoilColor;
+  late final Paint _depthShade = Paint()
+    ..shader = ui.Gradient.linear(
+      Offset(0, groundY + GameConstants.tileSize),
+      Offset(0, groundY + GameConstants.tileSize * 12),
+      const [Colors.transparent, Color(0x7A000000)],
+    );
+  late final Paint _pitPaint = Paint()
+    ..shader = ui.Gradient.linear(
+      Offset(0, groundY - GameConstants.tileSize),
+      Offset(0, groundY + GameConstants.tileSize / 3),
+      [Colors.transparent, Color.lerp(palette.groundDark, Colors.black, .55)!],
+    );
+  Color get _subsoilColor =>
+      Color.lerp(palette.groundDark, palette.skyBottom, .16)!;
   List<LyricLine> _lyrics = const [];
   List<Rect> _lyricAreas = const [];
   TextPainter? _lyricPainter;
@@ -71,9 +88,11 @@ class TerrainRenderer extends PositionComponent {
     _rebuildPicture();
     final terrainLoading = WorldArt.terrainLoading;
     if (!WorldArt.ready && terrainLoading != null) {
-      unawaited(terrainLoading.then((_) {
-        if (!_removed && WorldArt.ready) _rebuildPicture();
-      }));
+      unawaited(
+        terrainLoading.then((_) {
+          if (!_removed && WorldArt.ready) _rebuildPicture();
+        }),
+      );
     }
     if (enableSyncedLyrics && worldIndex != null) {
       _lyricAreas = _makeLyricAreas();
@@ -132,6 +151,12 @@ class TerrainRenderer extends PositionComponent {
     return areas;
   }
 
+  Rect _visibleBounds(Canvas canvas) {
+    final clip = canvas.getLocalClipBounds();
+    final camera = CameraComponent.currentCamera;
+    return camera == null ? clip : clip.intersect(camera.visibleWorldRect);
+  }
+
   void _drawLiveLyrics(Canvas canvas) {
     final audio = AudioService.instance;
     final time = audio.currentSongPosition;
@@ -163,7 +188,7 @@ class TerrainRenderer extends PositionComponent {
       )..layout();
     }
     final painter = _lyricPainter!;
-    final clip = canvas.getLocalClipBounds();
+    final clip = _visibleBounds(canvas);
     for (final area in _lyricAreas) {
       if (!area.overlaps(clip) || area.width < 24) continue;
       canvas.save();
@@ -196,10 +221,18 @@ class TerrainRenderer extends PositionComponent {
     _lyricPainter?.dispose();
     _picture?.dispose();
     _picture = null;
+    _soilPaint.shader?.dispose();
+    _soilTile?.dispose();
+    _depthShade.shader?.dispose();
+    _pitPaint.shader?.dispose();
     super.onRemove();
   }
 
   void _rebuildPicture() {
+    final world = worldIndex;
+    if (world != null && WorldArt.ready && _soilTile == null) {
+      _cacheSoilTile(world);
+    }
     _picture?.dispose();
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
@@ -208,8 +241,81 @@ class TerrainRenderer extends PositionComponent {
     _picture = recorder.endRecording();
   }
 
+  void _cacheSoilTile(int world) {
+    const size = GameConstants.tileSize;
+    const rect = Rect.fromLTWH(0, 0, size, size);
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)..drawRect(rect, _soilPaint);
+    WorldArt.draw(canvas, world, 1, rect);
+    final picture = recorder.endRecording();
+    final tile = picture.toImageSync(size.toInt(), size.toInt());
+    picture.dispose();
+    _soilTile = tile;
+    // 在接缝处镜像最后一行像素，整段土层共用一张地砖。
+    _soilPaint
+      ..color = Colors.white
+      ..shader = ui.ImageShader(
+        tile,
+        TileMode.repeated,
+        TileMode.mirror,
+        Matrix4.translationValues(0, groundY, 0).storage,
+        filterQuality: FilterQuality.none,
+      );
+  }
+
+  List<Rect> _makeFloorSpans() {
+    final tiles =
+        solids
+            .where(
+              (tile) => tile.isGround && (tile.rect.top - groundY).abs() < .5,
+            )
+            .map((tile) => tile.rect)
+            .toList()
+          ..sort((a, b) => a.left.compareTo(b.left));
+    if (tiles.isEmpty) return const [];
+    final spans = <Rect>[];
+    var current = tiles.first;
+    for (final next in tiles.skip(1)) {
+      if (next.left <= current.right + .5) {
+        current = current.expandToInclude(next);
+      } else {
+        spans.add(current);
+        current = next;
+      }
+    }
+    spans.add(current);
+    return spans;
+  }
+
+  void _drawUnderground(Canvas canvas) {
+    final clip = _visibleBounds(canvas);
+    if (clip.isEmpty) return;
+    final top = groundY - GameConstants.tileSize;
+    final bottom = clip.bottom;
+    if (bottom <= top || _floorSpans.isEmpty) return;
+    final left = math.max(0.0, clip.left);
+    final right = math.min(mapWidth, clip.right);
+    if (right <= left) return;
+    canvas.drawRect(Rect.fromLTRB(left, top, right, bottom), _pitPaint);
+    final soilTop = groundY + GameConstants.tileSize;
+    if (bottom <= soilTop) return;
+    for (final span in _floorSpans) {
+      if (span.right <= left) continue;
+      if (span.left >= right) break;
+      final rect = Rect.fromLTRB(
+        math.max(left, span.left),
+        math.max(soilTop, clip.top),
+        math.min(right, span.right),
+        bottom,
+      );
+      canvas.drawRect(rect, _soilPaint);
+      canvas.drawRect(rect, _depthShade);
+    }
+  }
+
   @override
   void render(Canvas canvas) {
+    _drawUnderground(canvas);
     final pic = _picture;
     if (pic != null) {
       canvas.drawPicture(pic);
@@ -740,7 +846,7 @@ class TerrainRenderer extends PositionComponent {
     final body = Paint()
       ..color = isSurface
           ? Color.lerp(palette.ground, palette.groundDark, 0.3)!
-          : Color.lerp(palette.groundDark, palette.skyBottom, 0.16)!;
+          : _subsoilColor;
     canvas.drawRect(r, body);
     final world = worldIndex;
     if (WorldArt.ready && world != null) {
