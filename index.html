@@ -46,7 +46,15 @@
       user-select: none;
       -webkit-touch-callout: none;
     }
-    flt-glass-pane { height: 100%; }
+    /* The Flutter canvas and semantic controls must not start a native callout. */
+    flutter-view, flt-glass-pane { height: 100%; }
+    flutter-view, flt-glass-pane, flt-semantics-host {
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    flutter-view img, flutter-view canvas { -webkit-user-drag: none; }
     #boot {
       position: fixed;
       inset: 0;
@@ -113,6 +121,17 @@
   </div>
   <script>
     (function () {
+      // Keep touch/drag gestures available to Flutter; block only browser UI.
+      function preventGameCallout(event) {
+        if (event.composedPath().some(function (node) {
+          return node instanceof Element &&
+            node.matches('input, textarea, [contenteditable]:not([contenteditable="false"])');
+        })) return;
+        event.preventDefault();
+      }
+      ['contextmenu', 'selectstart', 'dragstart'].forEach(function (type) {
+        document.addEventListener(type, preventGameCallout, { capture: true });
+      });
       var boot = document.getElementById('boot');
       var hint = boot.querySelector('.hint');
       var retry = boot.querySelector('.retry');
