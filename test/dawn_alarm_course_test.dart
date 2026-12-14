@@ -86,11 +86,13 @@ void main() {
         await run.approach(walker, 80);
         await run.cast();
         await run.advance(40);
-        await run.approach(trapper, 74);
-        await run.cast();
-        await run.advance(58.2, settle: 2);
+        // 从布谷上方穿过，把下砸留给闹钟：两条路都不需等技能冷却。
+        await run.approach(trapper, 210);
+        await run.advance(50.7, jump: true, settle: .24);
+        await run.advance(58.2);
         expect(game.spawnPoint.x, 57.5 * tile);
         expect(game.routeCue, '下砸开桥，也能跳过去');
+        expect(game.cooldownRatioOf(HeroSkill.pound), 0);
         expect(alarm.awake, isFalse);
         if (wake) {
           await run.advance(60.1, jump: true);
