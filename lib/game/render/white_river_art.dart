@@ -74,12 +74,12 @@ abstract final class WhiteRiverArt {
     final end = (WhiteRiverCourse.boat.dock + 11) * _tile;
     final water = Path()
       ..moveTo(x, floor - 7)
-      ..quadraticBezierTo(x + 74, floor - 91, x + 390, floor - 100)
-      ..quadraticBezierTo(end - 176, floor - 91, end, floor - 36)
+      ..quadraticBezierTo(x + 74, floor - 112, x + 390, floor - 119)
+      ..quadraticBezierTo(end - 176, floor - 111, end, floor - 36)
       ..lineTo(end + 38, floor)
       ..lineTo(x, floor)
       ..close();
-    final range = Rect.fromLTRB(x, floor - 110, end, floor);
+    final range = Rect.fromLTRB(x, floor - 122, end, floor);
     canvas.drawPath(
       water,
       _paint
