@@ -27,13 +27,13 @@ abstract final class DawnCrownCourse {
     grid[g][32] = 'E';
     grid[g - 5].fillRange(36, 44, '=');
     grid[g - 2].fillRange(53, 64, 'U');
-    grid[g - 3].fillRange(69, 80, 'U');
+    grid[g - 3].fillRange(69, 80, '=');
     grid[g + 1 - ledge.rise].fillRange(ledge.left, ledge.right, marker);
     grid[g - ledge.rise][67] = 'H';
     grid[g - ledge.rise][66] = 'C';
-    grid[g - 3].fillRange(96, 100, 'U');
-    grid[g - 3].fillRange(101, 106, 'O');
-    grid[g - 3].fillRange(108, 112, 'X');
+    grid[g - 3].fillRange(96, 100, 'X');
+    grid[g - 3].fillRange(101, 106, 'U');
+    grid[g - 3].fillRange(107, 112, 'O');
     grid[g - 7].fillRange(108, 117, '=');
     grid[g][131] = 'G';
     grid[g - 5].fillRange(147, 160, 'U');
