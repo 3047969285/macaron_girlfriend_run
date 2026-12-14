@@ -14,6 +14,7 @@ import 'package:macaron_girlfriend_run/game/entities/petal_bridge_bud.dart';
 import 'package:macaron_girlfriend_run/data/silent_tunnel.dart';
 import 'package:macaron_girlfriend_run/data/question_storm.dart';
 import 'package:macaron_girlfriend_run/data/paired_mirror_bridge.dart';
+import 'package:macaron_girlfriend_run/data/nameless_tower.dart';
 import 'package:macaron_girlfriend_run/game/entities/silent_tunnel_membrane.dart';
 import 'package:macaron_girlfriend_run/game/entities/storm_question_crate.dart';
 import 'package:macaron_girlfriend_run/game/entities/mirror_balance_deck.dart';
@@ -983,6 +984,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.superman, 111, 7),
         (BonusKind.plane, 153, 6),
       ],
+      (2, 9) => const [
+        (BonusKind.gum, 10, 4),
+        (BonusKind.superman, 133, 4),
+        (BonusKind.plane, 240, 4),
+      ],
       (2, 8) => const [
         (BonusKind.gum, 11, 4),
         (BonusKind.superman, 86, 4),
@@ -1209,7 +1215,13 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         px == SuyanFlowerField.watcher * tile;
     final whispers = worldIndex == 3 && levelIndex == 8 &&
         kind == EnemyKind.walker && px == QuietWhisper.sentry * tile;
-    final (patrolLeftX, patrolRightX) = whispers
+    final towerBouncer = worldIndex == 2 &&
+        levelIndex == 9 &&
+        kind == EnemyKind.walker &&
+        NamelessTower.steps.any((step) => px == step.col * tile);
+    final (patrolLeftX, patrolRightX) = towerBouncer
+        ? (px + tile / 2, px + tile / 2)
+        : whispers
         ? (px + .1 * tile, px + .87 * tile)
         : suspended || mazeWeight || flowerWatch
         ? (px + .36 * tile, px + .64 * tile)
@@ -1230,7 +1242,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           fx.enemySkill(at, skillKind);
           AudioService.instance.enemySkill();
         },
-        onShoot: _spawnEnemyShot,
+        onShoot: towerBouncer ? null : _spawnEnemyShot,
         onLayTrap: _spawnEnemyTrap,
         onShockwave: _spawnEnemyShockwaves,
       ),
@@ -1864,6 +1876,13 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         col <= 74 &&
         player.position.y < (level.height - 4) * tile) {
       return '跳入镜框，轻点左再向右';
+    }
+    if (worldIndex == 2 &&
+        levelIndex == 9 &&
+        dir > 0 &&
+        col >= 14 &&
+        col <= 31) {
+      return '连踩三只小怪上高塔，也能走石阶下方';
     }
     if (_mirrorBalance != null && dir > 0 && col >= 13 && col < 33) {
       return '踩桥两边会一起动，也能走水边';
