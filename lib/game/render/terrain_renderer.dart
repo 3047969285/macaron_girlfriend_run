@@ -13,6 +13,7 @@ import 'package:macaron_girlfriend_run/data/level_scenes.dart';
 import 'package:macaron_girlfriend_run/data/lyric_world.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_lantern_art.dart';
+import 'package:macaron_girlfriend_run/game/render/dawn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_horse_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 
@@ -335,6 +336,9 @@ class TerrainRenderer extends PositionComponent {
   }
 
   void _drawTerrain(Canvas canvas) {
+    if (worldIndex == 4 && sceneSeed == GameConstants.sceneSeedFor(4, 0)) {
+      DawnArt.drawMorning(canvas, groundY - GameConstants.tileSize, _edgeScenery);
+    }
     _drawLyricLandmarks(canvas);
     if (worldIndex == 0 && sceneSeed == GameConstants.sceneSeedFor(0, 0)) {
       _drawFirstLoveOpening(canvas);

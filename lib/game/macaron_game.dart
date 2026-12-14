@@ -15,6 +15,7 @@ import 'package:macaron_girlfriend_run/game/effects/score_candy_burst.dart';
 import 'package:macaron_girlfriend_run/game/entities/entities.dart';
 import 'package:macaron_girlfriend_run/game/enemy_patrol.dart';
 import 'package:macaron_girlfriend_run/game/player/girlfriend_player.dart';
+import 'package:macaron_girlfriend_run/game/render/dawn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/terrain_renderer.dart';
 import 'package:macaron_girlfriend_run/game/render/song_backdrop.dart';
 import 'package:macaron_girlfriend_run/game/visual_frame_pacing.dart';
@@ -1735,6 +1736,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
             position: Vector2(start * tile, y * tile),
             tiles: x - start,
             kind: kind,
+            underlay: worldIndex == 4 &&
+                    levelIndex == 0 &&
+                    marker == 'O' &&
+                    start == LevelCatalog.dawnTrain.start
+                ? DawnArt.train
+                : null,
           ),
         );
       }

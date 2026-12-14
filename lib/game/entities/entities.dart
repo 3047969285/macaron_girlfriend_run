@@ -1,8 +1,10 @@
+import 'package:macaron_girlfriend_run/game/render/dawn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_enemy_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_lantern_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_horse_art.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'dart:math' as math;
+import 'dart:ui' show Picture;
 
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
@@ -290,6 +292,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   final int? levelIndex;
   bool get _suyanArt => SuyanEnemyArt.applies(worldIndex, levelIndex, kind);
   late final _lostArt = worldIndex == 5 && levelIndex == 0;
+  late final _dawnArt = DawnArt.applies(worldIndex, levelIndex, kind);
   late final _whiteHorseArt = WhiteHorseArt.applies(
     worldIndex,
     levelIndex,
@@ -642,7 +645,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
     if (_flash > 0 && (_flash * 18).floor().isOdd) {
       return;
     }
-    final squash = _suyanArt || _whiteHorseArt || _lostArt ? 1.0 : visualSquash;
+    final squash = _suyanArt || _whiteHorseArt || _lostArt || _dawnArt ? 1.0 : visualSquash;
     canvas.save();
     canvas.translate(size.x / 2, size.y);
     // 落地阴影：飞行、弹跳时留在地面上，和人物的阴影一致。
@@ -892,6 +895,20 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
         warning: _warningTimer > 0,
         guarding: isGuarding,
         airborne: _popperAirborne,
+        hitPoints: hitPoints,
+      );
+      return;
+    }
+    if (_dawnArt) {
+      DawnArt.drawEnemy(
+        canvas,
+        kind: kind,
+        hitSize: size.toSize(),
+        distance: _walkDistance,
+        clock: _wobble,
+        warning: _warningTimer > 0,
+        guarding: isGuarding,
+        airborne: position.y < _baseY - 1,
         hitPoints: hitPoints,
       );
       return;
@@ -2388,6 +2405,7 @@ class StagePlatform extends PositionComponent {
     required Vector2 position,
     required this.tiles,
     required this.kind,
+    this.underlay,
   }) : origin = position.clone(),
        super(
          position: position,
@@ -2398,6 +2416,7 @@ class StagePlatform extends PositionComponent {
 
   final int tiles;
   final StagePlatformKind kind;
+  final Picture? underlay;
   final Vector2 origin;
 
   double _phase = 0;
@@ -2458,6 +2477,7 @@ class StagePlatform extends PositionComponent {
 
   @override
   void render(Canvas canvas) {
+    if (underlay case final artwork?) canvas.drawPicture(artwork);
     final body = switch (kind) {
       StagePlatformKind.oneWay => MacaronColors.sky,
       StagePlatformKind.crumble => MacaronColors.lemon,

@@ -4,6 +4,7 @@ import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/level_catalog.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
+import 'package:macaron_girlfriend_run/game/render/dawn_art.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/phone_run.dart';
@@ -93,6 +94,11 @@ void main() {
         final train = game.stagePlatforms.singleWhere(
           (p) => p.origin.x == 71 * tile,
         );
+        expect(
+          game.stagePlatforms.where((p) => p.underlay != null).single,
+          same(train),
+        );
+        expect(train.underlay, same(DawnArt.train));
         final exit = game.stagePlatforms.singleWhere(
           (p) => p.origin.x == 86 * tile,
         );
