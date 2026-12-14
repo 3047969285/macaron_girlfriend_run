@@ -1,5 +1,3 @@
-import 'dart:ui' show Offset;
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:macaron_girlfriend_run/data/dawn_tide_course.dart';
 import 'package:macaron_girlfriend_run/data/enemy_kind.dart';

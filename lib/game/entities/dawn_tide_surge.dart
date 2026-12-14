@@ -26,6 +26,8 @@ class DawnTideSurge extends PositionComponent {
   static final _foam = Paint()..color = const Color(0xffd5fbf5);
   static final _tint = Paint()..color = const Color(0xff198c9b);
   static final _water = Paint()..color = const Color(0xe543bac5);
+  final _warningPaint = Paint();
+  final _crestPath = Path();
 
   bool started = false;
   bool finished = false;
@@ -71,6 +73,14 @@ class DawnTideSurge extends PositionComponent {
         (DawnTideCourse.signalColumn - DawnTideCourse.waveOrigin) * _tile,
         0,
       );
+      final fill = (_elapsed / _warningTime).clamp(0.0, 1.0);
+      canvas.drawCircle(
+        const Offset(70, -42),
+        13.5 + fill * 4,
+        _warningPaint
+          ..color = const Color(0xffffdd92).withValues(alpha: .20 + .44 * fill)
+          ..style = PaintingStyle.fill,
+      );
       for (var i = 0; i < 3; i++) {
         final pulse = (_elapsed / _warningTime + i / 3) % 1;
         canvas.drawOval(
@@ -79,7 +89,7 @@ class DawnTideSurge extends PositionComponent {
             width: 10 + pulse * 111,
             height: 3 + pulse * 10,
           ),
-          Paint()
+          _warningPaint
             ..color = const Color(
               0xfff9edbf,
             ).withValues(alpha: .8 * (1 - pulse))
@@ -91,7 +101,8 @@ class DawnTideSurge extends PositionComponent {
       return;
     }
     final nod = 1.8 * math.sin(_elapsed * 16);
-    final wave = Path()
+    final wave = _crestPath
+      ..reset()
       ..moveTo(27, 72)
       ..cubicTo(31, 53, 51, 33 + nod, 68, 29 + nod)
       ..cubicTo(88, 22 + nod, 86, 42, 67, 47)
@@ -99,7 +110,8 @@ class DawnTideSurge extends PositionComponent {
       ..close();
     canvas.drawPath(wave, _tint);
     canvas.drawPath(
-      Path()
+      _crestPath
+        ..reset()
         ..moveTo(26, 72)
         ..cubicTo(34, 46, 56, 30 + nod, 73, 31 + nod)
         ..quadraticBezierTo(91, 37, 68, 47)
@@ -108,7 +120,8 @@ class DawnTideSurge extends PositionComponent {
       _water,
     );
     canvas.drawPath(
-      Path()
+      _crestPath
+        ..reset()
         ..moveTo(27, 64)
         ..cubicTo(41, 46, 57, 28 + nod, 74, 29 + nod)
         ..quadraticBezierTo(90, 29 + nod, 82, 38)

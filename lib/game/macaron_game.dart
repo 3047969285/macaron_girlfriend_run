@@ -26,6 +26,7 @@ import 'package:macaron_girlfriend_run/game/enemy_patrol.dart';
 import 'package:macaron_girlfriend_run/game/player/girlfriend_player.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_alarm_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_art.dart';
+import 'package:macaron_girlfriend_run/game/render/dawn_tide_art.dart';
 import 'package:macaron_girlfriend_run/game/render/terrain_renderer.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_turn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_steps_art.dart';
@@ -495,7 +496,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     _dawnTide = worldIndex == 4 && levelIndex == 2
         ? DawnTideSurge((level.height - 2) * tile)
         : null;
-    if (_dawnTide case final wave?) world.add(wave);
+    if (_dawnTide case final wave?) {
+      world.add(wave);
+      world.add(DawnTideShelter(wave.y));
+    }
 
     totalCoins = coins.length;
     _cachedSolids = terrain.map((e) => e.rect).toList(growable: false);

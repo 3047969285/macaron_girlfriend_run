@@ -20,6 +20,7 @@ import 'package:macaron_girlfriend_run/game/render/lost_turn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_alarm_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_bay_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_art.dart';
+import 'package:macaron_girlfriend_run/game/render/dawn_tide_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_mane_cave_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_horse_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_garden_art.dart';
@@ -351,6 +352,14 @@ class TerrainRenderer extends PositionComponent {
     } else if (worldIndex == 4 &&
         sceneSeed == GameConstants.sceneSeedFor(4, 1)) {
       DawnAlarmArt.drawCourtyard(canvas, groundY - GameConstants.tileSize);
+    } else if (worldIndex == 4 &&
+        sceneSeed == GameConstants.sceneSeedFor(4, 2)) {
+      DawnTideArt.drawPier(
+        canvas,
+        groundY - GameConstants.tileSize,
+        _edgeScenery,
+        mapWidth,
+      );
     }
     if (worldIndex == 1 &&
         sceneSeed == GameConstants.sceneSeedFor(1, 1)) {
