@@ -382,7 +382,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   );
   late final _cloudMouse =
       worldIndex == 3 && levelIndex == 2 && kind == EnemyKind.walker;
-  late final _dewVisitor = SuyanDewArt.isDewVisitor(
+  late final _suyanDewVisitor = SuyanDewArt.isDewVisitor(
     worldIndex,
     levelIndex,
     kind,
@@ -1236,7 +1236,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
       );
       return;
     }
-    if (_dewVisitor) {
+    if (_suyanDewVisitor) {
       SuyanDewArt.drawVisitor(
         canvas,
         kind,
