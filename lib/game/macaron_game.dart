@@ -1,5 +1,8 @@
 import 'package:macaron_girlfriend_run/game/render/dawn_slip_art.dart';
 import 'package:macaron_girlfriend_run/data/dawn_slip_course.dart';
+import 'package:macaron_girlfriend_run/game/render/white_silver_art.dart';
+import 'package:macaron_girlfriend_run/data/white_silver_course.dart';
+import 'package:macaron_girlfriend_run/game/entities/silver_lift_pair.dart';
 import 'package:macaron_girlfriend_run/game/entities/canyon_mirror_gate.dart';
 import 'package:macaron_girlfriend_run/data/white_spiral_course.dart';
 import 'package:macaron_girlfriend_run/game/render/white_spiral_art.dart';
@@ -179,6 +182,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   DawnTideSurge? _dawnTide;
   DawnSunMirrors? _sunMirrors;
   StagePlatform? _seaSlide;
+  SilverLiftPair? _silverLifts;
   GoalFlag? goal;
   MacaronBoss? boss;
   late FxLayer fx;
@@ -788,6 +792,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 7, 3),
         (BonusKind.superman, 131, 4),
         (BonusKind.plane, 145, 3),
+      ],
+      (1, 6) => const [
+        (BonusKind.gum, 8, 3),
+        (BonusKind.superman, 184, 7),
+        (BonusKind.plane, 207, 5),
       ],
       (1, 5) => const [
         (BonusKind.gum, 11, 2),
@@ -1714,6 +1723,13 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     if (_seaSlide case final slide? when col >= 50 && col < 73) {
       return player.y <= slide.y + 3 ? '蹲下稳住，再跳上岸' : '走沙路，或跳上海风滑道';
     }
+    if (_silverLifts case final silver? when col >= 49 && col < 72) {
+      if (col >= 64 && player.y <= silver.transferY + 3) return '站稳直到高台';
+      if ((player.y - silver.first.y).abs() <= 3) {
+        return silver.first.y <= silver.transferY + 3 ? '两台平齐，向右走' : '站稳就会上升';
+      }
+      return '跳上银台，或沿地面走';
+    }
     if (_sunMirrors case final mirrors?
         when dir > 0 && mirrors.litCount < DawnSunCourse.mirrors.length) {
       for (final (i, (x, _)) in DawnSunCourse.mirrors.indexed) {
@@ -1965,6 +1981,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     // 归途与白鬃洞穴复用噜妹已有白马动作，不改变速度、碰撞或载具状态。
     if (worldIndex == 1 && levelIndex <= 1 && role == PlayerRole.lumei) {
       player.hasWhiteHorse = player.skillDashing;
+    }
+
+    if (_silverLifts case final silver?) {
+      player.y += silver.advance(clampedDt, x: player.x, feet: player.y, grounded: player.onGround);
     }
 
     for (final platform in stagePlatforms) {
@@ -2501,6 +2521,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
 
   void _collectStagePlatforms(double tile) {
     final moonStones = <StagePlatform>[];
+    final silverDecks = <StagePlatform>[];
     for (var y = 0; y < level.height; y++) {
       var x = 0;
       while (x < level.width) {
@@ -2518,12 +2539,14 @@ class MacaronGame extends FlameGame with VisualFramePacing {
             (marker == QuietFirefly.amber || marker == QuietFirefly.jade);
         final dew =
             worldIndex == 0 && levelIndex == 4 && marker == SuyanDew.marker;
+        final silver = worldIndex == 1 && levelIndex == 6 && marker == 'i';
         final seaSlide = worldIndex == 4 && levelIndex == 6 && marker == 'j';
         final mirrorSpan = worldIndex == 2 && levelIndex == 5 && marker == 'q';
         final petal = _petalBridge;
         final petalLeaf = petal != null && marker == 'p';
         final cometTrack = _cometStride != null && marker == QuietComet.marker;
-        if (!cometTrack &&
+        if (!silver &&
+            !cometTrack &&
             !seaSlide &&
             !mirrorSpan &&
             !petalLeaf &&
@@ -2559,14 +2582,18 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           );
           continue;
         }
-        if (seaSlide) {
+        if (seaSlide || silver) {
           final platform = StagePlatform(
             position: Vector2(start * tile, y * tile),
             tiles: x - start,
             kind: StagePlatformKind.oneWay,
-            paintSurface: DawnSlipArt.drawBoard,
+            paintSurface: seaSlide ? DawnSlipArt.drawBoard : WhiteSilverArt.drawDeck,
           );
-          _seaSlide = platform;
+          if (seaSlide) {
+            _seaSlide = platform;
+          } else {
+            silverDecks.add(platform);
+          }
           stagePlatforms.add(platform);
           continue;
         }
@@ -2713,6 +2740,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       for (var i = 1; i < moonStones.length; i++) {
         _moonLinks[moonStones[i - 1]] = moonStones[i];
       }
+    }
+    if (silverDecks.length == 2) {
+      silverDecks.sort((a, b) => a.x.compareTo(b.x));
+      _silverLifts = SilverLiftPair(silverDecks[0], silverDecks[1],
+          (level.height - 2 - WhiteSilverCourse.ledge.rise) * tile);
     }
   }
 

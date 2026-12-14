@@ -1,5 +1,6 @@
 import 'package:macaron_girlfriend_run/data/dawn_slip_course.dart';
 import 'package:macaron_girlfriend_run/data/silent_tunnel.dart';
+import 'package:macaron_girlfriend_run/data/white_silver_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_dike_course.dart';
 import 'package:macaron_girlfriend_run/data/canyon_mirror.dart';
 import 'package:macaron_girlfriend_run/data/white_spiral_course.dart';
@@ -331,7 +332,7 @@ class LevelCatalog {
       // 清水湾的二段跳起弧较高，只补净空，别在两张相片台之间另加阶梯。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
-    if (world == 1 && level >= 1 && level <= 5) {
+    if (world == 1 && level >= 1 && level <= 6) {
       // 手作白马中段只补上方净空，避免程序岛挤进已验证的起跳弧。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
@@ -700,6 +701,11 @@ class LevelCatalog {
 
     if (world == 1 && level == 2) {
       WhiteReinPasture.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 1 && level == 6) {
+      WhiteSilverCourse.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -2732,63 +2738,6 @@ class LevelCatalog {
   static void _worldStrawberry(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 6: // 银蹄高台 — 副歌B：高台纵跳，银蹄意象
-        _platform(g, 6, ground - 3, 4);
-        _coin(g, 7, ground - 4);
-        _coin(g, 8, ground - 4);
-        _coin(g, 9, ground - 4);
-        _put(g, 6, ground - 3, '?');
-        _gap(g, 16, 3);
-        _platform(g, 22, ground - 2, 5);
-        _enemy(g, 26, ground);
-        _put(g, 32, ground, 'S');
-        _platform(g, 38, ground - 4, 3);
-        _put(g, 39, ground - 4, 'M');
-        _gap(g, 46, 2);
-        _platform(g, 52, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 53 + i, ground - 4);
-        }
-        _put(g, 56, ground - 3, '?');
-        _enemy(g, 64, ground);
-        _platform(g, 70, ground - 1, 4);
-        _coin(g, 71, ground - 2);
-        _coin(g, 72, ground - 2);
-        _gap(g, 80, 3);
-        _put(g, 88, ground, 'S');
-        _platform(g, 94, ground - 4, 3);
-        _put(g, 95, ground - 5, 'H');
-        _platform(g, 104, ground - 2, 5);
-        _coin(g, 105, ground - 3);
-        _coin(g, 106, ground - 3);
-        _enemy(g, 114, ground);
-        _gap(g, 120, 2);
-        _platform(g, 126, ground - 3, 4);
-        _coin(g, 127, ground - 4);
-        _coin(g, 128, ground - 4);
-        _put(g, 134, ground, 'S');
-        _platform(g, 140, ground - 4, 3);
-        _put(g, 141, ground - 4, 'M');
-        _gap(g, 148, 3);
-        _platform(g, 154, ground - 2, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 155 + i, ground - 3);
-        }
-        _enemy(g, 164, ground);
-        _platform(g, 170, ground - 3, 4);
-        _put(g, 172, ground - 3, '?');
-        _gap(g, 180, 2);
-        _platform(g, 186, ground - 1, 5);
-        _coin(g, 187, ground - 2);
-        _coin(g, 188, ground - 2);
-        _enemy(g, 196, ground);
-        _put(g, 204, ground, 'S');
-        _platform(g, 210, ground - 4, 3);
-        _coin(g, 211, ground - 5);
-        _coin(g, 212, ground - 5);
-        _platform(g, 222, ground - 2, 4);
-        _coin(g, 223, ground - 3);
-        _gap(g, 232, 2);
       case 7: // 追风环 — 桥段：风的意象，高速通过
         _platform(g, 6, ground - 2, 5);
         _coin(g, 7, ground - 3);

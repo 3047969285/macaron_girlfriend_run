@@ -1,5 +1,6 @@
 import 'package:macaron_girlfriend_run/game/render/dawn_slip_art.dart';
 import 'package:macaron_girlfriend_run/game/entities/silent_tunnel_membrane.dart';
+import 'package:macaron_girlfriend_run/game/render/white_silver_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_dike_art.dart';
 import 'package:macaron_girlfriend_run/game/entities/canyon_mirror_gate.dart';
 import 'package:macaron_girlfriend_run/game/render/white_spiral_art.dart';
@@ -350,6 +351,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   late final _sunVisitor = DawnSunArt.applies(worldIndex, levelIndex, kind);
   late final _dawnHarbor = DawnTideArt.applies(worldIndex, levelIndex, kind);
   late final _saddleVisitor = WhiteSaddleArt.applies(worldIndex, levelIndex, kind);
+  bool get _silverVisitor => worldIndex == 1 && levelIndex == 6;
   bool get _spiralVisitor => worldIndex == 1 && levelIndex == 5;
   bool get _riverVisitor => worldIndex == 1 && levelIndex == 4;
   late final _whiteReins = WhiteReinArt.applies(worldIndex, levelIndex, kind);
@@ -797,6 +799,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
             _whiteReins ||
             _riverVisitor ||
             _spiralVisitor ||
+            _silverVisitor ||
             _saddleVisitor ||
             _lostCourier ||
             _cloudMouse ||
@@ -1384,6 +1387,10 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
         distance: _walkDistance,
         warned: _warningTimer > 0,
       );
+      return;
+    }
+    if (_silverVisitor) {
+      WhiteSilverArt.drawVisitor(canvas, kind, size.toSize(), _wobble);
       return;
     }
     if (_spiralVisitor) {
