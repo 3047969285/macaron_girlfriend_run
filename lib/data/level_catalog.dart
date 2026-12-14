@@ -4,6 +4,7 @@ import 'package:macaron_girlfriend_run/data/dawn_alarm_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_tide_course.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/white_mane_cave.dart';
+import 'package:macaron_girlfriend_run/data/white_rein_pasture.dart';
 import 'package:macaron_girlfriend_run/data/level_names.dart';
 import 'package:macaron_girlfriend_run/data/level_scenes.dart';
 import 'package:macaron_girlfriend_run/data/lost_opening.dart';
@@ -289,8 +290,8 @@ class LevelCatalog {
       // 清水湾的二段跳起弧较高，只补净空，别在两张相片台之间另加阶梯。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
-    if (world == 1 && level == 1) {
-      // 跨洞的白鬃台已有完整高线，只加镜头净空，不另造天空岛。
+    if (world == 1 && (level == 1 || level == 2)) {
+      // 手作白马中段只补上方净空，避免程序岛挤进已验证的起跳弧。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
     if (world == 5 && level == 1) {
@@ -570,6 +571,11 @@ class LevelCatalog {
 
     if (world == 0 && level == 2) {
       SuyanSlope.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 1 && level == 2) {
+      WhiteReinPasture.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -2705,51 +2711,6 @@ class LevelCatalog {
   static void _worldStrawberry(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 2: // 缰绳弹跳 — 副歌前奏：弹簧路线，白马奔驰感
-        _platform(g, 6, ground - 1, 4);
-        _coin(g, 7, ground - 2);
-        _coin(g, 8, ground - 2);
-        _put(g, 14, ground, 'S');
-        _platform(g, 20, ground - 3, 4);
-        _coin(g, 21, ground - 4);
-        _coin(g, 22, ground - 4);
-        _put(g, 23, ground - 3, '?');
-        _gap(g, 30, 2);
-        _enemy(g, 36, ground);
-        _platform(g, 42, ground - 2, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 43 + i, ground - 3);
-        }
-        _put(g, 50, ground, 'S');
-        _platform(g, 56, ground - 4, 3);
-        _put(g, 57, ground - 4, 'M');
-        _enemy(g, 64, ground);
-        _gap(g, 70, 3);
-        _platform(g, 76, ground - 2, 4);
-        _coin(g, 77, ground - 3);
-        _coin(g, 78, ground - 3);
-        _put(g, 84, ground, 'S');
-        _platform(g, 90, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 91 + i, ground - 4);
-        }
-        _put(g, 94, ground - 3, '?');
-        _enemy(g, 102, ground);
-        _gap(g, 108, 2);
-        _platform(g, 114, ground - 4, 3);
-        _put(g, 115, ground - 5, 'H');
-        _put(g, 122, ground, 'S');
-        _platform(g, 128, ground - 2, 4);
-        _coin(g, 129, ground - 3);
-        _coin(g, 130, ground - 3);
-        _enemy(g, 138, ground);
-        _platform(g, 146, ground - 3, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 147 + i, ground - 4);
-        }
-        _gap(g, 156, 2);
-        _platform(g, 162, ground - 1, 4);
-        _coin(g, 163, ground - 2);
       case 3: // 马鞍断桥 — 副歌A：断桥意象，大跳跃
         _platform(g, 6, ground - 2, 3);
         _coin(g, 7, ground - 3);

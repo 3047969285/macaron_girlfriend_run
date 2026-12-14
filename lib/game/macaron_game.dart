@@ -13,6 +13,7 @@ import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/level_catalog.dart';
 import 'package:macaron_girlfriend_run/data/suyan_slope.dart';
 import 'package:macaron_girlfriend_run/data/white_mane_cave.dart';
+import 'package:macaron_girlfriend_run/data/white_rein_pasture.dart';
 import 'package:macaron_girlfriend_run/data/lost_turn.dart';
 import 'package:macaron_girlfriend_run/data/mist_rail_course.dart';
 import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
@@ -628,6 +629,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 12, 5),
         (BonusKind.superman, 77, 5),
         (BonusKind.plane, 132, 7),
+      ],
+      (1, 2) => const [
+        (BonusKind.gum, 8, 3),
+        (BonusKind.superman, 15, 5),
+        (BonusKind.plane, 155, 3),
       ],
       (1, 1) => const [
         (BonusKind.gum, 7, 3),
@@ -1361,6 +1367,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           (player.position.y - height).abs() < 5) {
         return '跑到边上，跳起再闪冲';
       }
+    }
+    if (worldIndex == 1 &&
+        levelIndex == 2 &&
+        col >= WhiteReinPasture.spring.col - 5 &&
+        col < WhiteReinPasture.spring.col) {
+      return '踩弹簧能向前，也能回头';
     }
     if (worldIndex == 3 && levelIndex == 0) {
       if (col >=
