@@ -2,6 +2,7 @@ import 'package:macaron_girlfriend_run/data/dawn_crown_course.dart';
 import 'package:macaron_girlfriend_run/data/white_snow_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_sand_course.dart';
 import 'package:macaron_girlfriend_run/data/pale_photo_rail.dart';
+import 'package:macaron_girlfriend_run/data/suyan_bell_gallery.dart';
 import 'package:macaron_girlfriend_run/data/white_meadow_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_beacon_course.dart';
 import 'package:macaron_girlfriend_run/data/white_hoop_course.dart';
@@ -573,6 +574,11 @@ class LevelScenes {
       banned.fillRange(97, 110, true);
       banned.fillRange(134, 158, true);
       banned.fillRange(234, 243, true);
+    }
+    if (world == 0 && level == 9) {
+      for (final (from, to) in SuyanBellGallery.clear) {
+        banned.fillRange(from, to, true);
+      }
     }
     if (world == 0 && level == 8) {
       for (final (from, to) in PalePhotoRail.clear) {

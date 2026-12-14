@@ -59,6 +59,7 @@ import 'package:macaron_girlfriend_run/data/suyan_dew.dart';
 import 'package:macaron_girlfriend_run/data/suyan_slope.dart';
 import 'package:macaron_girlfriend_run/data/suyan_veil.dart';
 import 'package:macaron_girlfriend_run/data/pale_photo_rail.dart';
+import 'package:macaron_girlfriend_run/data/suyan_bell_gallery.dart';
 
 /// 99 关全量目录（每关独立构图规则，按世界主题手调）
 class LevelCatalog {
@@ -740,6 +741,11 @@ class LevelCatalog {
 
     if (world == 4 && level == 3) {
       DawnSunCourse.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 0 && level == 9) {
+      SuyanBellGallery.build(grid);
       return [for (final row in grid) row.join()];
     }
 
