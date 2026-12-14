@@ -22,8 +22,6 @@ void main() {
     });
     await SaveService.instance.init();
     await SaveService.instance.setStars(0, 3);
-    MacaronGame.spawnBonusPickups = false;
-    addTearDown(() => MacaronGame.spawnBonusPickups = true);
   });
 
   test('地图三关、双线与地面托底完整', () {
@@ -184,6 +182,9 @@ void main() {
         advance(152, jump: true, settle: .5);
         advance(155.1);
         expect(game.player.reachedGoal, isTrue);
+        expect(game.bonusPickups, hasLength(3));
+        expect(game.bonusPickups.every((p) => !p.collected), isTrue);
+
         expect(game.lives, upper ? 4 : 3);
         await tester.pump();
         await tester.pump(const Duration(seconds: 7));
