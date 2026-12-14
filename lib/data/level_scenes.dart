@@ -391,6 +391,11 @@ class LevelScenes {
       banned.fillRange(134, 158, true);
       banned.fillRange(234, 243, true);
     }
+    if (world == 0 && level == 3) {
+      // 保留河滩、布帘和堤台之间的完整起落区域。
+      banned.fillRange(49, 102, true);
+      banned.fillRange(126, 138, true);
+    }
     for (var r = 0; r < g; r++) {
       for (var c = 0; c < w; c++) {
         if (grid[r][c] == 'S') {

@@ -9,6 +9,7 @@ import 'package:macaron_girlfriend_run/game/render/mist_rail_art.dart';
 import 'package:macaron_girlfriend_run/game/render/reflection_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_bay_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_slope_art.dart';
+import 'package:macaron_girlfriend_run/game/render/suyan_veil_art.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_enemy_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_lantern_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_seam_art.dart';
@@ -356,6 +357,11 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
 
   late final _cloudMouse =
       worldIndex == 3 && levelIndex == 2 && kind == EnemyKind.walker;
+  late final _veilVisitor = SuyanVeilArt.isBankVisitor(
+    worldIndex,
+    levelIndex,
+    kind,
+  );
   late final _slopePeddler = SuyanSlopeArt.isPeddler(
     worldIndex,
     levelIndex,
@@ -1145,6 +1151,16 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
     if (_cloudMouse) {
       QuietCloudArt.drawMouse(
         canvas,
+        size.toSize(),
+        _walkDistance,
+        _warningTimer > 0,
+      );
+      return;
+    }
+    if (_veilVisitor) {
+      SuyanVeilArt.drawVisitor(
+        canvas,
+        kind,
         size.toSize(),
         _walkDistance,
         _warningTimer > 0,

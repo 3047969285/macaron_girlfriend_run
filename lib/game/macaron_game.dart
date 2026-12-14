@@ -16,6 +16,7 @@ import 'package:macaron_girlfriend_run/data/enemy_kind.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/level_catalog.dart';
 import 'package:macaron_girlfriend_run/data/suyan_slope.dart';
+import 'package:macaron_girlfriend_run/data/suyan_veil.dart';
 import 'package:macaron_girlfriend_run/data/white_mane_cave.dart';
 import 'package:macaron_girlfriend_run/data/white_rein_pasture.dart';
 import 'package:macaron_girlfriend_run/data/lost_turn.dart';
@@ -160,6 +161,8 @@ class MacaronGame extends FlameGame with VisualFramePacing {
 
   bool userPaused = false;
   bool levelReady = false;
+  Rect? _veilWind;
+  bool _caughtVeilWind = false;
   bool _finished = false;
   int collected = 0;
   late final songTheme = SongWorldTheme.forWorld(worldIndex);
@@ -312,6 +315,8 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     _dawnAlarm = null;
     _quietBud = null;
     _quietSpringPoint = null;
+    _veilWind = null;
+    _caughtVeilWind = false;
     goal = null;
     boss = null;
     gunTimer = 0;
@@ -483,6 +488,17 @@ class MacaronGame extends FlameGame with VisualFramePacing {
               _quietBud = QuietCloudBud(Vector2(px + tile / 2, py + tile / 2));
             }
             break;
+          case '%':
+            if (worldIndex == 0 && levelIndex == 3) {
+              final floor = (level.height - 2) * tile;
+              _veilWind = Rect.fromLTRB(
+                px,
+                floor - SuyanVeil.windTop * tile,
+                SuyanVeil.windEnd * tile,
+                floor - SuyanVeil.windBottom * tile,
+              );
+            }
+            break;
           case '&':
             if (worldIndex == 3 && levelIndex == 2) {
               _quietSpringPoint = Vector2(px, py + tile - 20);
@@ -648,6 +664,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 12, 4),
         (BonusKind.superman, 129, 6),
         (BonusKind.plane, 237, 5),
+      ],
+      (0, 3) => const [
+        (BonusKind.gum, 9, 4),
+        (BonusKind.superman, 127, 6),
+        (BonusKind.plane, 155, 6),
       ],
       (0, 2) => const [
         (BonusKind.gum, 12, 4),
@@ -1486,6 +1507,13 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.position.y < (level.height - 3) * tile) {
       return '在月影上落脚，接亮下一块';
     }
+    if (_veilWind != null &&
+        dir > 0 &&
+        col >= SuyanVeil.launchStart &&
+        col < SuyanVeil.launchEnd &&
+        player.position.y < (level.height - 3) * tile) {
+      return '跑向白纱，按住跳';
+    }
     final row = (player.position.y / tile).round();
     if (row < 0 || row >= level.height) return null;
     final alarm = _dawnAlarm;
@@ -1903,7 +1931,24 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     }
 
     final flying = planeTimer > 0;
-    if (!flying) player.velocity.y += GameConstants.gravity * dt;
+    if (!flying) {
+      player.velocity.y += GameConstants.gravity * dt;
+    }
+    if (_veilWind case final wind?) {
+      // 白纱只托住仍在按跳的下降者：不改起跳、水平速度、脚下碰撞。
+      final catching =
+          !flying &&
+          jumpHeld &&
+          player.velocity.y > 0 &&
+          wind.contains(Offset(player.position.x, player.position.y));
+      if (catching) {
+        player.velocity.y = math.min(player.velocity.y, 46);
+        if (!_caughtVeilWind) {
+          fx.softTrail(player.position.clone(), MacaronColors.mint);
+        }
+      }
+      _caughtVeilWind = catching;
+    }
     if (flying) {
       // 飞机：完全自由飞行。摇杆 / 方向键控制四个方向，也可以按住「跳」上升、
       // 按住「蹲」下降；什么都不按就停在原地悬停。

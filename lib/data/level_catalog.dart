@@ -21,6 +21,7 @@ import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/data/suyan_bay.dart';
 import 'package:macaron_girlfriend_run/data/suyan_slope.dart';
+import 'package:macaron_girlfriend_run/data/suyan_veil.dart';
 
 /// 99 关全量目录（每关独立构图规则，按世界主题手调）
 class LevelCatalog {
@@ -288,6 +289,10 @@ class LevelCatalog {
   static List<String> _addSkyLayer(List<String> rows, int world, int level) {
     if (world == 2 && level == 3) {
       // 两层气泡的跳跃路线需保留，只有天空净空。
+      return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
+    }
+    if (world == 0 && level == 3) {
+      // 白纱与堤岸之间要保留原起跳幅度。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
     if (world == 0 && level == 2) {
@@ -592,6 +597,11 @@ class LevelCatalog {
 
     if (world == 4 && level == 3) {
       DawnSunCourse.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 0 && level == 3) {
+      SuyanVeil.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -2117,55 +2127,6 @@ class LevelCatalog {
   static void _worldCreamMeadow(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 3: // 白纱河堤 — 副歌前奏：情绪铺垫，平台跳跃增多
-        _platform(g, 6, ground - 2, 5);
-        _coin(g, 7, ground - 3);
-        _coin(g, 8, ground - 3);
-        _coin(g, 9, ground - 3);
-        _put(g, 10, ground - 2, '?');
-        _enemy(g, 16, ground);
-        _gap(g, 22, 2);
-        _platform(g, 26, ground - 3, 3);
-        _coin(g, 27, ground - 4);
-        _platform(g, 34, ground - 1, 4);
-        _put(g, 35, ground - 1, '?');
-        _gap(g, 42, 3);
-        _platform(g, 47, ground - 2, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 48 + i, ground - 3);
-        }
-        _enemy(g, 56, ground);
-        _platform(g, 62, ground - 3, 4);
-        _coin(g, 63, ground - 4);
-        _coin(g, 64, ground - 4);
-        _put(g, 65, ground - 3, '?');
-        _put(g, 72, ground, 'S');
-        _platform(g, 78, ground - 4, 3);
-        _coin(g, 79, ground - 5);
-        _put(g, 80, ground - 4, 'M');
-        _gap(g, 86, 2);
-        _enemy(g, 92, ground);
-        _platform(g, 98, ground - 2, 5);
-        _coin(g, 99, ground - 3);
-        _coin(g, 100, ground - 3);
-        _coin(g, 101, ground - 3);
-        _gap(g, 108, 3);
-        _platform(g, 114, ground - 3, 4);
-        _put(g, 115, ground - 3, '?');
-        _coin(g, 116, ground - 4);
-        _enemy(g, 124, ground);
-        _platform(g, 132, ground - 1, 5);
-        _coin(g, 133, ground - 2);
-        _coin(g, 134, ground - 2);
-        _gap(g, 142, 2);
-        _platform(g, 148, ground - 2, 4);
-        _put(g, 150, ground - 3, 'H');
-        _platform(g, 160, ground - 3, 3);
-        _coin(g, 161, ground - 4);
-        _enemy(g, 168, ground);
-        _platform(g, 174, ground - 2, 4);
-        _coin(g, 175, ground - 3);
-        _coin(g, 176, ground - 3);
       case 4: // 露珠高台 — 副歌：情绪释放，大开大合
         _platform(g, 6, ground - 3, 5);
         for (var i = 0; i < 4; i++) {
