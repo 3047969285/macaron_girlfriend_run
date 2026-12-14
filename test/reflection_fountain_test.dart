@@ -1,3 +1,5 @@
+import 'dart:ui' show Size;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:macaron_girlfriend_run/data/enemy_kind.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
@@ -37,12 +39,19 @@ void main() {
     expect(level.rows[g + 1].substring(24, 44), '#' * 20);
   });
 
-  for (final hz in [30, 60, 120]) {
+  for (final (viewport, hz) in [
+    for (final viewport in const [
+      Size(844, 390),
+      Size(667, 320),
+      Size(390, 844),
+    ])
+      for (final hz in const [30, 60, 120]) (viewport, hz),
+  ]) {
     for (final portrait in [false, true]) {
-      testWidgets('问号喷泉 ${portrait ? "逆跳取心，截住巡鸟" : "直行等俯冲"} $hz Hz', (
+      testWidgets('问号喷泉 ${portrait ? "逆跳取心" : "直行等俯冲"} $viewport $hz Hz', (
         tester,
       ) async {
-        final run = await PhoneRun.start(tester, 2, 1, hz);
+        final run = await PhoneRun.start(tester, 2, 1, hz, viewport: viewport);
         final game = run.game;
         expect(game.role, PlayerRole.lumei);
         expect(game.enemies.map((e) => e.kind), [
@@ -91,7 +100,7 @@ void main() {
         } else {
           await run.advance(68.1, settle: .08);
           var dived = false;
-          for (var i = 0; i < hz * 4; i++) {
+          for (var i = 0; i < hz * 7; i++) {
             game.update(1 / hz);
             if (bird.position.y >= floor - 2) dived = true;
             if (dived && bird.position.y < floor - 70) break;

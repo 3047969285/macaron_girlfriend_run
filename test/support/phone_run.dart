@@ -10,20 +10,29 @@ import 'package:macaron_girlfriend_run/ui/play_page.dart';
 /// 从 PlayPage 真实控件落指：左手始终留在摇杆，右手可跳、蹲或放技能。
 /// 暂停的是自动时钟，手动逐帧推进。不改玩家状态、敌人、奖励、碰撞或存档。
 class PhoneRun {
-  const PhoneRun._(this.tester, this.game, this.hz, this._wheel, this._origin);
+  const PhoneRun._(
+    this.tester,
+    this.game,
+    this.hz,
+    this._wheel,
+    this._origin,
+    this._right,
+  );
   final WidgetTester tester;
   final MacaronGame game;
   final int hz;
   final TestGesture _wheel;
   final Offset _origin;
+  final Offset _right;
 
   static Future<PhoneRun> start(
     WidgetTester tester,
     int world,
     int level,
-    int hz,
-  ) async {
-    tester.view.physicalSize = const Size(844, 390);
+    int hz, {
+    Size viewport = const Size(844, 390),
+  }) async {
+    tester.view.physicalSize = viewport;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -40,9 +49,14 @@ class PhoneRun {
     expect(MacaronGame.spawnBonusPickups, isTrue);
     game.pauseEngine();
     game.update(1 / hz);
-    final origin = tester.getCenter(find.byKey(moveWheelKey));
+    final moveWheel = find.byKey(moveWheelKey);
+    final origin = tester.getCenter(moveWheel);
+    final box = tester.renderObject<RenderBox>(moveWheel);
+    // 竖屏浏览器内的横屏游戏会把局部 X 轴旋到屏幕纵向。
+    final right =
+        box.localToGlobal(const Offset(1, 0)) - box.localToGlobal(Offset.zero);
     final wheel = await tester.startGesture(origin);
-    return PhoneRun._(tester, game, hz, wheel, origin);
+    return PhoneRun._(tester, game, hz, wheel, origin, right);
   }
 
   Future<void> advance(
@@ -54,7 +68,7 @@ class PhoneRun {
     bool left = false,
   }) async {
     final reach = walk ? 16.0 : 60.0;
-    await _wheel.moveTo(_origin + Offset(left ? -reach : reach, 0));
+    await _wheel.moveTo(_origin + _right * (left ? -reach : reach));
     expect(left ? game.leftPressed : game.rightPressed, isTrue);
     expect(game.runPressed, !walk);
     final held = (jump || duck)
@@ -91,7 +105,7 @@ class PhoneRun {
   }
 
   Future<void> approach(SoftEnemy enemy, double distance) async {
-    await _wheel.moveTo(_origin + const Offset(60, 0));
+    await _wheel.moveTo(_origin + _right * 60);
     for (
       var i = 0;
       i < hz * 5 && enemy.position.x - game.player.position.x > distance;
