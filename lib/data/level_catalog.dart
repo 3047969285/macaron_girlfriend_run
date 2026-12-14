@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:macaron_girlfriend_run/data/dawn_alarm_course.dart';
+import 'package:macaron_girlfriend_run/data/dawn_sun_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_tide_course.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/white_mane_cave.dart';
@@ -316,7 +317,7 @@ class LevelCatalog {
       // 留出风铃阶长跳的净空，不生成撞上纸鹊台的天空岛。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
-    if (world == 4 && level <= 2) {
+    if (world == 4 && level <= 3) {
       // 手作清晨关只补高处净空，保留完整肖像与起跳空间，不插入程序生成的弹簧岛。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
@@ -576,6 +577,11 @@ class LevelCatalog {
 
     if (world == 4 && level == 2) {
       DawnTideCourse.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 4 && level == 3) {
+      DawnSunCourse.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -4310,62 +4316,6 @@ class LevelCatalog {
         for (var i = 0; i < 3; i++) {
           _coin(g, 225 + i, ground - 3);
         }
-      case 3: // 日出跳台 — 副歌A：日出能量爆发
-        _platform(g, 6, ground - 3, 4);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 7 + i, ground - 4);
-        }
-        _put(g, 6, ground - 3, '?');
-        _gap(g, 16, 3);
-        _enemy(g, 24, ground);
-        _platform(g, 30, ground - 2, 5);
-        _coin(g, 31, ground - 3);
-        _coin(g, 32, ground - 3);
-        _put(g, 40, ground, 'S');
-        _platform(g, 46, ground - 4, 3);
-        _put(g, 47, ground - 4, 'M');
-        _gap(g, 54, 2);
-        _platform(g, 60, ground - 3, 5);
-        for (var i = 0; i < 5; i++) {
-          _coin(g, 60 + i, ground - 4);
-        }
-        _enemy(g, 72, ground);
-        _gap(g, 78, 3);
-        _platform(g, 84, ground - 2, 4);
-        _put(g, 86, ground - 2, '?');
-        _put(g, 94, ground, 'S');
-        _platform(g, 100, ground - 4, 3);
-        _put(g, 101, ground - 5, 'H');
-        _enemy(g, 110, ground);
-        _gap(g, 116, 2);
-        _platform(g, 122, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 123 + i, ground - 4);
-        }
-        _platform(g, 134, ground - 1, 4);
-        _coin(g, 135, ground - 2);
-        _gap(g, 144, 3);
-        _enemy(g, 152, ground);
-        _put(g, 158, ground, 'S');
-        _platform(g, 164, ground - 4, 3);
-        _put(g, 165, ground - 4, 'M');
-        _platform(g, 176, ground - 2, 5);
-        _coin(g, 177, ground - 3);
-        _coin(g, 178, ground - 3);
-        _gap(g, 188, 2);
-        _enemy(g, 196, ground);
-        _platform(g, 202, ground - 3, 4);
-        _put(g, 204, ground - 3, '?');
-        _put(g, 212, ground, 'S');
-        _platform(g, 218, ground - 4, 3);
-        _coin(g, 219, ground - 5);
-        _coin(g, 220, ground - 5);
-        _gap(g, 228, 3);
-        _platform(g, 234, ground - 2, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 235 + i, ground - 3);
-        }
-        _enemy(g, 246, ground);
       case 4: // 第一缕光 — 间奏：第一缕阳光，暖色调
         _platform(g, 6, ground - 2, 5);
         for (var i = 0; i < 4; i++) {

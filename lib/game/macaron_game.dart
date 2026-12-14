@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:macaron_girlfriend_run/data/audio_service.dart';
 import 'package:macaron_girlfriend_run/data/dawn_alarm_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_tide_course.dart';
+import 'package:macaron_girlfriend_run/data/dawn_sun_course.dart';
 import 'package:macaron_girlfriend_run/data/enemy_kind.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/level_catalog.dart';
@@ -24,6 +25,7 @@ import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/game/effects/fx_layer.dart';
 import 'package:macaron_girlfriend_run/game/effects/score_candy_burst.dart';
 import 'package:macaron_girlfriend_run/game/entities/dawn_tide_surge.dart';
+import 'package:macaron_girlfriend_run/game/entities/dawn_sun_mirrors.dart';
 import 'package:macaron_girlfriend_run/game/entities/entities.dart';
 import 'package:macaron_girlfriend_run/game/entities/mist_rail_signal.dart';
 import 'package:macaron_girlfriend_run/game/enemy_patrol.dart';
@@ -133,6 +135,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   QuietCloudBud? _quietBud;
   Vector2? _quietSpringPoint;
   DawnTideSurge? _dawnTide;
+  DawnSunMirrors? _sunMirrors;
   GoalFlag? goal;
   MacaronBoss? boss;
   late FxLayer fx;
@@ -511,6 +514,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       world.add(DawnTideShelter(wave.y));
     }
 
+    _sunMirrors = worldIndex == 4 && levelIndex == 3
+        ? DawnSunMirrors((level.height - 2) * tile)
+        : null;
+    if (_sunMirrors case final mirrors?) world.add(mirrors);
+
     totalCoins = coins.length;
     _cachedSolids = terrain.map((e) => e.rect).toList(growable: false);
     _rebuildSolidBuckets();
@@ -681,6 +689,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.gum, 13, 4),
         (BonusKind.superman, 89, 8),
         (BonusKind.plane, 195, 5),
+      ],
+      (4, 3) => const [
+        (BonusKind.gum, 9, 3),
+        (BonusKind.superman, 170, 6),
+        (BonusKind.plane, 216, 7),
       ],
       (4, 2) => const [
         (BonusKind.gum, 11, 3),
@@ -1425,6 +1438,14 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.position.y <= (level.height - 4) * tile + 3) {
       return col < LostTurn.liftEnd ? '站上台，按住蹲下降' : '朝右走，收好地图';
     }
+    if (_sunMirrors case final mirrors?
+        when dir > 0 && mirrors.litCount < DawnSunCourse.mirrors.length) {
+      for (final (i, (x, _)) in DawnSunCourse.mirrors.indexed) {
+        if (col >= x - 5 && col < x - 1) {
+          return i == 1 ? '按住跳，高镜才会亮' : '向上跳，点亮晨光';
+        }
+      }
+    }
     final tide = _dawnTide;
     if (dir > 0 &&
         tide != null &&
@@ -1657,8 +1678,22 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.position.y += platform.carriedDy;
       }
     }
-    final previousPlayerBottom = _playerHitbox().bottom;
+    final previousPlayerBox = _playerHitbox();
     _simulatePlayer(clampedDt);
+    if (_sunMirrors case final mirrors?) {
+      if (mirrors.advance(previousPlayerBox, _playerHitbox())) {
+        AudioService.instance.coin();
+        fx.coinSparkle(player.position - Vector2(0, player.hitHeight));
+        final complete = mirrors.litCount == DawnSunCourse.mirrors.length;
+        if (complete) timeLeft += DawnSunCourse.completionSeconds;
+        fx.heroCallout(
+          complete
+              ? '晨光全亮，多 ${DawnSunCourse.completionSeconds.toInt()} 秒'
+              : '晨光 ${mirrors.litCount}/${DawnSunCourse.mirrors.length}',
+          player.position - Vector2(0, player.hitHeight + 16),
+        );
+      }
+    }
     final tide = _dawnTide;
     if (tide != null) {
       switch (tide.advance(_playerHitbox(), clampedDt)) {
@@ -1688,7 +1723,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     _resolveHearts();
     _resolveSprings();
     _resolveCheckpoints();
-    _resolveEnemies(previousPlayerBottom: previousPlayerBottom);
+    _resolveEnemies(previousPlayerBottom: previousPlayerBox.bottom);
     _resolveEnemyTraps();
     _resolveMistSignals();
     _resolveEnemyShockwaves();

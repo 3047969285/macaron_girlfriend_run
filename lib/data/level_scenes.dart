@@ -1,3 +1,4 @@
+import 'package:macaron_girlfriend_run/data/dawn_sun_course.dart';
 import 'dart:math' as math;
 
 import 'package:macaron_girlfriend_run/data/game_models.dart';
@@ -329,6 +330,10 @@ class LevelScenes {
       banned.fillRange(156, 171, true);
       banned.fillRange(178, 189, true);
       banned.fillRange(220, 229, true);
+    } else if (world == 4 && level == 3) {
+      for (final (from, to) in DawnSunCourse.clearSections) {
+        banned.fillRange(from, to, true);
+      }
     } else if (world == 5 && level == 0) {
       // 糖线按最近实台吸附。保留去程、折返和渡口的净空，避免新砖截走糖线。
       banned.fillRange(9, 31, true);
