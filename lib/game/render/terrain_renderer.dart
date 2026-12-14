@@ -27,6 +27,7 @@ import 'package:macaron_girlfriend_run/game/render/dawn_tide_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_sun_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_mane_cave_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_rein_art.dart';
+import 'package:macaron_girlfriend_run/game/render/white_saddle_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_horse_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_garden_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_steps_art.dart';
@@ -380,6 +381,8 @@ class TerrainRenderer extends PositionComponent {
     }
     if (worldIndex == 1 && sceneSeed == GameConstants.sceneSeedFor(1, 2)) {
       WhiteReinArt.drawPasture(canvas, groundY - GameConstants.tileSize);
+    } else if (worldIndex == 1 && sceneSeed == GameConstants.sceneSeedFor(1, 3)) {
+      WhiteSaddleArt.drawPass(canvas, groundY - GameConstants.tileSize);
     }
     _drawLyricLandmarks(canvas);
     if (worldIndex == 0 && sceneSeed == GameConstants.sceneSeedFor(0, 0)) {

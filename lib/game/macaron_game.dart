@@ -19,6 +19,7 @@ import 'package:macaron_girlfriend_run/data/suyan_slope.dart';
 import 'package:macaron_girlfriend_run/data/suyan_veil.dart';
 import 'package:macaron_girlfriend_run/data/white_mane_cave.dart';
 import 'package:macaron_girlfriend_run/data/white_rein_pasture.dart';
+import 'package:macaron_girlfriend_run/data/white_saddle_course.dart';
 import 'package:macaron_girlfriend_run/data/lost_turn.dart';
 import 'package:macaron_girlfriend_run/data/mist_rail_course.dart';
 import 'package:macaron_girlfriend_run/data/lost_seam.dart';
@@ -38,6 +39,7 @@ import 'package:macaron_girlfriend_run/game/render/dawn_alarm_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_tide_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_rein_art.dart';
+import 'package:macaron_girlfriend_run/game/render/white_saddle_art.dart';
 import 'package:macaron_girlfriend_run/game/render/terrain_renderer.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_slope_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_turn_art.dart';
@@ -691,6 +693,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (BonusKind.superman, 131, 4),
         (BonusKind.plane, 145, 3),
       ],
+      (1, 3) => const [
+        (BonusKind.gum, 8, 3),
+        (BonusKind.superman, 127, 7),
+        (BonusKind.plane, 195, 5),
+      ],
       (2, 1) => const [
         (BonusKind.gum, 11, 4),
         (BonusKind.superman, 111, 7),
@@ -832,11 +839,14 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     }
     // 巡逻边界统一由 EnemyPatrol 计算（纯逻辑，可单测），
     // 其中包含相邻敌人之间的反应间距收紧。
-    final (patrolLeftX, patrolRightX) = EnemyPatrol.boundsFor(
-      level: level,
-      spawnX: px,
-      kind: kind,
-    );
+    final suspended =
+        worldIndex == 1 &&
+        levelIndex == 3 &&
+        kind == EnemyKind.walker &&
+        px == WhiteSaddleCourse.hangingFoal * tile;
+    final (patrolLeftX, patrolRightX) = suspended
+        ? (px + .36 * tile, px + .64 * tile)
+        : EnemyPatrol.boundsFor(level: level, spawnX: px, kind: kind);
     enemies.add(
       SoftEnemy(
         position: Vector2(px + tile / 2, py + tile),
@@ -1442,6 +1452,14 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         col >= WhiteReinPasture.spring.col - 5 &&
         col < WhiteReinPasture.spring.col) {
       return '踩弹簧能向前，也能回头';
+    }
+    if (worldIndex == 1 &&
+        levelIndex == 3 &&
+        col >= WhiteSaddleCourse.bridgeLeft.start &&
+        col < WhiteSaddleCourse.bridgeLeft.end) {
+      return player.position.y < (level.height - 6) * tile
+          ? '踩马背，接着跳过断桥'
+          : '沿下面的石滩走';
     }
     if (worldIndex == 3 && levelIndex == 0) {
       if (col >=
@@ -2175,6 +2193,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
                     marker == 'U' &&
                     QuietSteps.stairTreads.any((step) => step.$1 == start)
               ? QuietStepsArt.drawTread
+              : worldIndex == 1 &&
+                    levelIndex == 3 &&
+                    marker == 'U' &&
+                    (start == WhiteSaddleCourse.bridgeLeft.start ||
+                        start == WhiteSaddleCourse.bridgeRight.start)
+              ? WhiteSaddleArt.drawDeck
               : null,
           underlay:
               worldIndex == 4 &&

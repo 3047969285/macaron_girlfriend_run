@@ -7,6 +7,7 @@ import 'package:macaron_girlfriend_run/data/dawn_tide_course.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/white_mane_cave.dart';
 import 'package:macaron_girlfriend_run/data/white_rein_pasture.dart';
+import 'package:macaron_girlfriend_run/data/white_saddle_course.dart';
 import 'package:macaron_girlfriend_run/data/level_names.dart';
 import 'package:macaron_girlfriend_run/data/level_scenes.dart';
 import 'package:macaron_girlfriend_run/data/lost_opening.dart';
@@ -303,7 +304,7 @@ class LevelCatalog {
       // 清水湾的二段跳起弧较高，只补净空，别在两张相片台之间另加阶梯。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
-    if (world == 1 && (level == 1 || level == 2)) {
+    if (world == 1 && level >= 1 && level <= 3) {
       // 手作白马中段只补上方净空，避免程序岛挤进已验证的起跳弧。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
@@ -612,6 +613,11 @@ class LevelCatalog {
 
     if (world == 1 && level == 2) {
       WhiteReinPasture.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 1 && level == 3) {
+      WhiteSaddleCourse.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -2708,50 +2714,6 @@ class LevelCatalog {
   static void _worldStrawberry(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 3: // 马鞍断桥 — 副歌A：断桥意象，大跳跃
-        _platform(g, 6, ground - 2, 3);
-        _coin(g, 7, ground - 3);
-        _gap(g, 14, 3);
-        _platform(g, 20, ground - 3, 4);
-        _coin(g, 21, ground - 4);
-        _coin(g, 22, ground - 4);
-        _put(g, 23, ground - 3, '?');
-        _enemy(g, 30, ground);
-        _gap(g, 38, 3);
-        _platform(g, 44, ground - 2, 5);
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 45 + i, ground - 3);
-        }
-        _put(g, 52, ground, 'S');
-        _platform(g, 58, ground - 4, 3);
-        _put(g, 59, ground - 4, 'M');
-        _gap(g, 66, 2);
-        _enemy(g, 72, ground);
-        _platform(g, 78, ground - 3, 5);
-        _coin(g, 79, ground - 4);
-        _coin(g, 80, ground - 4);
-        _coin(g, 81, ground - 4);
-        _gap(g, 88, 3);
-        _platform(g, 94, ground - 2, 4);
-        _put(g, 96, ground - 2, '?');
-        _enemy(g, 104, ground);
-        _put(g, 110, ground, 'S');
-        _gap(g, 118, 2);
-        _platform(g, 124, ground - 4, 3);
-        _put(g, 125, ground - 5, 'H');
-        _platform(g, 134, ground - 1, 5);
-        _coin(g, 135, ground - 2);
-        _coin(g, 136, ground - 2);
-        _gap(g, 144, 3);
-        _enemy(g, 152, ground);
-        _platform(g, 158, ground - 3, 4);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 158 + i, ground - 4);
-        }
-        _gap(g, 168, 2);
-        _platform(g, 174, ground - 2, 3);
-        _coin(g, 175, ground - 3);
-        _put(g, 182, ground, 'S');
       case 4: // 云驹河流 — 间奏：流水般的平台，舒缓
         _platform(g, 6, ground - 2, 5);
         for (var i = 0; i < 4; i++) {

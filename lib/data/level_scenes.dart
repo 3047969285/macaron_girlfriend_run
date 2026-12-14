@@ -1,5 +1,6 @@
 import 'package:macaron_girlfriend_run/data/dawn_sun_course.dart';
 import 'package:macaron_girlfriend_run/data/shadow_bubble_course.dart';
+import 'package:macaron_girlfriend_run/data/white_saddle_course.dart';
 import 'dart:math' as math;
 
 import 'package:macaron_girlfriend_run/data/game_models.dart';
@@ -305,6 +306,10 @@ class LevelScenes {
       banned.fillRange(60, 92, true);
       banned.fillRange(141, 160, true);
       banned.fillRange(170, 178, true);
+    } else if (world == 1 && level == 3) {
+      for (final (from, to) in WhiteSaddleCourse.clearSections) {
+        banned.fillRange(from, to, true);
+      }
     } else if (world == 2 && level == 0) {
       // 镜廊要保留三次渡台和两次贴水短跳的净空，震波后留出落脚点。
       banned.fillRange(8, 53, true);

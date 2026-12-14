@@ -15,6 +15,8 @@ import 'package:macaron_girlfriend_run/game/render/lost_lantern_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_seam_art.dart';
 import 'package:macaron_girlfriend_run/game/render/lost_turn_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_rein_art.dart';
+import 'package:macaron_girlfriend_run/game/render/white_saddle_art.dart';
+import 'package:macaron_girlfriend_run/data/white_saddle_course.dart';
 import 'package:macaron_girlfriend_run/game/render/white_horse_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_garden_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_steps_art.dart';
@@ -321,6 +323,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   late final _dawnWorkshop = DawnAlarmArt.applies(worldIndex, levelIndex, kind);
   late final _sunVisitor = DawnSunArt.applies(worldIndex, levelIndex, kind);
   late final _dawnHarbor = DawnTideArt.applies(worldIndex, levelIndex, kind);
+  late final _saddleVisitor = WhiteSaddleArt.applies(worldIndex, levelIndex, kind);
   late final _whiteReins = WhiteReinArt.applies(worldIndex, levelIndex, kind);
   late final _whiteManeCave = WhiteManeCaveArt.applies(worldIndex, levelIndex, kind);
   late final _whiteHorseArt = WhiteHorseArt.applies(
@@ -738,6 +741,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
             _sunVisitor ||
             _whiteManeCave ||
             _whiteReins ||
+            _saddleVisitor ||
             _lostCourier ||
             _cloudMouse ||
             _slopePeddler ||
@@ -1198,6 +1202,19 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
         distance: _walkDistance,
         warning: _warningTimer > 0,
         airborne: _popperAirborne,
+      );
+      return;
+    }
+    if (_saddleVisitor) {
+      WhiteSaddleArt.drawVisitor(
+        canvas,
+        kind,
+        size.toSize(),
+        suspended: kind == EnemyKind.walker &&
+            leftBound > WhiteSaddleCourse.hangingFoal * GameConstants.tileSize,
+        phase: _wobble,
+        distance: _walkDistance,
+        warned: _warningTimer > 0,
       );
       return;
     }
