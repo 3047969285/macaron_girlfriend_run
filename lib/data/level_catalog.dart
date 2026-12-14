@@ -22,6 +22,7 @@ import 'package:macaron_girlfriend_run/data/mist_rail_course.dart';
 import 'package:macaron_girlfriend_run/data/reflection_fountain.dart';
 import 'package:macaron_girlfriend_run/data/quiet_cloud.dart';
 import 'package:macaron_girlfriend_run/data/quiet_firefly.dart';
+import 'package:macaron_girlfriend_run/data/quiet_hall.dart';
 import 'package:macaron_girlfriend_run/data/quiet_moon_bridge.dart';
 import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
@@ -329,6 +330,10 @@ class LevelCatalog {
     }
     if (world == 5 && level == 1) {
       // 折页屋的台面要保留长跳、蹲降和上层柜子的净空。
+      return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
+    }
+    if (world == 3 && level == 5) {
+      // 廊梁与空木响板之间保留能跳、能跑的完整空间。
       return [...List.filled(skyRows, ' ' * rows.first.length), ...rows];
     }
     if (world == 3 && level == 4) {
@@ -662,6 +667,11 @@ class LevelCatalog {
 
     if (world == 5 && level == 2) {
       LostSeam.build(grid);
+      return [for (final row in grid) row.join()];
+    }
+
+    if (world == 3 && level == 5) {
+      QuietHall.build(grid);
       return [for (final row in grid) row.join()];
     }
 
@@ -3554,58 +3564,6 @@ class LevelCatalog {
   static void _worldTaroStar(List<List<String>> g, int level) {
     final ground = g.length - 3;
     switch (level) {
-      case 5: // 无声回廊 — 主歌B：安静走廊
-        _platform(g, 6, ground - 2, 4);
-        _coin(g, 7, ground - 3);
-        _coin(g, 8, ground - 3);
-        _put(g, 9, ground - 2, '?');
-        _enemy(g, 18, ground);
-        _platform(g, 26, ground - 3, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 27 + i, ground - 4);
-        }
-        _gap(g, 36, 2);
-        _platform(g, 42, ground - 1, 3);
-        _coin(g, 43, ground - 2);
-        _put(g, 50, ground, 'S');
-        _platform(g, 56, ground - 4, 3);
-        _put(g, 57, ground - 4, 'M');
-        _enemy(g, 66, ground);
-        _gap(g, 72, 3);
-        _platform(g, 78, ground - 2, 4);
-        _coin(g, 79, ground - 3);
-        _coin(g, 80, ground - 3);
-        _platform(g, 90, ground - 3, 5);
-        _put(g, 92, ground - 3, '?');
-        for (var i = 0; i < 3; i++) {
-          _coin(g, 91 + i, ground - 4);
-        }
-        _put(g, 100, ground, 'S');
-        _platform(g, 106, ground - 4, 3);
-        _put(g, 107, ground - 5, 'H');
-        _enemy(g, 116, ground);
-        _gap(g, 122, 2);
-        _platform(g, 128, ground - 2, 5);
-        _coin(g, 129, ground - 3);
-        _coin(g, 130, ground - 3);
-        _platform(g, 142, ground - 3, 3);
-        _put(g, 143, ground - 3, '?');
-        _enemy(g, 152, ground);
-        _put(g, 158, ground, 'S');
-        _gap(g, 166, 3);
-        _platform(g, 172, ground - 4, 3);
-        _put(g, 173, ground - 4, 'M');
-        _platform(g, 184, ground - 1, 4);
-        _coin(g, 185, ground - 2);
-        _coin(g, 186, ground - 2);
-        _enemy(g, 196, ground);
-        _platform(g, 204, ground - 2, 5);
-        for (var i = 0; i < 4; i++) {
-          _coin(g, 205 + i, ground - 3);
-        }
-        _gap(g, 216, 2);
-        _platform(g, 222, ground - 3, 4);
-        _coin(g, 223, ground - 4);
       case 6: // 流星滑道 — 副歌B：流星意象，快节奏
         _platform(g, 6, ground - 3, 4);
         for (var i = 0; i < 3; i++) {

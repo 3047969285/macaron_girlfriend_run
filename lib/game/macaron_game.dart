@@ -35,6 +35,7 @@ import 'package:macaron_girlfriend_run/data/quiet_steps.dart';
 import 'package:macaron_girlfriend_run/data/quiet_cloud.dart';
 import 'package:macaron_girlfriend_run/data/quiet_moon_bridge.dart';
 import 'package:macaron_girlfriend_run/data/quiet_firefly.dart';
+import 'package:macaron_girlfriend_run/data/quiet_hall.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/game/effects/fx_layer.dart';
 import 'package:macaron_girlfriend_run/game/effects/score_candy_burst.dart';
@@ -60,6 +61,7 @@ import 'package:macaron_girlfriend_run/game/render/briar_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_steps_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_cloud_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_moon_bridge_art.dart';
+import 'package:macaron_girlfriend_run/game/render/quiet_hall_art.dart';
 import 'package:macaron_girlfriend_run/game/render/song_backdrop.dart';
 import 'package:macaron_girlfriend_run/game/visual_frame_pacing.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
@@ -155,6 +157,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   final List<BriarLatch> _briars = [];
   DawnAlarm? _dawnAlarm;
   QuietCloudBud? _quietBud;
+  QuietHallRoost? _hallRoost;
   Vector2? _quietSpringPoint;
   DawnTideSurge? _dawnTide;
   DawnSunMirrors? _sunMirrors;
@@ -332,6 +335,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     _briars.clear();
     _dawnAlarm = null;
     _quietBud = null;
+    _hallRoost = null;
     _quietSpringPoint = null;
     _veilWind = null;
     _caughtVeilWind = false;
@@ -544,6 +548,13 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         : null;
     if (_towerWind case final shaft?) world.add(shaft);
     _collectStagePlatforms(tile);
+    if (worldIndex == 3 && levelIndex == 5) {
+      final roost = QuietHallRoost(
+        Vector2((QuietHall.roost + .5) * tile, (level.height - 2) * tile),
+      );
+      _hallRoost = roost;
+      world.add(roost);
+    }
     _placeBonusPickups(tile);
     world.addAll(_briars);
     if (_dawnAlarm case final alarm?) world.add(alarm);
@@ -688,6 +699,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       ],
     };
     final detour = switch ((worldIndex, levelIndex)) {
+      (3, 5) => const [
+        (BonusKind.gum, 17, 4),
+        (BonusKind.superman, 155, 6),
+        (BonusKind.plane, 248, 5),
+      ],
       (3, 4) => const [
         (BonusKind.gum, 17, 4),
         (BonusKind.superman, 76, 6),
@@ -1617,6 +1633,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.position.y <= (level.height - 4) * tile + 5) {
       return '等叶台亮，再跳过去';
     }
+    if (_hallRoost != null &&
+        dir > 0 &&
+        col >= QuietHall.boards.left - 7 &&
+        col < QuietHall.boards.left) {
+      return '木板有声，上廊梁可绕过';
+    }
     if (_moonLinks.isNotEmpty &&
         col >= QuietMoonBridge.echoes.first.$1 - 7 &&
         col < QuietMoonBridge.echoes.last.$1 &&
@@ -1861,6 +1883,29 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     }
     final previousPlayerBox = _playerHitbox();
     _simulatePlayer(clampedDt);
+    if (_hallRoost case final roost?) {
+      final tile = GameConstants.tileSize;
+      final col = (player.position.x / tile).floor();
+      final loud =
+          level.tileAt(col, level.height - 3) == QuietHall.boardMarker &&
+          (player.position.y - roost.position.y).abs() < 4 &&
+          runPressed &&
+          !duckPressed &&
+          (player.position.x - previousPlayerBox.center.dx).abs() >
+              clampedDt * GameConstants.moveSpeed;
+      if (roost.hear(clampedDt, runningOnBoards: loud)) {
+        AudioService.instance.enemySkill();
+        fx.jumpDust(player.position.clone(), tint: MacaronColors.lemon);
+        final previous = enemies.length;
+        _addEnemy(
+          QuietHall.roost * tile,
+          roost.position.y - tile,
+          tile,
+          EnemyKind.swooper,
+        );
+        if (enemies.length > previous) world.add(enemies.last);
+      }
+    }
     if (_sunMirrors case final mirrors?) {
       if (mirrors.advance(previousPlayerBox, _playerHitbox())) {
         AudioService.instance.coin();

@@ -36,6 +36,7 @@ import 'package:macaron_girlfriend_run/game/render/quiet_garden_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_steps_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_cloud_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_moon_bridge_art.dart';
+import 'package:macaron_girlfriend_run/game/render/quiet_hall_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_firefly_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 
@@ -476,6 +477,9 @@ class TerrainRenderer extends PositionComponent {
     }
     if (worldIndex == 4 && sceneSeed == GameConstants.sceneSeedFor(4, 4)) {
       DawnDewArt.drawOrchard(canvas, groundY - GameConstants.tileSize);
+    }
+    if (worldIndex == 3 && sceneSeed == GameConstants.sceneSeedFor(3, 5)) {
+      QuietHallArt.drawHall(canvas, groundY - GameConstants.tileSize);
     }
   }
 

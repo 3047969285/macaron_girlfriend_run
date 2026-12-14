@@ -416,6 +416,13 @@ class LevelScenes {
       banned.fillRange(106, 115, true);
       banned.fillRange(163, 171, true);
     }
+    if (world == 3 && level == 5) {
+      // 逐间露出的窗棂不能凭空堵住原来的起落路径。
+      banned.fillRange(31, 46, true);
+      banned.fillRange(67, 76, true);
+      banned.fillRange(85, 137, true);
+      banned.fillRange(225, 237, true);
+    }
     if (world == 3 && level == 4) {
       // 萤火叶台淡入淡出，不能由程序砖替玩家补上完整落点。
       banned.fillRange(35, 54, true);
