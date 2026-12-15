@@ -1061,12 +1061,18 @@ class _GameHudHeader extends StatelessWidget {
                           4
                   ? '走吧，一起跑'
                   : null);
+    // 深处关卡从高台起跳时，角色会进入顶栏中偏左的位置。
+    // 为长歌词预留右侧空间；不随跳跃挪动字幕，也不裁剪地图。
+    final depthCaption =
+        game.levelIndex == GameConstants.depthLevelIndex &&
+        cue == null &&
+        lyrics != null;
     const ink = Color(0xfffff6ef);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Flexible(
-          flex: 10,
+          flex: depthCaption ? 16 : 10,
           fit: FlexFit.tight,
           child: Align(
             alignment: Alignment.topLeft,
@@ -1090,7 +1096,7 @@ class _GameHudHeader extends StatelessWidget {
         ),
         const SizedBox(width: 6),
         Flexible(
-          flex: 17,
+          flex: depthCaption ? 11 : 17,
           fit: FlexFit.tight,
           child: cue == null
               ? lyrics == null
