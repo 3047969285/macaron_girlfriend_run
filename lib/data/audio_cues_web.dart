@@ -40,6 +40,8 @@ class _WebCues implements CueBank {
   late final web.GainNode _music;
   final _buffers = <AudioCue, ({web.AudioBuffer buffer, double offset})>{};
   web.AudioBufferSourceNode? _theme;
+  Future<void>? _gestureWake;
+  int _gesture = 0;
   double _soundVolume = 1, _musicVolume = 1;
 
   @override
@@ -122,20 +124,47 @@ class _WebCues implements CueBank {
   @override
   void unlock() {
     final context = _liveContext;
+    final gesture = ++_gesture;
+    _gestureWake = null;
     if (context == null || context.state == 'running') return;
     // 必须在原始触摸/键盘事件调用栈中唤醒，不能先等待 BGM。
-    unawaited(
-      context.resume().toDart.then<void>((_) {}, onError: (Object _) {}),
+    _gestureWake = context.resume().toDart.then<void>(
+      (_) {},
+      onError: (Object _) {},
     );
+    // 只允许本次手势同步触发的短音跟随唤醒，不收集后续帧发生的事件。
+    scheduleMicrotask(() {
+      if (_gesture == gesture) _gestureWake = null;
+    });
   }
 
   @override
   bool play(AudioCue cue) {
     final context = _context;
     final clip = _buffers[cue];
-    if (context == null ||
-        (_liveContext != null && _liveContext!.state != 'running') ||
-        clip == null) {
+    if (context == null || clip == null) return false;
+    if (_liveContext != null && context.state != 'running') {
+      final wake = _gestureWake;
+      if (wake != null &&
+          !cue.loop &&
+          cue.length == null &&
+          cue.pitchHz == null) {
+        _gestureWake = null;
+        final gesture = _gesture;
+        final age = Stopwatch()..start();
+        unawaited(
+          wake.then((_) {
+            // 跳过慢唤醒、后续手势和切后台，避免冷却中或切关后补响。
+            if (_gesture == gesture &&
+                age.elapsedMilliseconds < 40 &&
+                context.state == 'running' &&
+                !web.document.hidden &&
+                _soundVolume > 0) {
+              play(cue);
+            }
+          }),
+        );
+      }
       return false;
     }
     final node = context.createBufferSource()
