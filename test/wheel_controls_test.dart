@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:macaron_girlfriend_run/ui/controls.dart';
 
@@ -9,6 +10,8 @@ Widget _controls({
   void Function(bool)? onRight,
   void Function(bool)? onRun,
   VoidCallback? onSkill,
+  bool compact = false,
+  double scale = 1,
 }) => MaterialApp(
   home: Scaffold(
     body: Stack(
@@ -18,6 +21,8 @@ Widget _controls({
           right: 0,
           bottom: 0,
           child: TouchControls(
+            compact: compact,
+            scale: scale,
             onLeft: onLeft ?? (_) {},
             onRight: onRight ?? (_) {},
             onRun: onRun ?? (_) {},
@@ -35,6 +40,23 @@ Widget _controls({
 );
 
 void main() {
+  testWidgets('小屏最小按键档位仍保留单行射击文字', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(568, 320);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(_controls(compact: true, scale: .85));
+    final label = tester.renderObject<RenderParagraph>(find.text('射击'));
+    final boxes = label.getBoxesForSelection(
+      const TextSelection(baseOffset: 0, extentOffset: 2),
+    );
+    expect(boxes.map((box) => box.top).toSet(), hasLength(1));
+    expect(find.text('射击').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('摇杆避开刘海和底栏，贴近边沿落指不误触方向', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(844, 390);

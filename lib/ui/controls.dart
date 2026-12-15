@@ -206,13 +206,10 @@ class _TouchControlsState extends State<TouchControls> {
         _runSize,
         _RoundHold(
           label: '跳',
+          compact: compact,
           onChanged: widget.onJumpHeld,
           onInteract: widget.onInteract,
-          fill: Color.lerp(
-            widget.skillTint,
-            Colors.white,
-            .36,
-          )!.withValues(alpha: .91),
+          fill: Color.lerp(widget.skillTint, Colors.white, .36)!,
           size: _runSize * s,
         ),
       ),
@@ -222,9 +219,10 @@ class _TouchControlsState extends State<TouchControls> {
           54,
           _RoundHold(
             label: '蹲',
+            compact: compact,
             onChanged: widget.onDuck!,
             onInteract: widget.onInteract,
-            fill: MacaronColors.lilac.withValues(alpha: 0.88),
+            fill: MacaronColors.lilac,
             size: 54 * s,
           ),
         ),
@@ -237,6 +235,7 @@ class _TouchControlsState extends State<TouchControls> {
             onInteract: widget.onInteract,
             cooldown: widget.skillCooldown,
             label: widget.skillLabel,
+            compact: compact,
             tint: widget.skillTint,
             size: 58 * s,
           ),
@@ -249,9 +248,10 @@ class _TouchControlsState extends State<TouchControls> {
           48,
           _RoundHold(
             label: '射击',
+            compact: compact,
             onChanged: widget.onShoot!,
             onInteract: widget.onInteract,
-            fill: MacaronColors.rose.withValues(alpha: 0.9),
+            fill: MacaronColors.rose,
             size: 48 * s,
           ),
         ),
@@ -561,7 +561,7 @@ class _CycleButton extends StatelessWidget {
     return _RoundHold(
       label: '换',
       size: size,
-      fill: MacaronColors.lemon.withValues(alpha: 0.95),
+      fill: MacaronColors.lemon,
       onInteract: onInteract,
       onChanged: (down) {
         if (down) {
@@ -572,11 +572,50 @@ class _CycleButton extends StatelessWidget {
   }
 }
 
+/// 手机按钮只托亮字底，让落点和爱心能从边缘透出来；命中区域不变。
+BoxDecoration _actionFace(
+  Color tint, {
+  required bool compact,
+  required bool down,
+  bool skill = false,
+}) {
+  final (alpha, stroke, width, blur, offset) = switch ((skill, down)) {
+    (true, _) => (.94, .9, 2.0, 12.0, 4.0),
+    (_, true) => (1.0, .95, 2.5, 8.0, 3.0),
+    _ => (.85, .65, 1.5, 16.0, 6.0),
+  };
+  return BoxDecoration(
+    shape: BoxShape.circle,
+    gradient: compact
+        ? RadialGradient(
+            colors: [
+              Color.lerp(tint, Colors.white, .52)!.withValues(alpha: .84),
+              tint.withValues(alpha: down ? .36 : .18),
+            ],
+            stops: const [.22, .78],
+          )
+        : null,
+    color: compact ? null : tint.withValues(alpha: alpha),
+    border: Border.all(
+      color: Colors.white.withValues(alpha: stroke),
+      width: width,
+    ),
+    boxShadow: [
+      BoxShadow(
+        color: const Color(0x18000000),
+        blurRadius: blur,
+        offset: Offset(0, offset),
+      ),
+    ],
+  );
+}
+
 class _SkillButton extends StatefulWidget {
   const _SkillButton({
     required this.onPressed,
     required this.cooldown,
     required this.tint,
+    required this.compact,
     required this.label,
     this.onInteract,
     required this.size,
@@ -586,6 +625,7 @@ class _SkillButton extends StatefulWidget {
   final VoidCallback? onInteract;
   final double cooldown;
   final Color tint;
+  final bool compact;
   final String label;
   final double size;
 
@@ -627,24 +667,11 @@ class _SkillButtonState extends State<_SkillButton> {
           child: Container(
             width: widget.size,
             height: widget.size,
-            decoration: BoxDecoration(
-              color: Color.lerp(
-                widget.tint,
-                Colors.white,
-                .48,
-              )!.withValues(alpha: .94),
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.9),
-                width: 2,
-              ),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x18000000),
-                  blurRadius: 12,
-                  offset: Offset(0, 4),
-                ),
-              ],
+            decoration: _actionFace(
+              Color.lerp(widget.tint, Colors.white, .48)!,
+              compact: widget.compact,
+              down: _activePointer != null,
+              skill: true,
             ),
             child: Stack(
               alignment: Alignment.center,
@@ -661,25 +688,28 @@ class _SkillButtonState extends State<_SkillButton> {
                     valueColor: AlwaysStoppedAnimation<Color>(widget.tint),
                   ),
                 ),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      ready
-                          ? CupertinoIcons.bolt_fill
-                          : CupertinoIcons.hourglass,
-                      size: 17,
-                      color: MacaronColors.cocoa,
-                    ),
-                    Text(
-                      widget.label,
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        ready
+                            ? CupertinoIcons.bolt_fill
+                            : CupertinoIcons.hourglass,
+                        size: 17,
                         color: MacaronColors.cocoa,
                       ),
-                    ),
-                  ],
+                      Text(
+                        widget.label,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: MacaronColors.cocoa,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -694,15 +724,17 @@ class _RoundHold extends StatefulWidget {
   const _RoundHold({
     required this.onChanged,
     this.onInteract,
-    this.label,
-    this.fill,
+    required this.label,
+    required this.fill,
+    this.compact = false,
     this.size = 64,
   });
 
   final ValueChanged<bool> onChanged;
   final VoidCallback? onInteract;
-  final String? label;
-  final Color? fill;
+  final String label;
+  final Color fill;
+  final bool compact;
   final double size;
 
   @override
@@ -742,29 +774,22 @@ class _RoundHoldState extends State<_RoundHold> {
           child: Container(
             width: widget.size,
             height: widget.size,
-            decoration: BoxDecoration(
-              color: (widget.fill ?? Colors.white.withValues(alpha: 0.7))
-                  .withValues(alpha: _down ? 1.0 : 0.85),
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: Colors.white.withValues(alpha: _down ? 0.95 : 0.65),
-                width: _down ? 2.5 : 1.5,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0x18000000),
-                  blurRadius: _down ? 8 : 16,
-                  offset: Offset(0, _down ? 3 : 6),
-                ),
-              ],
+            decoration: _actionFace(
+              widget.fill,
+              compact: widget.compact,
+              down: _down,
             ),
             alignment: Alignment.center,
-            child: Text(
-              widget.label ?? '',
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: MacaronColors.cocoa,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                widget.label,
+                maxLines: 1,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  color: MacaronColors.cocoa,
+                ),
               ),
             ),
           ),
