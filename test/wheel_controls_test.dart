@@ -35,6 +35,49 @@ Widget _controls({
 );
 
 void main() {
+  testWidgets('摇杆避开刘海和底栏，贴近边沿落指不误触方向', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(844, 390);
+    tester.view.padding = const FakeViewPadding(
+      left: 49,
+      right: 49,
+      bottom: 21,
+    );
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPadding);
+    final events = <String>[];
+    await tester.pumpWidget(
+      _controls(
+        onLeft: (down) => events.add('left $down'),
+        onRight: (down) => events.add('right $down'),
+        onRun: (down) => events.add('run $down'),
+      ),
+    );
+    final home = tester.getRect(_wheelFinder);
+    expect(home.left, 59);
+    expect(home.bottom, 361);
+    final touch = await tester.startGesture(const Offset(53, 365));
+    await tester.pump();
+    final pressed = tester.getRect(_wheelFinder);
+    expect(pressed.left, greaterThanOrEqualTo(49));
+    expect(pressed.bottom, lessThanOrEqualTo(369));
+    expect(events, isEmpty);
+    await touch.moveBy(const Offset(55, 0));
+    expect(events, ['right true', 'run true']);
+    await touch.cancel();
+    await tester.pump();
+    expect(events, ['right true', 'run true', 'right false', 'run false']);
+    expect(tester.getRect(_wheelFinder), home);
+
+    events.clear();
+    for (final point in [const Offset(28, 300), const Offset(134, 381)]) {
+      await tester.dragFrom(point, const Offset(60, 0));
+      await tester.pump();
+      expect(events, isEmpty);
+    }
+  });
+
   testWidgets('技能落指即释放，第二指抬起或取消不会抢走第一指', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(812, 375);

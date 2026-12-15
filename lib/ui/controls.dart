@@ -144,8 +144,10 @@ class _TouchControlsState extends State<TouchControls> {
     final compact = widget.compact && MediaQuery.sizeOf(context).height < 460;
     final preferred = compact ? widget.scale * .86 : widget.scale;
     final s = preferred.clamp(0.6, maxScale).toDouble();
-    final rightPad = 10.0 + pad.right;
-    final bottomPad = 8.0 + pad.bottom;
+    const side = 10.0, bottom = 8.0;
+    final rightPad = side + pad.right;
+    final bottomPad = bottom + pad.bottom;
+    final wheelHeight = (_baseHeight + 8) * s + bottom;
 
     // 以屏幕右下角为原点量中心点（向左 rx，向上 by），统一放置圆形按钮。
     Widget place(double rx, double by, double size, Widget child) {
@@ -172,20 +174,20 @@ class _TouchControlsState extends State<TouchControls> {
     final hasCycle = widget.onCycleSkill != null && widget.onSkill != null;
     // 触控区到右侧按钮群之前为止，至少容得下一个轮盘。
     final wheelAreaWidth = math.max(
-      _wheelSize * s + 20 + pad.left,
-      math.min(width * 0.4, width - _baseWidth * s - 4),
+      _wheelSize * s + 2 * side,
+      math.min(width * 0.4, width - _baseWidth * s - 4) - pad.left,
     );
     final children = <Widget>[
       // 左半边整块都是摇杆触控区（浮动圆心），手指不必精确落在小圆上。
       Positioned(
-        left: 0,
-        bottom: 0,
+        left: pad.left,
+        bottom: pad.bottom,
         width: wheelAreaWidth,
-        height: (_baseHeight + 8) * s + bottomPad,
+        height: wheelHeight,
         child: _MoveWheel(
           diameter: _wheelSize * s,
-          homeLeft: 10.0 + pad.left,
-          homeBottom: bottomPad,
+          homeLeft: side,
+          homeBottom: bottom,
           onLeft: widget.onLeft,
           onRight: widget.onRight,
           onFull: (full) {
@@ -268,7 +270,7 @@ class _TouchControlsState extends State<TouchControls> {
 
     return SizedBox(
       width: double.infinity,
-      height: (_baseHeight + 8) * s + bottomPad,
+      height: wheelHeight + pad.bottom,
       child: Stack(children: children),
     );
   }
@@ -424,7 +426,14 @@ class _MoveWheelState extends State<_MoveWheel> {
           widget.homeLeft + d / 2,
           area.height - widget.homeBottom - d / 2,
         );
-        final center = _origin ?? home;
+        // 限制圆盘绘制范围，但按真实落指点计算位移，贴边轻触不会误跑。
+        final origin = _origin;
+        final center = origin == null
+            ? home
+            : Offset(
+                origin.dx.clamp(d / 2, area.width - d / 2),
+                origin.dy.clamp(d / 2, area.height - d / 2),
+              );
         final size = Size(d, d);
         return Listener(
           behavior: HitTestBehavior.opaque,
@@ -433,11 +442,7 @@ class _MoveWheelState extends State<_MoveWheel> {
               return;
             }
             _pointer = event.pointer;
-            // 圆心取落点，但整个圆要留在触控区内。
-            _origin = Offset(
-              event.localPosition.dx.clamp(d / 2, area.width - d / 2),
-              event.localPosition.dy.clamp(d / 2, area.height - d / 2),
-            );
+            _origin = event.localPosition;
             widget.onInteract?.call();
             _update(event.localPosition, d);
           },

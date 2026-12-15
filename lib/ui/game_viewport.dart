@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
+import 'package:macaron_girlfriend_run/ui/browser_insets_stub.dart'
+    if (dart.library.js_interop) 'package:macaron_girlfriend_run/ui/browser_insets_web.dart';
 
 /// 竖屏宿主内仍提供完整横屏坐标；同一棵子树跨尺寸变化保留游戏状态。
 class GameViewport extends StatefulWidget {
@@ -22,6 +25,35 @@ class GameViewport extends StatefulWidget {
 
 class _GameViewportState extends State<GameViewport> {
   (Size, EdgeInsets)? _geometry;
+  EdgeInsets _browserInsets = EdgeInsets.zero;
+  VoidCallback? _stopWatching;
+
+  @override
+  void initState() {
+    super.initState();
+    // 只在最外层读取物理边距，游戏页内嵌的视口继承已旋转的边距。
+    if (context.findAncestorWidgetOfExactType<GameViewport>() == null) {
+      _stopWatching = watchBrowserInsets((insets) {
+        if (mounted && insets != _browserInsets) {
+          setState(() => _browserInsets = insets);
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _stopWatching?.call();
+    super.dispose();
+  }
+
+  EdgeInsets _mergeInsets(EdgeInsets native, EdgeInsets browser) =>
+      EdgeInsets.fromLTRB(
+        math.max(native.left, browser.left),
+        math.max(native.top, browser.top),
+        math.max(native.right, browser.right),
+        math.max(native.bottom, browser.bottom),
+      );
 
   EdgeInsets _rotateInsets(EdgeInsets value) =>
       EdgeInsets.fromLTRB(value.top, value.right, value.bottom, value.left);
@@ -30,7 +62,16 @@ class _GameViewportState extends State<GameViewport> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final portrait = constraints.maxWidth < constraints.maxHeight;
-      final media = MediaQuery.of(context);
+      var media = MediaQuery.of(context);
+      if (_browserInsets != EdgeInsets.zero) {
+        media = media.copyWith(
+          viewPadding: _mergeInsets(media.viewPadding, _browserInsets),
+          padding: _mergeInsets(
+            media.padding,
+            _browserInsets - media.viewInsets,
+          ),
+        );
+      }
       final geometry = (constraints.biggest, media.padding);
       if (_geometry != geometry) {
         if (_geometry != null) {
@@ -86,7 +127,10 @@ class _PortraitHintState extends State<_PortraitHint> {
   @override
   void initState() {
     super.initState();
-    _fadeTimer = Timer(_visibleDuration, () => setState(() => _visible = false));
+    _fadeTimer = Timer(
+      _visibleDuration,
+      () => setState(() => _visible = false),
+    );
   }
 
   @override
