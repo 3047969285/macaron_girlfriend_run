@@ -39,6 +39,10 @@ class _HtmlSongPlayer implements BrowserSongPlayer {
   final web.HTMLAudioElement _audio = web.HTMLAudioElement();
   int? _current;
   double? _pendingStart;
+  Future<void>? _playRequest;
+
+  @override
+  bool get starting => _playRequest != null;
 
   void _seek(double time) {
     final length = _audio.duration;
@@ -60,10 +64,18 @@ class _HtmlSongPlayer implements BrowserSongPlayer {
     }
   }
 
-  Future<void> _start() => _audio.play().toDart.then<void>((_) {});
+  // 手势解锁和控制器恢复会走到同一次播放；首包未到时复用原请求。
+  Future<void> _start() => _playRequest ??= _audio
+      .play()
+      .toDart
+      .then<void>((_) {})
+      .whenComplete(() => _playRequest = null);
 
   @override
   Future<void> play(int song, Duration position) {
+    // 手势已开始恢复同一首歌时也不要重新 seek，否则会再次进入缓冲。
+    final request = _playRequest;
+    if (_current == song && request != null) return request;
     if (_current != song) {
       _current = song;
       _audio.src = 'assets/assets/${assets[song]}';

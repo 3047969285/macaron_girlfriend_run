@@ -57,7 +57,10 @@ class AudioService {
   bool get soundOn => SaveService.instance.soundEnabled;
   bool get musicOn => SaveService.instance.musicEnabled;
   bool get musicNeedsTap =>
-      _browserSong != null && musicOn && !marchPlaying && _music.needsRetry;
+      _browserSong?.starting == false &&
+      musicOn &&
+      !marchPlaying &&
+      _music.needsRetry;
   bool get hapticOn => SaveService.instance.hapticEnabled;
 
   /// 初始化合成音频缓存与音效池
@@ -141,6 +144,9 @@ class AudioService {
   }) {
     _unlockPending = true;
     final nextOwner = owner ?? _defaultOwner;
+    if (_music.currentSong != SongProfile.songIndexOf(worldIndex)) {
+      _interruptSongStart();
+    }
     if (!identical(nextOwner, _owner)) unawaited(stopTheme());
     _owner = nextOwner;
     _browserSong?.setVolume(SaveService.instance.musicVolume);
@@ -153,6 +159,7 @@ class AudioService {
 
   Future<void> stopBgm({Object? owner}) {
     if (owner == null || identical(owner, _owner)) {
+      _interruptSongStart();
       _owner = null;
       unawaited(stopTheme());
     }
@@ -198,7 +205,15 @@ class AudioService {
     if (_playFx(AudioCue.kill)) _killStingAt = now;
   }
 
+  // 暂停不能排在仍等网络的 play() 后面。只中断未完成的网页播放，
+  // 已起播的歌曲仍由控制器按顺序暂停和保存进度。
+  void _interruptSongStart() {
+    final browser = _browserSong;
+    if (browser != null && browser.starting) unawaited(browser.pause());
+  }
+
   Future<void> pauseBgm() {
+    _interruptSongStart();
     unawaited(stopTheme());
     return _music.pause();
   }
@@ -221,7 +236,9 @@ class AudioService {
     if (retryMusic) _browserSong?.playFromGesture();
     _unlockPending = false;
     await init();
-    if (musicOn && _music.needsRetry) {
+    if (musicOn &&
+        _music.needsRetry &&
+        (retryMusic || _browserSong?.starting != true)) {
       await _music.resume();
       _unlockPending = _music.needsRetry;
     }
