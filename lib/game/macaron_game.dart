@@ -178,6 +178,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     if (focusCameraOnMobile == value) return;
     focusCameraOnMobile = value;
     _snapCamera();
+    if (userPaused && isAttached) renderBox.markNeedsPaint();
   }
 
   final VoidCallback? onHudChanged;
@@ -1859,10 +1860,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   }
 
   void setPaused(bool value) {
-    // 仅用逻辑暂停，不调 pauseEngine，否则 GameWidget 会整屏黑掉
     userPaused = value;
     if (value) {
       clearInput();
+      if (isAttached) renderBox.markNeedsPaint();
+    } else if (paused) {
+      resumeEngine();
     }
   }
 
@@ -2433,6 +2436,8 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     }
     // 真暂停 / 结算：冻结实体（怪、Boss、粒子、玩家计时）
     if (userPaused || _finished) {
+      // 等 GameWidget 已挂载再停循环，避免加载时跳过首帧；暂停菜单由 Flutter 独立绘制。
+      if (userPaused && isAttached && !paused) pauseEngine();
       return;
     }
     if (_whisperGuard case final guard?) {
