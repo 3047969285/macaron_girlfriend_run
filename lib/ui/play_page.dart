@@ -1322,86 +1322,103 @@ class _PauseOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final safeSize = MediaQuery.paddingOf(
+      context,
+    ).deflateSize(MediaQuery.sizeOf(context));
+    final split = safeSize.height < 500 && safeSize.width >= 460;
+    final details = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          fromLifecycle ? '切到后台啦' : '暂停',
+          style: const TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            color: MacaronColors.cocoa,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          fromLifecycle
+              ? '回来点「继续」就能接着跑～限时已帮你停住'
+              : '${InputModeRules.linesFor(inputMode).join(' · ')}\n蓝台可从下穿过 · 黄台会塌 · 紫台会带着走',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 12,
+            color: MacaronColors.cocoa.withValues(alpha: 0.72),
+          ),
+        ),
+        const SizedBox(height: 9),
+        Text(
+          runSummary,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 12, color: MacaronColors.cocoa),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          starTips,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: MacaronColors.rose,
+          ),
+        ),
+        if (closeCamera != null) ...[
+          const SizedBox(height: 10),
+          CupertinoSlidingSegmentedControl<bool>(
+            groupValue: closeCamera,
+            onValueChanged: (value) {
+              if (value != null) onCameraChanged(value);
+            },
+            children: const {
+              false: Padding(padding: EdgeInsets.all(5), child: Text('看前方')),
+              true: Padding(padding: EdgeInsets.all(5), child: Text('人物放大')),
+            },
+          ),
+        ],
+      ],
+    );
+    final actions = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _menuBtn('继续', onResume, filled: true),
+        const SizedBox(height: 10),
+        _menuBtn('重试本关', onRetry),
+        const SizedBox(height: 10),
+        _menuBtn('退出选关', onQuit),
+      ],
+    );
+    // 横屏手机上只滚动过长的说明，不把操作推到屏幕下方。
     return ColoredBox(
       color: Colors.black45,
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(12),
+      child: SafeArea(
+        minimum: const EdgeInsets.all(12),
+        child: Center(
           child: Container(
-            width: 300,
-            padding: const EdgeInsets.all(22),
+            width: split ? 568 : 300,
+            padding: EdgeInsets.all(split ? 18 : 22),
             decoration: BoxDecoration(
               color: MacaronColors.cream,
               borderRadius: BorderRadius.circular(22),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  fromLifecycle ? '切到后台啦' : '暂停',
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: MacaronColors.cocoa,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  fromLifecycle
-                      ? '回来点「继续」就能接着跑～限时已帮你停住'
-                      : '${InputModeRules.linesFor(inputMode).join(' · ')}\n蓝台可从下穿过 · 黄台会塌 · 紫台会带着走',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: MacaronColors.cocoa.withValues(alpha: 0.55),
-                  ),
-                ),
-                const SizedBox(height: 9),
-                Text(
-                  runSummary,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: MacaronColors.cocoa,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  starTips,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: MacaronColors.rose,
-                  ),
-                ),
-                if (closeCamera != null) ...[
-                  const SizedBox(height: 10),
-                  CupertinoSlidingSegmentedControl<bool>(
-                    groupValue: closeCamera,
-                    onValueChanged: (value) {
-                      if (value != null) onCameraChanged(value);
-                    },
-                    children: const {
-                      false: Padding(
-                        padding: EdgeInsets.all(5),
-                        child: Text('看前方'),
+            child: split
+                ? Row(
+                    children: [
+                      Expanded(child: SingleChildScrollView(child: details)),
+                      const SizedBox(width: 20),
+                      SizedBox(
+                        width: 156,
+                        child: SingleChildScrollView(child: actions),
                       ),
-                      true: Padding(
-                        padding: EdgeInsets.all(5),
-                        child: Text('人物放大'),
-                      ),
-                    },
+                    ],
+                  )
+                : SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [details, const SizedBox(height: 16), actions],
+                    ),
                   ),
-                ],
-                const SizedBox(height: 16),
-                _menuBtn('继续', onResume, filled: true),
-                const SizedBox(height: 10),
-                _menuBtn('重试本关', onRetry),
-                const SizedBox(height: 10),
-                _menuBtn('退出选关', onQuit),
-              ],
-            ),
           ),
         ),
       ),

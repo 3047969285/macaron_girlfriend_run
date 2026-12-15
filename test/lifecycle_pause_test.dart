@@ -15,6 +15,40 @@ void main() {
     await SaveService.instance.init();
   });
 
+  testWidgets('小屏暂停后横竖屏切换，三个操作都能直接点击', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(568, 320);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPadding);
+    await tester.pumpWidget(
+      const MaterialApp(home: PlayPage(worldIndex: 0, levelIndex: 1)),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byTooltip('暂停'));
+    for (final (size, safe) in const [
+      (Size(568, 320), FakeViewPadding()),
+      (Size(390, 844), FakeViewPadding(top: 59, bottom: 34)),
+      (Size(844, 390), FakeViewPadding(left: 49, right: 49, bottom: 21)),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.padding = safe;
+      await tester.pump();
+      for (final label in ['继续', '重试本关', '退出选关']) {
+        expect(
+          find.text(label).hitTestable(),
+          findsOneWidget,
+          reason: '$size $label',
+        );
+      }
+      expect(tester.takeException(), isNull);
+    }
+    await tester.tap(find.text('继续'));
+    await tester.pump();
+    expect(find.text('退出选关'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('a transient inactive state does not pause; going hidden does', (
     tester,
   ) async {
