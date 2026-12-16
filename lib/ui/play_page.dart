@@ -16,6 +16,7 @@ import 'package:macaron_girlfriend_run/data/synced_lyrics.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/game/player/hero_sprites.dart';
 import 'package:macaron_girlfriend_run/game/render/heart_dance.dart';
+import 'package:macaron_girlfriend_run/game/render/level_viewfinder.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 import 'package:macaron_girlfriend_run/ui/controls.dart';
@@ -175,6 +176,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       onLoseLife: _refreshHud,
       onGameOver: _handleGameOver,
     );
+    game.camera.viewfinder = LevelViewfinder(game);
     if (_showTutorial) {
       game.setPaused(true);
     }

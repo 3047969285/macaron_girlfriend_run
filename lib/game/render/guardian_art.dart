@@ -130,6 +130,20 @@ abstract final class GuardianArt {
     }
   }
 
+  static const _rollerRadius = 34.0;
+
+  // 小怪原来的身体宽度只有 42～52 个世界单位。按脚底等比铺图，
+  // 大体型仍保留轮廓差异，蓄力时收身，为实体单独绘制的预警牌留出空间。
+  static Size _enemyBounds(EnemyKind kind, Size body, bool alert) {
+    final bounds = switch (kind) {
+      EnemyKind.bruiser => const Size(84, 76),
+      EnemyKind.shell => const Size(78, 70),
+      EnemyKind.roller => const Size.square(_rollerRadius * 2),
+      _ => const Size(72, 66),
+    };
+    return alert ? Size(bounds.width, body.height + 10) : bounds;
+  }
+
   static void enemy(
     Canvas canvas,
     EnemyKind kind,
@@ -147,11 +161,17 @@ abstract final class GuardianArt {
         ? _cells[kind.index]
         : _scenes[scene.index * EnemyKind.values.length + kind.index];
     canvas.save();
+    final bounds = _enemyBounds(kind, size, alert);
     final stride = math.sin(distance * .17);
     if (kind == EnemyKind.roller) {
-      canvas.translate(0, -size.height / 2);
-      canvas.rotate(distance / 22);
-      canvas.translate(0, size.height / 2);
+      // 收身时只移动轴心，转角始终按巡逻半径计算，避免蓄力时跳帧。
+      final height = math.min(
+        bounds.height,
+        bounds.width * src.height / src.width,
+      );
+      canvas.translate(0, -height / 2);
+      canvas.rotate(distance / _rollerRadius);
+      canvas.translate(0, height / 2);
     } else if (kind == EnemyKind.swooper || kind == EnemyKind.popper) {
       canvas.translate(0, -1.8 - 1.8 * math.sin(clock * 1.2));
     } else if (!guarding) {
@@ -160,17 +180,12 @@ abstract final class GuardianArt {
     }
     if (alert) canvas.rotate(-.08);
     if (guarding) canvas.translate(0, 2);
-    _sprite(
-      canvas,
-      sheet ?? _bosses.image!,
-      src,
-      Size(size.width * 1.1, size.height * 1.12),
-    );
+    _sprite(canvas, sheet ?? _bosses.image!, src, bounds);
     if (damaged) {
       for (final x in [-5.0, 5.0]) {
         canvas.drawLine(
-          Offset(x, -size.height * .88),
-          Offset(x + 3, -size.height * .78),
+          Offset(x, -bounds.height * .78),
+          Offset(x + 4, -bounds.height * .68),
           _line
             ..strokeWidth = 1.5
             ..color = Colors.white,
@@ -188,9 +203,10 @@ abstract final class GuardianArt {
     required double flash,
     required bool warning,
   }) {
+    canvas.save();
+    canvas.scale(warning ? 1.03 : 1.25);
     final pulse = math.sin(clock);
     final tint = enraged ? const Color(0xffff6144) : theme.light;
-    final center = Offset(0, -34 - 1.8 * pulse);
     canvas.drawOval(
       const Rect.fromLTWH(-39, -7, 78, 11),
       _glint..color = Colors.black26,
@@ -221,23 +237,28 @@ abstract final class GuardianArt {
     );
     canvas.restore();
     if (enraged || warning) {
-      for (var i = 0; i < 6; i++) {
-        final t = (clock * .27 + i / 6) % 1;
-        final p =
-            center +
-            Offset(
-              (i.isOdd ? -1 : 1) * (37 + 4 * math.cos(i * 3.0 + clock)),
-              34 - t * 61,
-            );
-        canvas.drawLine(
-          p,
-          p.translate(1.7, -6),
-          _line
-            ..strokeWidth = 2.6
-            ..color = const Color(0xffff754d),
-        );
-        canvas.drawCircle(p, 1.6, _glint..color = const Color(0xfffff39d));
-      }
+      _sparks(canvas, clock, Offset(0, -34 - 1.8 * pulse));
+    }
+    canvas.restore();
+  }
+
+  static void _sparks(Canvas canvas, double clock, Offset center) {
+    for (var i = 0; i < 6; i++) {
+      final t = (clock * .27 + i / 6) % 1;
+      final p =
+          center +
+          Offset(
+            (i.isOdd ? -1 : 1) * (37 + 4 * math.cos(i * 3.0 + clock)),
+            34 - t * 61,
+          );
+      canvas.drawLine(
+        p,
+        p.translate(1.7, -6),
+        _line
+          ..strokeWidth = 2.6
+          ..color = const Color(0xffff754d),
+      );
+      canvas.drawCircle(p, 1.6, _glint..color = const Color(0xfffff39d));
     }
   }
 }

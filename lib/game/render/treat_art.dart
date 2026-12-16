@@ -52,6 +52,36 @@ abstract final class TreatArt {
     Rect.fromLTRB(942, 974, 1246, 1201),
   ];
 
+  // 相邻糖果只有一格间距。漂浮补给向上长，保持底边，不沉进站台。
+  // 问号砖、弹簧直接对应可踩边界，沿用实体传入的宽高与压缩量。
+  static Rect _placement(
+    Treat item,
+    Offset center,
+    double size,
+    double? height,
+  ) {
+    if (height != null) {
+      return Rect.fromCenter(center: center, width: size, height: height);
+    }
+    final extent = switch (item) {
+      Treat.gift || Treat.spring => size,
+      Treat.heal => 52.0,
+      Treat.seed || Treat.wand => 56.0,
+      Treat.wings || Treat.cape || Treat.plane || Treat.gum => 62.0,
+      Treat.car => 66.0,
+      _ => 44.0,
+    };
+    final src = _cells[item.index];
+    final mask = src.size / math.max(src.width, src.height);
+    final extra = (extent - size) * mask.height;
+    final lift = item.index <= Treat.lantern.index ? 2.0 : extra / 2;
+    return Rect.fromCenter(
+      center: center.translate(0, -lift),
+      width: extent * mask.width,
+      height: extent * mask.height,
+    );
+  }
+
   /// 图集下载期间由各实体沿用矢量画法，碰撞框不跟着画面缩放。
   static bool draw(
     Canvas canvas,
@@ -64,18 +94,13 @@ abstract final class TreatArt {
     final image = _sheet.image;
     if (image == null) return false;
     final src = _cells[item.index];
-    final scale = size / math.max(src.width, src.height);
-    final dst = Rect.fromCenter(
-      center: center,
-      width: height == null ? src.width * scale : size,
-      height: height ?? src.height * scale,
-    );
+    final dst = _placement(item, center, size, height);
     canvas.save();
     if (phase != null) {
       final angle = .07 * math.sin(phase * .6 + item.index);
-      canvas.translate(center.dx, center.dy);
+      canvas.translate(dst.center.dx, dst.center.dy);
       canvas.rotate(angle);
-      canvas.translate(-center.dx, -center.dy);
+      canvas.translate(-dst.center.dx, -dst.center.dy);
     }
     canvas.drawImageRect(image, src, dst, _sprite);
     if (phase != null) {
@@ -85,7 +110,7 @@ abstract final class TreatArt {
           dst.left + dst.width * .23,
           dst.top + dst.height * .19,
         );
-        canvas.scale((twinkle - .55) * size * .44);
+        canvas.scale((twinkle - .55) * dst.longestSide * .44);
         canvas.drawPath(_star, _glint..color = const Color(0xffffde7d));
         canvas.scale(.77);
         canvas.drawPath(_star, _glint..color = const Color(0xfffffff9));

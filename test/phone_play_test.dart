@@ -25,6 +25,12 @@ void main() {
     });
     await SaveService.instance.init();
   });
+  for (final level in [0, 1]) {
+    testWidgets(
+      '电脑大窗口第${level + 1}关地面贴底，切回手机后镜头仍跟随',
+      (t) => _framing(t, level),
+    );
+  }
   for (final role in PlayerRole.values) {
     testWidgets('${role.name} 跟随亮心完成三拍，舞步和伴飞不改变实际跳跃', (t) => _dance(t, role));
   }
@@ -56,8 +62,9 @@ Future<MacaronGame> _play(
   WidgetTester t, {
   int world = 0,
   int level = 0,
+  Size size = const Size(844, 390),
 }) async {
-  _screen(t, const Size(844, 390));
+  _screen(t, size);
   await t.pumpWidget(
     MaterialApp(
       builder: macaronAppShell,
@@ -83,6 +90,52 @@ void _ticks(MacaronGame game, int frames, {int hz = 60}) {
   for (var i = 0; i < frames; i++) {
     game.update(1 / hz);
   }
+}
+
+Future<void> _framing(WidgetTester t, int level) async {
+  const desktop = Size(1624, 998);
+  final game = await _play(t, level: level, size: desktop);
+  final floor = (game.level.height - 2) * GameConstants.tileSize;
+  for (final size in [
+    desktop,
+    const Size(844, 390),
+    const Size(900, 520),
+    const Size(900, 521),
+    const Size(1280, 720),
+    const Size(2560, 1440),
+    const Size(1621, 1005),
+  ]) {
+    t.view.physicalSize = size;
+    await t.pump();
+    await t.pump();
+    _ticks(game, 12);
+    final view = game.camera.visibleWorldRect;
+    final zoom = game.camera.viewfinder.zoom;
+    expect(
+      view.bottom,
+      closeTo(floor + 2 * GameConstants.tileSize, .1),
+      reason: '$size',
+    );
+    expect((floor - view.top) * zoom, closeTo(size.height - 96 * zoom, .1));
+    if (size.height >= 720) expect(zoom, closeTo(.82, .001));
+  }
+  final start = game.camera.visibleWorldRect;
+  if (level == 0) {
+    // 第一关「回头一看」路牌前的四格高台。
+    game.player.position.setValues(
+      102.8 * GameConstants.tileSize,
+      floor - 4 * GameConstants.tileSize,
+    );
+    _ticks(game, 15);
+    expect(game.player.y, closeTo(floor - 4 * GameConstants.tileSize, 4.5));
+    expect(game.camera.visibleWorldRect.bottom, closeTo(start.bottom, .1));
+  }
+  game.setJumpHeld(true);
+  _ticks(game, 15);
+  expect(game.player.velocity.y, isNegative);
+  expect(game.camera.visibleWorldRect.top, closeTo(start.top, .1));
+  game.setJumpHeld(false);
+  await t.pumpWidget(const SizedBox.shrink());
 }
 
 Future<void> _dance(WidgetTester t, PlayerRole role) async {

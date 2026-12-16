@@ -41,7 +41,8 @@ class WorldArt {
     }
     final picture = _badges.putIfAbsent(theme, () => _record(theme));
     canvas.save();
-    canvas.translate(center.dx, center.dy);
+    canvas.translate(center.dx, center.dy - 2);
+    canvas.scale(1.45);
     canvas.drawPicture(picture);
     canvas.restore();
   }
