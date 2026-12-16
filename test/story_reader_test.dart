@@ -9,6 +9,7 @@ import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 import 'package:macaron_girlfriend_run/ui/home_page.dart';
 import 'package:macaron_girlfriend_run/ui/letter_caption.dart';
 import 'package:macaron_girlfriend_run/ui/play_page.dart';
+import 'package:macaron_girlfriend_run/ui/side_story.dart';
 import 'package:macaron_girlfriend_run/ui/story_chapter.dart';
 import 'package:macaron_girlfriend_run/ui/story_reader.dart';
 import 'package:macaron_girlfriend_run/ui/story_vignette.dart';
@@ -34,6 +35,8 @@ void main() {
   testWidgets('刚开局不能从故事提前看回信和后五章', _locked);
   testWidgets('六章都可翻到另一位主角的来信，末章返回首页', _letters);
   testWidgets('回看时手机横竖屏切换保留页码，大字窄屏可正常返回', _rotate);
+  testWidgets('暂停只翻已读卡，结算补齐故事，键盘和触屏能接着开跑', _replayRun);
+  testWidgets('回看只解锁已通关的三幕，返回时仍在原来的故事页', _sideStories);
   testWidgets('章末在结算中直接收到回信，下一世界立即开跑', _chapterWin);
 }
 
@@ -130,6 +133,66 @@ Future<void> _chapterWin(WidgetTester t) async {
   final play = t.widget<PlayPage>(find.byType(PlayPage));
   expect((play.worldIndex, play.levelIndex), (1, 0));
   expect(find.byType(StoryReader), findsNothing);
+  await _close(t);
+}
+
+Future<void> _replayRun(WidgetTester t) async {
+  await _show(t, size: const Size(844, 390));
+  await _tap(t, '经典跑酷');
+  final game = t
+      .widget<GameWidget<MacaronGame>>(find.byType(GameWidget<MacaronGame>))
+      .game!;
+  await t.sendKeyEvent(LogicalKeyboardKey.keyP);
+  await _settle(t);
+  await _tap(t, '回看故事卡');
+  expect(find.text('1 / 1'), findsOneWidget);
+  await t.sendKeyEvent(LogicalKeyboardKey.keyP);
+  await t.sendKeyEvent(LogicalKeyboardKey.escape);
+  await _settle(t);
+  expect(game.userPaused, isTrue);
+  await _tap(t, '继续');
+  expect(game.userPaused, isFalse);
+  game.pauseEngine();
+  game.onWin!(
+    const LevelResult(
+      cleared: true,
+      score: 1100,
+      coins: 15,
+      stars: 2,
+      kills: 1,
+      timeLeft: 90,
+      bossCleared: false,
+    ),
+  );
+  for (var i = 0; i < 10; i++) {
+    await t.pump(const Duration(seconds: 1));
+  }
+  await _tap(t, '接着读故事卡');
+  expect(find.text('2 / 9'), findsOneWidget);
+  await t.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+  await _settle(t);
+  expect(find.text('1 / 9'), findsOneWidget);
+  await _tap(t, '返回');
+  await _tap(t, '下一关');
+  await _settle(t);
+  expect(t.widget<PlayPage>(find.byType(PlayPage)).levelIndex, 1);
+  await _close(t);
+}
+
+Future<void> _sideStories(WidgetTester t) async {
+  await _save.unlockThrough(1);
+  await _show(t, size: const Size(568, 260));
+  await _tap(t, '故事');
+  await _tap(t, '下一页');
+  await _tap(t, '沿途故事');
+  final locked = find.widgetWithText(PopupMenuItem<int>, '两张车票');
+  expect(t.widget<PopupMenuItem<int>>(locked).enabled, isFalse);
+  await _tap(t, '照相馆');
+  expect(find.text('1 / 3'), findsOneWidget);
+  expect(find.text(SideStory.onRoad(0, 0).first.text), findsOneWidget);
+  await _tap(t, '返回');
+  expect(find.text(_first.first.pages[1]), findsOneWidget);
+  expect(_save.unlockedGlobalIndex, 1);
   await _close(t);
 }
 

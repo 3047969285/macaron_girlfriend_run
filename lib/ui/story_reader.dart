@@ -9,7 +9,9 @@ import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
+import 'package:macaron_girlfriend_run/ui/card_replay.dart';
 import 'package:macaron_girlfriend_run/ui/game_viewport.dart';
+import 'package:macaron_girlfriend_run/ui/side_story.dart';
 import 'package:macaron_girlfriend_run/ui/story_chapter.dart';
 import 'package:macaron_girlfriend_run/ui/story_vignette.dart';
 
@@ -63,7 +65,8 @@ class _StoryReaderState extends State<StoryReader> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (_leaving || ModalRoute.of(context)?.isCurrent != true) return;
+    // 沿途故事和它的菜单不接管音乐，打开时仍需随应用进入后台。
+    if (_leaving || ModalRoute.of(context)?.isActive != true) return;
     if (state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused) {
       if (!_background) unawaited(_audio.pauseBgm());
@@ -190,6 +193,7 @@ class _StoryReaderState extends State<StoryReader> with WidgetsBindingObserver {
             overflow: TextOverflow.ellipsis,
           ),
         ),
+        if (SaveService.instance.unlockedGlobalIndex > 0) _sideStories(),
         _switchChapter(-1),
         Text(
           '${_world + 1} / ${StoryChapter.chapters.length}',
@@ -199,6 +203,31 @@ class _StoryReaderState extends State<StoryReader> with WidgetsBindingObserver {
       ],
     ),
   );
+
+  Widget _sideStories() {
+    final frontier = SaveService.instance.unlockedGlobalIndex;
+    return PopupMenuButton<int>(
+      tooltip: '沿途故事',
+      color: _ivory,
+      onSelected: (index) =>
+          showCardReplay(context, SideStory.unlocked(index, frontier)),
+      itemBuilder: (_) => [
+        for (var i = 0; i < SideStory.all.length; i++)
+          PopupMenuItem(
+            value: i,
+            enabled: SideStory.unlocked(i, frontier).isNotEmpty,
+            child: Text(SideStory.all[i].title),
+          ),
+      ],
+      child: const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+        child: Text(
+          '沿途故事',
+          style: TextStyle(color: _gold, fontWeight: FontWeight.bold),
+        ),
+      ),
+    );
+  }
 
   Widget _switchChapter(int delta) {
     final enabled = delta > 0 ? _hasNext : _world > 0;

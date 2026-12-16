@@ -20,9 +20,11 @@ import 'package:macaron_girlfriend_run/game/player/hero_sprites.dart';
 import 'package:macaron_girlfriend_run/game/render/heart_dance.dart';
 import 'package:macaron_girlfriend_run/game/render/letter_motion.dart';
 import 'package:macaron_girlfriend_run/game/render/level_viewfinder.dart';
+import 'package:macaron_girlfriend_run/game/render/love_motion.dart';
 import 'package:macaron_girlfriend_run/game/render/story_trail.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
+import 'package:macaron_girlfriend_run/ui/card_replay.dart';
 import 'package:macaron_girlfriend_run/ui/controls.dart';
 import 'package:macaron_girlfriend_run/ui/dance_button.dart';
 import 'package:macaron_girlfriend_run/ui/game_viewport.dart';
@@ -32,6 +34,7 @@ import 'package:macaron_girlfriend_run/ui/letter_caption.dart';
 import 'package:macaron_girlfriend_run/ui/letter_story.dart';
 import 'package:macaron_girlfriend_run/ui/level_postcard.dart';
 import 'package:macaron_girlfriend_run/ui/paper_flight.dart';
+import 'package:macaron_girlfriend_run/ui/run_story.dart';
 import 'package:macaron_girlfriend_run/ui/story_chapter.dart';
 import 'package:macaron_girlfriend_run/ui/story_echo.dart';
 import 'package:macaron_girlfriend_run/ui/macaron_dialogs.dart';
@@ -78,7 +81,15 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     widget.worldIndex,
     widget.levelIndex,
   );
-  late final _trail = _letter == null ? null : StoryTrail(game);
+  late final _love = LoveMotion(game);
+  late final _deck = _letter == null
+      ? null
+      : RunStory(widget.worldIndex, widget.levelIndex, _letter);
+  late final _trail = _letter == null
+      ? null
+      : StoryTrail(game, onCatch: _love.catchLetter);
+  final _cardTick = ValueNotifier<Record?>(null);
+
   FlightResult? _flight;
   bool _flying = false;
   String? get _reply {
@@ -116,15 +127,41 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
 
   void _mountWorldEffects() {
     if (!game.levelReady || _dance.parent != null) return;
-    if (_trail case final trail?) game.world.add(trail);
+    if (_trail case final trail?) {
+      game.world.add(trail);
+      game.world.add(_love);
+    }
     game.world.add(_motion);
     game.world.add(_dance);
+  }
+
+  void _refreshCards() {
+    if (_deck == null || !game.levelReady) return;
+    _cardTick.value = (
+      ((_trail?.elapsed ?? 0) * 4).floor(),
+      _nearLetter,
+      _trail?.caught,
+      _trail?.passed,
+      game.player.dead,
+      game.collected,
+      game.userPaused,
+      game.boss?.dead,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_letter != null) {
+      _love.reduceMotion = MediaQuery.disableAnimationsOf(context);
+    }
   }
 
   // 常规跑动时只有秒数会变。冷却进度只更新触控区。
   void _refreshHud() {
     if (!mounted) return;
     _mountWorldEffects();
+    _refreshCards();
     final controls = (
       game.weaponVisible,
       (game.cooldownRatioOf(game.songTheme.signatureSkill) * 100).ceil() / 100,
@@ -147,9 +184,6 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     final boss = game.boss;
     final next = (
       game.levelReady,
-      _nearLetter,
-      _trail?.caught,
-      _trail?.passed,
       game.lives,
       game.totalCoins,
       game.collected,
@@ -239,6 +273,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     AudioService.instance.stopBgm(owner: this);
     _focus.dispose();
     _hudTick.dispose();
+    _cardTick.dispose();
     _dance.prompt.dispose();
     _lyric.dispose();
     _controls.dispose();
@@ -636,6 +671,16 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     );
   }
 
+  VoidCallback? get _replayLevel {
+    final deck = _deck;
+    if (deck == null) return null;
+    return () => showCardReplay(
+      context,
+      deck.complete(caught: _trail?.caught == true),
+      initialIndex: deck.resumeIndex,
+    );
+  }
+
   Future<void> _celebrateAlbum(LevelResult result, String ending) async {
     await SaveService.instance.setAllClearCelebrated();
     if (!mounted) {
@@ -646,6 +691,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       landscape: true,
       celebration: true,
       title: '六首歌，终于重逢',
+      onReplay: _replayLevel,
       body:
           '$ending\n'
           '六首歌 · ${SongProfile.storyLevels} 关全部完成\n'
@@ -674,6 +720,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       landscape: true,
       celebration: true,
       title: '🌍 世界通关！',
+      onReplay: _replayLevel,
       body:
           '《${SongProfile.of(widget.worldIndex).title}》 · 合照 ${widget.worldIndex + 1}/${SongProfile.songs.length}\n'
           '$ending\n'
@@ -708,6 +755,8 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
         totalCoins: game.totalCoins,
         message: '$snapshot$phrase'.trim(),
         reply: _reply,
+        onReplay: _replayLevel,
+        resumeStory: (_deck?.resumeIndex ?? 0) > 0,
         starTips: game.starTips(),
         select: _levelSelectAction(),
         next: _nextAction(global, '下一关'),
@@ -905,7 +954,10 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   bool get _nearLetter {
     if (_letter == null || !game.levelReady || !game.isAttached) return false;
     final view = game.camera.viewfinder;
-    final head = game.player.y - game.player.hitHeight;
+    final p = game.player;
+    // 女主的立绘高于碰撞盒，站上高台时也需让出头部空间。
+    final head =
+        p.y - p.hitHeight * (p.role == PlayerRole.girlfriend ? 1.85 : 1);
     final top = game.size.y / 2 + (head - view.position.y) * view.zoom;
     return top < 120;
   }
@@ -914,14 +966,16 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     top: pad.top + 44,
     left: pad.left + 103,
     right: pad.right + 103,
-    child: ValueListenableBuilder<int>(
-      valueListenable: _hudTick,
+    child: ValueListenableBuilder<Record?>(
+      valueListenable: _cardTick,
       builder: (_, _, _) => AnimatedOpacity(
         opacity: _nearLetter ? 0 : 1,
         duration: const Duration(milliseconds: 90),
         child: LetterCaption(
           story: story,
           game: game,
+          deck: _deck,
+          onAnswer: _love.answer,
           trail: _trail,
           obscured: _nearLetter,
         ),
@@ -1080,6 +1134,9 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   );
 
   Widget _pauseMenu() => _PauseOverlay(
+    onReplay: _deck == null || !_deck.hasRead
+        ? null
+        : () => showCardReplay(context, _deck.history),
     inputMode: _inputMode,
     closeCamera: game.focusCameraOnMobile,
     onCameraChanged: (close) {
@@ -1572,6 +1629,7 @@ class BossHpBar extends StatelessWidget {
 
 class _PauseOverlay extends StatelessWidget {
   const _PauseOverlay({
+    this.onReplay,
     required this.onResume,
     required this.onQuit,
     required this.onRetry,
@@ -1583,6 +1641,7 @@ class _PauseOverlay extends StatelessWidget {
     this.fromLifecycle = false,
   });
 
+  final VoidCallback? onReplay;
   final VoidCallback onResume;
   final VoidCallback onQuit;
   final VoidCallback onRetry;
@@ -1593,65 +1652,72 @@ class _PauseOverlay extends StatelessWidget {
   final ValueChanged<bool> onCameraChanged;
   final bool fromLifecycle;
 
+  Widget _details() => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        fromLifecycle ? '切到后台啦' : '暂停',
+        style: const TextStyle(
+          fontSize: 22,
+          fontWeight: FontWeight.w800,
+          color: MacaronColors.cocoa,
+        ),
+      ),
+      if (onReplay != null)
+        TextButton.icon(
+          onPressed: onReplay,
+          icon: const Icon(Icons.auto_stories_outlined, size: 18),
+          label: const Text('回看故事卡'),
+        ),
+      const SizedBox(height: 8),
+      Text(
+        fromLifecycle
+            ? '回来点「继续」就能接着跑～限时已帮你停住'
+            : '${InputModeRules.linesFor(inputMode).join(' · ')}\n蓝台可从下穿过 · 黄台会塌 · 紫台会带着走',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: 12,
+          color: MacaronColors.cocoa.withValues(alpha: 0.72),
+        ),
+      ),
+      const SizedBox(height: 9),
+      Text(
+        runSummary,
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 12, color: MacaronColors.cocoa),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        starTips,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: MacaronColors.rose,
+        ),
+      ),
+      if (closeCamera != null) ...[
+        const SizedBox(height: 10),
+        CupertinoSlidingSegmentedControl<bool>(
+          groupValue: closeCamera,
+          onValueChanged: (value) {
+            if (value != null) onCameraChanged(value);
+          },
+          children: const {
+            false: Padding(padding: EdgeInsets.all(5), child: Text('看前方')),
+            true: Padding(padding: EdgeInsets.all(5), child: Text('人物放大')),
+          },
+        ),
+      ],
+    ],
+  );
   @override
   Widget build(BuildContext context) {
     final safeSize = MediaQuery.paddingOf(
       context,
     ).deflateSize(MediaQuery.sizeOf(context));
     final split = safeSize.height < 500 && safeSize.width >= 460;
-    final details = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          fromLifecycle ? '切到后台啦' : '暂停',
-          style: const TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w800,
-            color: MacaronColors.cocoa,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          fromLifecycle
-              ? '回来点「继续」就能接着跑～限时已帮你停住'
-              : '${InputModeRules.linesFor(inputMode).join(' · ')}\n蓝台可从下穿过 · 黄台会塌 · 紫台会带着走',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 12,
-            color: MacaronColors.cocoa.withValues(alpha: 0.72),
-          ),
-        ),
-        const SizedBox(height: 9),
-        Text(
-          runSummary,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 12, color: MacaronColors.cocoa),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          starTips,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: MacaronColors.rose,
-          ),
-        ),
-        if (closeCamera != null) ...[
-          const SizedBox(height: 10),
-          CupertinoSlidingSegmentedControl<bool>(
-            groupValue: closeCamera,
-            onValueChanged: (value) {
-              if (value != null) onCameraChanged(value);
-            },
-            children: const {
-              false: Padding(padding: EdgeInsets.all(5), child: Text('看前方')),
-              true: Padding(padding: EdgeInsets.all(5), child: Text('人物放大')),
-            },
-          ),
-        ],
-      ],
-    );
+    final details = _details();
     final actions = Column(
       mainAxisSize: MainAxisSize.min,
       children: [

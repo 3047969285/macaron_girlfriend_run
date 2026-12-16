@@ -19,6 +19,7 @@ void main() {
   for (final hz in [30, 60, 120]) {
     testWidgets('第一关实际跑跳接住合照，出现回话再接上主线 $hz Hz', (tester) => _jump(tester, hz));
   }
+  testWidgets('扣时和加时不改变故事卡的阅读时长', _timer);
   testWidgets('走过合照不跳跃也能看到歌单，跳过收信不影响跑动', _walk);
   testWidgets('全主线从出生点向右跑，普通跳能接到首件信物', _everyStage);
 }
@@ -172,6 +173,25 @@ Future<void> _jump(WidgetTester t, int hz) async {
   }
   expect(seen, [reply, discovery]);
   expect(game.userPaused, isFalse);
+  await _close(t);
+}
+
+Future<void> _timer(WidgetTester t) async {
+  final game = await _start(t);
+  final opening = LetterStory.forStage(0, 0)!.opening;
+  for (var i = 0; i < 145; i++) {
+    game.update(1 / 60);
+  }
+  game.timeLeft -= 2;
+  game.onHudChanged!();
+  await _paint(t);
+  expect(find.text(opening), findsOneWidget);
+  game.timeLeft += 20;
+  for (var i = 0; i < 118; i++) {
+    game.update(1 / 60);
+  }
+  await _paint(t);
+  expect(find.text(opening), findsNothing);
   await _close(t);
 }
 

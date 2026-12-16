@@ -20,6 +20,8 @@ class LevelPostcard extends StatelessWidget {
     required this.totalCoins,
     required this.message,
     this.reply,
+    this.onReplay,
+    this.resumeStory = false,
     required this.starTips,
     required this.select,
     required this.next,
@@ -31,6 +33,8 @@ class LevelPostcard extends StatelessWidget {
   final int totalCoins;
   final String message;
   final String? reply;
+  final VoidCallback? onReplay;
+  final bool resumeStory;
   final String starTips;
   final MacaronDialogAction select;
   final MacaronDialogAction next;
@@ -202,6 +206,7 @@ class LevelPostcard extends StatelessWidget {
                   SizedBox(height: gap),
                   if (narrow) ..._letterLines(compact, onPhoto: false),
                   _numbers(),
+                  if (onReplay != null) _replayButton(),
                   SizedBox(height: gap),
                   if (message.isNotEmpty)
                     Text(
@@ -239,6 +244,12 @@ class LevelPostcard extends StatelessWidget {
       ),
     );
   }
+
+  Widget _replayButton() => TextButton.icon(
+    onPressed: onReplay,
+    icon: const Icon(Icons.auto_stories_outlined, size: 18),
+    label: Text(resumeStory ? '接着读故事卡' : '回看故事卡'),
+  );
 
   Widget _score(String title, bool compact) => Row(
     mainAxisAlignment: MainAxisAlignment.spaceBetween,

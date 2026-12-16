@@ -12,7 +12,9 @@ import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 /// 故事物件放在跑道上空。第一处错过后，在关卡中段还可以再接一次。
 /// 只观察角色的位置，不增加碰撞体，也不改变关卡的糖果、伤害和跳跃。
 class StoryTrail extends Component {
-  StoryTrail(this.game) : super(priority: 23);
+  StoryTrail(this.game, {this.onCatch}) : super(priority: 23);
+
+  final void Function(Offset)? onCatch;
 
   final MacaronGame game;
   late final _art = StoryRelic(game.worldIndex, game.levelIndex);
@@ -22,6 +24,9 @@ class StoryTrail extends Component {
   double _caughtAt = 0;
   Offset? _found;
   bool passed = false;
+
+  /// 局内可阅读的时间独立于关卡倒计时，机关扣秒和道具加时不改变翻卡速度。
+  double get elapsed => _seconds;
 
   bool get caught => _found != null;
 
@@ -39,6 +44,7 @@ class StoryTrail extends Component {
       if (gap.dx.abs() <= 66 && gap.dy.abs() <= 84) {
         _found = site;
         _caughtAt = _seconds;
+        onCatch?.call(site);
         passed = true;
         break;
       }
