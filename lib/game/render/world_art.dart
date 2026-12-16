@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
+import 'package:macaron_girlfriend_run/game/render/guardian_art.dart';
+import 'package:macaron_girlfriend_run/game/render/treat_art.dart';
 
 /// 与首页、选关页共用同一张原画，交给 Flutter 的 ImageCache 管理。
 AssetImage songLandscape(int world) =>
@@ -14,12 +17,28 @@ class WorldArt {
   static bool get ready => _badges.length == SongWorldTheme.values.length;
 
   static Future<void> preload() async {
+    unawaited(GuardianArt.preload());
+    unawaited(TreatArt.preload());
     for (final theme in SongWorldTheme.values) {
       _badges.putIfAbsent(theme, () => _record(theme));
     }
   }
 
-  static void collectible(Canvas canvas, SongWorldTheme theme, Offset center) {
+  static void collectible(
+    Canvas canvas,
+    SongWorldTheme theme,
+    Offset center, {
+    double? phase,
+  }) {
+    if (TreatArt.draw(
+      canvas,
+      Treat.values[theme.index],
+      center,
+      32,
+      phase: phase,
+    )) {
+      return;
+    }
     final picture = _badges.putIfAbsent(theme, () => _record(theme));
     canvas.save();
     canvas.translate(center.dx, center.dy);
@@ -31,6 +50,9 @@ class WorldArt {
   static final _full = _recordBox(false);
   static final _empty = _recordBox(true);
   static void bonusBox(Canvas canvas, bool used, double lift) {
+    if (!used && TreatArt.draw(canvas, Treat.gift, Offset(24, 24 - lift), 48)) {
+      return;
+    }
     canvas.save();
     canvas.translate(0, -lift);
     canvas.drawPicture(used ? _empty : _full);

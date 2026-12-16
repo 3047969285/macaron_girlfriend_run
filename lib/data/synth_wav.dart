@@ -268,6 +268,43 @@ class SynthWav {
     ]),
   );
 
+  /// 跳板先压下，再连续两下向上弹。
+  static Uint8List spring() => build(
+    mix([
+      _thud(.09, from: 240, to: 91, vol: .2),
+      _at(.032, _bell(258, .23, glide: 1.38, vol: .21, decay: 9)),
+      _at(.135, _bell(641, .16, glide: .36, vol: .105)),
+    ]),
+  );
+
+  /// 机械快门的两次闭合，后面留一对短铃声。
+  static Uint8List shutter() => build(
+    mix([
+      _air(.033, cutoff: .87, vol: .11),
+      _thud(.048, from: 660, to: 215, vol: .13),
+      _at(.068, _air(.042, cutoff: .67, vol: .083)),
+      _at(.115, _bell(880, .36, vol: .15)),
+      _at(.209, _bell(1319, .46, vol: .11, decay: 7)),
+    ]),
+  );
+
+  static Uint8List surprise() => build(
+    mix([
+      _thud(.08, from: 420, to: 160, vol: .2),
+      _at(.043, _bell(523, .12, glide: .6, vol: .16)),
+      _at(.1, _bell(1047, .21, glide: -.18, vol: .14)),
+    ]),
+  );
+
+  /// 连击时短促的两声滑音，留出原台词的空间。
+  static Uint8List combo() => build(
+    mix([
+      _bell(465, .104, decay: 11, glide: .65, vol: .15),
+      _at(.084, _bell(930, .18, decay: 14, glide: -.41, vol: .14)),
+      _at(.1, _thud(.085, vol: .12)),
+    ]),
+  );
+
   /// 明信片五声音阶共用一件乐器，音符起音从触发点开始。
   static Uint8List postcardNote(double pitch) =>
       build(_bell(pitch, 0.36, vol: 0.23, decay: 8));

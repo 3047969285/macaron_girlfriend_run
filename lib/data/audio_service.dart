@@ -269,10 +269,25 @@ class AudioService {
     if (hapticOn) await HapticFeedback.selectionClick();
   }
 
-  Future<void> coin() async {
-    _playFx(AudioCue.coin);
+  Future<void> coin() => collectNote(AudioCue.coin);
+
+  Future<void> collectNote(AudioCue note) async {
+    _playFx(note);
     if (hapticOn) await HapticFeedback.lightImpact();
   }
+
+  Future<void> spring() async {
+    _playFx(AudioCue.spring);
+    if (hapticOn) await HapticFeedback.selectionClick();
+  }
+
+  Future<void> checkpoint() async {
+    _playFx(AudioCue.shutter);
+    if (hapticOn) await HapticFeedback.mediumImpact();
+  }
+
+  void surprise() => _playFx(AudioCue.surprise);
+  void combo() => _playFx(AudioCue.combo);
 
   Future<void> stomp() async {
     _playFx(AudioCue.stomp);

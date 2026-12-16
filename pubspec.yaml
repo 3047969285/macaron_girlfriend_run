@@ -62,6 +62,8 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  shaders:
+    - shaders/postcard.frag
   assets:
     - assets/audio/slow_jam.mp3
     - assets/audio/smooth_lovin.mp3
@@ -70,6 +72,13 @@ flutter:
     - assets/audio/meme_gum.mp4
     - assets/audio/meme_orchid.mp4
     - assets/audio/meme_mamba_out.mp4
+    - assets/worlds/treats.webp
+    - assets/worlds/song-guardians.webp
+    - assets/worlds/neighbors-0.webp
+    - assets/worlds/neighbors-1.webp
+    - assets/worlds/neighbors-2.webp
+    - assets/worlds/streets-0.webp
+    - assets/worlds/streets-1.webp
     - assets/worlds/firstLove.webp
     - assets/worlds/whiteHorse.webp
     - assets/worlds/reflection.webp

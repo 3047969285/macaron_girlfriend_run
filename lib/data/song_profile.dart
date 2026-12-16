@@ -1,3 +1,5 @@
+import 'package:macaron_girlfriend_run/data/game_models.dart';
+
 /// 歌曲的速度、响度曲线和糖果造型。世界 → 歌的映射只在这里，音频播放和地图共用。
 class SongProfile {
   const SongProfile({
@@ -25,6 +27,9 @@ class SongProfile {
 
   /// 世界 0–8 → 歌下标 0–5。
   static const List<int> worldSongs = [0, 1, 2, 3, 4, 5, 5, 1, 0];
+
+  // 曲目表决定首页、选关和结局的范围，旧地图编号仍然可以读取。
+  static int get storyLevels => songs.length * GameConstants.levelsPerWorld;
 
   /// 六首歌，顺序同 AudioService.songs。
   static const List<SongProfile> songs = [

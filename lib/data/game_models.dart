@@ -367,7 +367,7 @@ class WorldCatalog {
   static const List<WorldPalette> palettes = [
     WorldPalette(
       name: '奶油草地',
-      title: '素颜晨光',
+      title: '雨中老街',
       skyTop: Color(0xFFFFF4EC),
       skyBottom: Color(0xFFDCEBFF),
       ground: Color(0xFF9FE8C0),
@@ -378,7 +378,7 @@ class WorldCatalog {
     ),
     WorldPalette(
       name: '草莓甜点',
-      title: '白马长街',
+      title: '风沙三关',
       skyTop: Color(0xFF9FC8DD),
       skyBottom: Color(0xFFFFE2B4),
       ground: Color(0xFFD5B184),
@@ -389,7 +389,7 @@ class WorldCatalog {
     ),
     WorldPalette(
       name: '薄荷汽水',
-      title: '谁在云端',
+      title: '末班车站',
       skyTop: Color(0xFFD8FFF2),
       skyBottom: Color(0xFFB8E0FF),
       ground: Color(0xFF7ED9C2),
@@ -400,7 +400,7 @@ class WorldCatalog {
     ),
     WorldPalette(
       name: '香芋星空',
-      title: '静悄悄的夜',
+      title: '夏夜花架',
       skyTop: Color(0xFF2A1F4D),
       skyBottom: Color(0xFF6B5B95),
       ground: Color(0xFFB39DDB),
@@ -411,7 +411,7 @@ class WorldCatalog {
     ),
     WorldPalette(
       name: '柠檬沙滩',
-      title: '五点二十',
+      title: '破晓阳台',
       skyTop: Color(0xFFFFC9A8),
       skyBottom: Color(0xFFFFF0C8),
       ground: Color(0xFFFFE082),
@@ -422,7 +422,7 @@ class WorldCatalog {
     ),
     WorldPalette(
       name: '玫瑰城堡',
-      title: '迷失玫瑰',
+      title: '街灯尽头',
       skyTop: Color(0xFF273A60),
       skyBottom: Color(0xFF7E83AA),
       ground: Color(0xFF8A8EAE),

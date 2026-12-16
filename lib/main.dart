@@ -28,7 +28,7 @@ Future<void> main() async {
     HeroSprites.preload();
     await WorldArt.preload();
   }
-  await SaveService.instance.init();
+  await SaveService.instance.init(slot: SaveSlot.album);
   // 高刷失败不阻塞启动
   // ignore: unawaited_futures
   FpsBootstrap.applyFromSave();

@@ -40,10 +40,11 @@ class _RecordingBank implements CueBank {
   void stopTheme() => events.add('stop');
 }
 
+late AudioService audio;
+late _RecordingBank _bank;
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  late AudioService audio;
-  late _RecordingBank bank;
   setUp(() async {
     SharedPreferences.setMockInitialValues({
       'sound_volume': 0.65,
@@ -51,10 +52,17 @@ void main() {
       'haptic_on': false,
     });
     await SaveService.instance.init();
-    bank = _RecordingBank();
-    audio = AudioService.forTesting(bank);
+    _bank = _RecordingBank();
+    audio = AudioService.forTesting(_bank);
   });
 
+  group('实时触发', _immediateCues);
+  group('音乐与音量', _music);
+  group('明信片', _postcard);
+  group('合成音', _attack);
+}
+
+void _immediateCues() {
   test('慢素材仍在加载时，连续拾取在当前调用栈派发，不等下一帧', () {
     unawaited(audio.click());
     unawaited(audio.coin());
@@ -62,7 +70,7 @@ void main() {
     unawaited(audio.vehicle());
     unawaited(audio.powerUp());
     unawaited(audio.mambaOut());
-    expect(bank.events, [
+    expect(_bank.events, [
       'warm',
       'unlock',
       'click',
@@ -72,10 +80,35 @@ void main() {
       'power',
       'mamba',
     ]);
-    expect(bank.slowAsset.isCompleted, isFalse);
-    expect((bank.soundVolume, bank.musicVolume), (0.65, 0.35));
+    expect(_bank.slowAsset.isCompleted, isFalse);
+    expect((_bank.soundVolume, _bank.musicVolume), (0.65, 0.35));
   });
 
+  test('跳板、相机、惊喜盒、连击和音符即时播放，并遵守静音开关', () async {
+    await audio.spring();
+    await audio.checkpoint();
+    audio.surprise();
+    audio.combo();
+    await audio.collectNote(AudioCue.postcardRe);
+    expect(_bank.events.where((e) => e != 'warm' && e != 'unlock'), [
+      'spring',
+      'shutter',
+      'surprise',
+      'combo',
+      'postcardRe',
+    ]);
+    await SaveService.instance.setSoundEnabled(false);
+    final n = _bank.events.length;
+    await audio.spring();
+    await audio.checkpoint();
+    audio.surprise();
+    audio.combo();
+    await audio.collectNote(AudioCue.postcardRe);
+    expect(_bank.events, hasLength(n));
+  });
+}
+
+void _music() {
   test('每帧同步不重启主题；切换后旧停止指令不误伤新主题', () {
     unawaited(audio.startTheme('march'));
     for (var i = 0; i < 60; i++) {
@@ -86,31 +119,31 @@ void main() {
     expect(audio.theme, 'gum');
     unawaited(audio.stopTheme());
     expect(audio.theme, isNull);
-    expect(bank.events, ['warm', 'march', 'stop', 'gum', 'stop']);
+    expect(_bank.events, ['warm', 'march', 'stop', 'gum', 'stop']);
   });
 
   test('素材就绪不补响过期事件，同一段击杀声连击时不切碎', () async {
-    bank.blocked.addAll([AudioCue.mamba, AudioCue.kill, AudioCue.gum]);
+    _bank.blocked.addAll([AudioCue.mamba, AudioCue.kill, AudioCue.gum]);
     await audio.mambaOut();
     await audio.killSting();
     await audio.startTheme('gum');
     expect(audio.marchPlaying, isFalse);
     await audio.stopTheme();
-    bank.blocked.clear();
-    bank.slowAsset.complete();
+    _bank.blocked.clear();
+    _bank.slowAsset.complete();
     await Future<void>.delayed(Duration.zero);
-    expect(bank.events, ['warm']);
+    expect(_bank.events, ['warm']);
     await audio.killSting();
     await audio.killSting();
-    expect(bank.events, ['warm', 'kill']);
+    expect(_bank.events, ['warm', 'kill']);
   });
 
   test('关闭音效后仍可播道具音乐，关闭音乐后仍可播拾取声', () async {
     await SaveService.instance.setSoundEnabled(false);
     await audio.powerUp();
     await audio.startTheme('gum');
-    expect(bank.events, ['warm', 'gum']);
-    expect(bank.soundVolume, 0);
+    expect(_bank.events, ['warm', 'gum']);
+    expect(_bank.soundVolume, 0);
     await SaveService.instance.setSoundEnabled(true);
     await SaveService.instance.setMusicEnabled(false);
     final next = _RecordingBank();
@@ -120,7 +153,9 @@ void main() {
     expect(next.events, ['warm', 'vehicle']);
     expect(next.musicVolume, 0);
   });
+}
 
+void _postcard() {
   test('明信片顺序按下立即派发，不等原曲或慢素材，也不补响', () {
     final phrase = [
       AudioCue.postcardDo,
@@ -132,8 +167,8 @@ void main() {
       expect(audio.auditionNote(note), isTrue);
     }
     expect(audio.auditionNote(AudioCue.power), isFalse);
-    expect(bank.slowAsset.isCompleted, isFalse);
-    expect(bank.events, [
+    expect(_bank.slowAsset.isCompleted, isFalse);
+    expect(_bank.events, [
       'warm',
       for (final note in phrase) ...['unlock', note.name],
     ]);
@@ -175,13 +210,19 @@ void main() {
       expect(strongest.key, note, reason: note.name);
     }
   });
+}
 
+void _attack() {
   test('道具短音 PCM 的前 3ms 内已有清晰起音，无静音前缀', () {
     for (final cue in [
       AudioCue.coin,
       AudioCue.power,
       AudioCue.vehicle,
       AudioCue.dash,
+      AudioCue.spring,
+      AudioCue.shutter,
+      AudioCue.surprise,
+      AudioCue.combo,
     ]) {
       final wav = cue.synthesize!();
       final header = ByteData.sublistView(wav);

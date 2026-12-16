@@ -60,9 +60,11 @@ import 'package:macaron_girlfriend_run/game/render/quiet_whisper_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_star_vault_art.dart';
 import 'package:macaron_girlfriend_run/game/render/quiet_firefly_art.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
+import 'package:macaron_girlfriend_run/game/render/guardian_art.dart';
+import 'package:macaron_girlfriend_run/game/render/treat_art.dart';
 
 import 'dart:math' as math;
-import 'dart:ui' show Picture;
+import 'dart:ui' show Picture, PictureRecorder;
 
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
@@ -127,6 +129,7 @@ class MacaronCoin extends PositionComponent with _VisibleInWorld {
       canvas,
       theme,
       Offset(size.x / 2, size.y / 2 + math.sin(_bob) * 2.5),
+      phase: _bob + position.x * .013,
     );
   }
 }
@@ -219,6 +222,10 @@ class PowerMacaron extends PositionComponent with _VisibleInWorld {
     }
     canvas.save();
     canvas.translate(size.x / 2, size.y / 2 + math.sin(_spin) * 4);
+    if (TreatArt.draw(canvas, Treat.wings, Offset.zero, 43, phase: _spin)) {
+      canvas.restore();
+      return;
+    }
     canvas.drawCircle(Offset.zero, 16, Paint()..color = MacaronColors.lilac);
     canvas.drawCircle(Offset.zero, 10, Paint()..color = Colors.white);
     canvas.drawCircle(Offset.zero, 6, Paint()..color = MacaronColors.rose);
@@ -251,6 +258,10 @@ class LifeHeart extends PositionComponent with _VisibleInWorld {
     }
     canvas.save();
     canvas.translate(size.x / 2, size.y / 2 + math.sin(_bob) * 3);
+    if (TreatArt.draw(canvas, Treat.heal, Offset.zero, 34, phase: _bob)) {
+      canvas.restore();
+      return;
+    }
     final p = Path()
       ..moveTo(0, 6)
       ..cubicTo(-14, -6, -8, -16, 0, -8)
@@ -288,6 +299,15 @@ class SpringPad extends PositionComponent with _VisibleInWorld {
   @override
   void render(Canvas canvas) {
     final h = size.y * visualHeightFactor;
+    if (TreatArt.draw(
+      canvas,
+      Treat.spring,
+      Offset(size.x / 2, size.y - h * .65),
+      size.x,
+      height: h * 1.3,
+    )) {
+      return;
+    }
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromLTWH(0, size.y - h, size.x, h),
@@ -832,57 +852,94 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
     if (_flash > 0 && (_flash * 18).floor().isOdd) {
       return;
     }
-    final squash =
-        _suyanArt ||
-            _suyanBayArt ||
-            _photoRailGuest ||
-            _whiteHorseArt ||
-            _lostArt ||
-            _lostSeamArt ||
-            _shadowBubbleArt ||
-            _briarArt ||
-            _canyonGuard ||
-            _petalGuest ||
-            _tunnelGuest ||
-            _stormGuest ||
-            _pairedGuest ||
-            _namedTowerGuest ||
-            _echoGuest ||
-            _mazeGuest ||
-            _lampWatch ||
-            _towerGuardian ||
-            _dawnArt ||
-            _reflectionArt ||
-            _fountainArt ||
-            _mistRailArt ||
-            _quietVisitor ||
-            _quietStepVisitor ||
-            _dawnWorkshop ||
-            _dawnHarbor ||
-            _sunVisitor ||
-            _dewVisitor ||
-            _dikeVisitor ||
-            _slipVisitor ||
-            _beaconVisitor ||
-            _sandVisitor ||
-            _crownKeeper ||
-            _whiteManeCave ||
-            _whiteReins ||
-            _riverVisitor ||
-            _spiralVisitor ||
-            _silverVisitor ||
-            _hoopVisitor ||
-            _meadowVisitor ||
-            _snowSpirit ||
-            _saddleVisitor ||
-            _lostCourier ||
-            _cloudMouse ||
-            _slopePeddler ||
-            _moonRiver
-        ? 1.0
-        : visualSquash;
+    final squash = GuardianArt.ready ? 1.0 : _fallbackSquash;
     canvas.save();
     canvas.translate(size.x / 2, size.y);
+    _drawGroundCue(canvas);
+    canvas.scale(dir * squash, 1 / squash);
+    if (isGuarding) {
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(0, -size.y * 0.48),
+          width: size.x + 14,
+          height: size.y + 12,
+        ),
+        Paint()
+          ..color = const Color(0xFFFFE7A6)
+              .withValues(alpha: 0.48 + math.sin(_wobble * 3) * 0.12)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3,
+      );
+    }
+    if (_flash > 0) {
+      canvas.saveLayer(
+        null,
+        Paint()
+          ..colorFilter = ColorFilter.mode(
+            Colors.white.withValues(
+              alpha: (_flash / 0.35).clamp(0.0, 1.0) * 0.8,
+            ),
+            BlendMode.srcATop,
+          ),
+      );
+    }
+    _drawAppearance(canvas);
+    if (_flash > 0) canvas.restore();
+    if (_warningTimer > 0) _drawWarning(canvas);
+    canvas.restore();
+  }
+
+  double get _fallbackSquash =>
+      _suyanArt ||
+          _suyanBayArt ||
+          _photoRailGuest ||
+          _whiteHorseArt ||
+          _lostArt ||
+          _lostSeamArt ||
+          _shadowBubbleArt ||
+          _briarArt ||
+          _canyonGuard ||
+          _petalGuest ||
+          _tunnelGuest ||
+          _stormGuest ||
+          _pairedGuest ||
+          _namedTowerGuest ||
+          _echoGuest ||
+          _mazeGuest ||
+          _lampWatch ||
+          _towerGuardian ||
+          _dawnArt ||
+          _reflectionArt ||
+          _fountainArt ||
+          _mistRailArt ||
+          _quietVisitor ||
+          _quietStepVisitor ||
+          _dawnWorkshop ||
+          _dawnHarbor ||
+          _sunVisitor ||
+          _dewVisitor ||
+          _dikeVisitor ||
+          _slipVisitor ||
+          _beaconVisitor ||
+          _sandVisitor ||
+          _crownKeeper ||
+          _whiteManeCave ||
+          _whiteReins ||
+          _riverVisitor ||
+          _spiralVisitor ||
+          _silverVisitor ||
+          _hoopVisitor ||
+          _meadowVisitor ||
+          _snowSpirit ||
+          _saddleVisitor ||
+          _lostCourier ||
+          _cloudMouse ||
+          _slopePeddler ||
+          _moonRiver
+      ? 1.0
+      : visualSquash;
+
+  void _drawGroundCue(Canvas canvas) {
     // 落地阴影：飞行、弹跳时留在地面上，和人物的阴影一致。
     final groundGap = (_baseY - position.y).clamp(0.0, 90.0);
     final shadowScale = 1 - groundGap / 160;
@@ -931,162 +988,102 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
           ..strokeWidth = 2,
       );
     }
-    canvas.scale(dir * squash, 1 / squash);
-    if (isGuarding) {
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: Offset(0, -size.y * 0.48),
-          width: size.x + 14,
-          height: size.y + 12,
-        ),
-        Paint()
-          ..color = const Color(
-            0xFFFFE7A6,
-          ).withValues(alpha: 0.48 + math.sin(_wobble * 3) * 0.12)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3,
+  }
+
+  void _drawAppearance(Canvas canvas) {
+    if (GuardianArt.ready) {
+      GuardianArt.enemy(
+        canvas,
+        kind,
+        size.toSize(),
+        world: worldIndex,
+        clock: _wobble,
+        distance: _walkDistance,
+        alert: isTelegraphing,
+        guarding: isGuarding,
+        damaged:
+            hitPoints == 1 &&
+            (kind == EnemyKind.shell || kind == EnemyKind.bruiser),
       );
-    }
-    if (_flash > 0) {
-      canvas.saveLayer(
-        null,
-        Paint()
-          ..colorFilter = ColorFilter.mode(
-            Colors.white.withValues(
-              alpha: (_flash / 0.35).clamp(0.0, 1.0) * 0.8,
-            ),
-            BlendMode.srcATop,
-          ),
-      );
+      return;
     }
     _drawSilhouette(canvas);
-    if (_flash > 0) canvas.restore();
-    if (_warningTimer > 0) {
-      final center = Offset(0, -size.y - 15);
-      final badge = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: center, width: 24, height: 24),
-        const Radius.circular(8),
-      );
-      canvas.drawRRect(badge, Paint()..color = Colors.white);
-      canvas.drawRRect(
-        badge,
-        Paint()
+  }
+
+  void _drawWarning(Canvas canvas) {
+    final center = Offset(0, -size.y - 15);
+    final badge = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: center, width: 24, height: 24),
+      const Radius.circular(8),
+    );
+    canvas.drawRRect(badge, Paint()..color = Colors.white);
+    canvas.drawRRect(
+      badge,
+      Paint()
+        ..color = _bodyColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+    final cuePaint = Paint()
+      ..color = MacaronColors.cocoa
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    _drawIntent(canvas, cuePaint);
+    canvas.restore();
+  }
+
+  void _drawIntent(Canvas canvas, Paint pen) {
+    void line(double x1, double y1, double x2, double y2) =>
+        canvas.drawLine(Offset(x1, y1), Offset(x2, y2), pen);
+    void shape(List<Offset> vertices, {bool closed = false}) =>
+        canvas.drawPath(Path()..addPolygon(vertices, closed), pen);
+
+    switch (kind) {
+      case EnemyKind.walker:
+        canvas.drawCircle(const Offset(5, 0), 3, Paint()..color = _bodyColor);
+        for (var i = -1; i <= 1; i++) {
+          line(-7, i * 4.0, -3, i * 4.0);
+        }
+      case EnemyKind.hopper:
+        final arc = Path()
+          ..moveTo(-7, 4)
+          ..quadraticBezierTo(0, -8, 7, 4);
+        canvas.drawPath(arc, pen);
+        line(-8, 7, 8, 7);
+      case EnemyKind.bruiser:
+        shape(const [Offset(-7, -5), Offset(7, 0), Offset(-7, 5)]);
+        line(-8, 9, 1, 9);
+      case EnemyKind.trapper:
+        shape(const [Offset(0, -7), Offset(6, 4), Offset(-6, 4)], closed: true);
+        line(-8, 8, 8, 8);
+      case EnemyKind.swooper:
+        shape(const [Offset(-6, -4), Offset(0, 4), Offset(6, -4)]);
+        line(0, -8, 0, 1);
+      case EnemyKind.shell:
+        shape(const [
+          Offset(0, -7),
+          Offset(7, -4),
+          Offset(5, 3),
+          Offset(0, 7),
+          Offset(-5, 3),
+          Offset(-7, -4),
+        ], closed: true);
+        line(-3, 0, 3, 0);
+      case EnemyKind.roller:
+        final rim = Paint()
           ..color = _bodyColor
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
-      );
-      final cuePaint = Paint()
-        ..color = MacaronColors.cocoa
-        ..strokeWidth = 2
-        ..strokeCap = StrokeCap.round
-        ..style = PaintingStyle.stroke;
-      switch (kind) {
-        case EnemyKind.walker:
-          canvas.drawCircle(
-            center + const Offset(5, 0),
-            3,
-            Paint()..color = _bodyColor,
-          );
-          for (var i = -1; i <= 1; i++) {
-            canvas.drawLine(
-              center + Offset(-7, i * 4.0),
-              center + Offset(-3, i * 4.0),
-              cuePaint,
-            );
-          }
-        case EnemyKind.hopper:
-          final arc = Path()
-            ..moveTo(center.dx - 7, center.dy + 4)
-            ..quadraticBezierTo(
-              center.dx,
-              center.dy - 8,
-              center.dx + 7,
-              center.dy + 4,
-            );
-          canvas.drawPath(arc, cuePaint);
-          canvas.drawLine(
-            center + const Offset(-8, 7),
-            center + const Offset(8, 7),
-            cuePaint,
-          );
-        case EnemyKind.bruiser:
-          final arrow = Path()
-            ..moveTo(center.dx - 7, center.dy - 5)
-            ..lineTo(center.dx + 7, center.dy)
-            ..lineTo(center.dx - 7, center.dy + 5);
-          canvas.drawPath(arrow, cuePaint);
-          canvas.drawLine(
-            center + const Offset(-8, 9),
-            center + const Offset(1, 9),
-            cuePaint,
-          );
-        case EnemyKind.trapper:
-          final trap = Path()
-            ..moveTo(center.dx, center.dy - 7)
-            ..lineTo(center.dx + 6, center.dy + 4)
-            ..lineTo(center.dx - 6, center.dy + 4)
-            ..close();
-          canvas.drawPath(trap, cuePaint);
-          canvas.drawLine(
-            center + const Offset(-8, 8),
-            center + const Offset(8, 8),
-            cuePaint,
-          );
-        case EnemyKind.swooper:
-          final dive = Path()
-            ..moveTo(center.dx - 6, center.dy - 4)
-            ..lineTo(center.dx, center.dy + 4)
-            ..lineTo(center.dx + 6, center.dy - 4);
-          canvas.drawPath(dive, cuePaint);
-          canvas.drawLine(
-            center + const Offset(0, -8),
-            center + const Offset(0, 1),
-            cuePaint,
-          );
-        case EnemyKind.shell:
-          final shield = Path()
-            ..moveTo(center.dx, center.dy - 7)
-            ..lineTo(center.dx + 7, center.dy - 4)
-            ..lineTo(center.dx + 5, center.dy + 3)
-            ..lineTo(center.dx, center.dy + 7)
-            ..lineTo(center.dx - 5, center.dy + 3)
-            ..lineTo(center.dx - 7, center.dy - 4)
-            ..close();
-          canvas.drawPath(shield, cuePaint);
-          canvas.drawLine(
-            center + const Offset(-3, 0),
-            center + const Offset(3, 0),
-            cuePaint,
-          );
-        case EnemyKind.roller:
-          canvas.drawCircle(
-            center,
-            6,
-            Paint()
-              ..color = _bodyColor
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 2,
-          );
-          canvas.drawLine(
-            center + const Offset(-5, 0),
-            center + const Offset(5, 0),
-            cuePaint,
-          );
-          canvas.drawLine(
-            center + const Offset(0, -5),
-            center + const Offset(0, 5),
-            cuePaint,
-          );
-        case EnemyKind.popper:
-          canvas.drawCircle(center + const Offset(0, 2), 5, cuePaint);
-          canvas.drawLine(
-            center + const Offset(0, -8),
-            center + const Offset(0, -2),
-            cuePaint,
-          );
-      }
+          ..strokeWidth = 2;
+        canvas.drawCircle(Offset.zero, 6, rim);
+        line(-5, 0, 5, 0);
+        line(0, -5, 0, 5);
+      case EnemyKind.popper:
+        canvas.drawCircle(const Offset(0, 2), 5, pen);
+        line(0, -8, 0, -2);
     }
-    canvas.restore();
   }
 
   void _drawFace(Canvas canvas, Offset center, double eye) {
@@ -1922,7 +1919,7 @@ class EnemyDeathVisual extends PositionComponent {
     );
     canvas.translate(size.x / 2, size.y);
     canvas.scale(enemy.dir * (1 - p * 0.5), 1 - p * 0.5);
-    enemy._drawSilhouette(canvas);
+    enemy._drawAppearance(canvas);
     canvas.restore();
   }
 }
@@ -2218,27 +2215,20 @@ class GunPickup extends PositionComponent with _VisibleInWorld {
       19,
       Paint()..color = Colors.white.withValues(alpha: 0.8),
     );
-    // AK-47：木托、金属机匣、长枪管、弧形弹匣。
-    final wood = Paint()..color = const Color(0xFF9A5B35);
-    final steel = Paint()..color = const Color(0xFF3F4048);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(3, 18 + y, 11, 7),
-        const Radius.circular(2),
-      ),
-      wood,
+    final center = Offset(size.x / 2, size.y / 2 + y);
+    if (TreatArt.draw(canvas, Treat.wand, center, 41, phase: _bob)) return;
+    canvas.drawLine(
+      center.translate(-8, 11),
+      center.translate(5, -5),
+      Paint()
+        ..color = MacaronColors.rose
+        ..strokeWidth = 5
+        ..strokeCap = StrokeCap.round,
     );
-    canvas.drawRect(Rect.fromLTWH(13, 17 + y, 14, 6), steel);
-    canvas.drawRect(Rect.fromLTWH(26, 18 + y, 14, 3), steel);
-    canvas.drawRect(Rect.fromLTWH(24, 21 + y, 9, 3), wood);
-    canvas.drawPath(
-      Path()
-        ..moveTo(18, 23 + y)
-        ..lineTo(23, 23 + y)
-        ..lineTo(25, 33 + y)
-        ..lineTo(20, 33 + y)
-        ..close(),
-      Paint()..color = const Color(0xFF55565E),
+    canvas.drawCircle(
+      center.translate(5, -5),
+      8,
+      Paint()..color = MacaronColors.lemon,
     );
   }
 }
@@ -2267,6 +2257,15 @@ class PeaSeed extends PositionComponent with _VisibleInWorld {
       return;
     }
     final lift = math.sin(_bob) * 3;
+    if (TreatArt.draw(
+      canvas,
+      Treat.seed,
+      Offset(size.x / 2, size.y / 2 + lift),
+      40,
+      phase: _bob,
+    )) {
+      return;
+    }
     canvas.drawCircle(
       Offset(size.x / 2, size.y / 2 + lift),
       19,
@@ -2331,6 +2330,15 @@ class VehiclePickup extends PositionComponent with _VisibleInWorld {
       return;
     }
     final y = math.sin(_bob) * 2;
+    if (TreatArt.draw(
+      canvas,
+      Treat.car,
+      Offset(size.x / 2, size.y / 2 + y),
+      48,
+      phase: _bob,
+    )) {
+      return;
+    }
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromLTWH(5, 14 + y, 38, 15),
@@ -2420,6 +2428,12 @@ class BonusPickup extends PositionComponent with _VisibleInWorld {
     }
     final y = math.sin(_bob) * 3;
     final c = Offset(size.x / 2, size.y / 2 + y);
+    final icon = switch (kind) {
+      BonusKind.superman => Treat.cape,
+      BonusKind.plane => Treat.plane,
+      BonusKind.gum => Treat.gum,
+    };
+    if (TreatArt.draw(canvas, icon, c, 45, phase: _bob)) return;
     canvas.drawCircle(
       c,
       20,
@@ -2439,30 +2453,7 @@ class BonusPickup extends PositionComponent with _VisibleInWorld {
         final s = _labelPainter('S', 15, const Color(0xFFFFE066));
         s.paint(canvas, Offset(c.dx - s.width / 2, c.dy - s.height / 2 + 1));
       case BonusKind.plane:
-        canvas.drawPath(
-          Path()
-            ..moveTo(c.dx - 15, c.dy + 2)
-            ..lineTo(c.dx + 15, c.dy - 2)
-            ..lineTo(c.dx - 15, c.dy - 3)
-            ..close(),
-          Paint()..color = MacaronColors.sky,
-        );
-        canvas.drawPath(
-          Path()
-            ..moveTo(c.dx - 4, c.dy)
-            ..lineTo(c.dx - 12, c.dy + 12)
-            ..lineTo(c.dx + 2, c.dy + 1)
-            ..close(),
-          Paint()..color = const Color(0xFF6FB4E8),
-        );
-        canvas.drawPath(
-          Path()
-            ..moveTo(c.dx - 4, c.dy - 1)
-            ..lineTo(c.dx - 12, c.dy - 13)
-            ..lineTo(c.dx + 2, c.dy - 2)
-            ..close(),
-          Paint()..color = const Color(0xFF6FB4E8),
-        );
+        _drawPlane(canvas, c);
       case BonusKind.gum:
         canvas.drawCircle(
           c,
@@ -2480,6 +2471,33 @@ class BonusPickup extends PositionComponent with _VisibleInWorld {
           Offset(c.dx - s.width / 2 + 2, c.dy - s.height / 2 + 2),
         );
     }
+  }
+
+  void _drawPlane(Canvas canvas, Offset c) {
+    canvas.drawPath(
+      Path()
+        ..moveTo(c.dx - 15, c.dy + 2)
+        ..lineTo(c.dx + 15, c.dy - 2)
+        ..lineTo(c.dx - 15, c.dy - 3)
+        ..close(),
+      Paint()..color = MacaronColors.sky,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(c.dx - 4, c.dy)
+        ..lineTo(c.dx - 12, c.dy + 12)
+        ..lineTo(c.dx + 2, c.dy + 1)
+        ..close(),
+      Paint()..color = const Color(0xFF6FB4E8),
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(c.dx - 4, c.dy - 1)
+        ..lineTo(c.dx - 12, c.dy - 13)
+        ..lineTo(c.dx + 2, c.dy - 2)
+        ..close(),
+      Paint()..color = const Color(0xFF6FB4E8),
+    );
   }
 }
 
@@ -2859,6 +2877,23 @@ class MacaronBoss extends PositionComponent {
     canvas.save();
     canvas.translate(size.x / 2, size.y);
     canvas.scale((dir >= 0 ? 1.0 : -1.0) * squash, 1 / squash);
+    if (GuardianArt.ready) {
+      GuardianArt.guardian(
+        canvas,
+        SongWorldTheme.forWorld(worldIndex),
+        clock: _wobble,
+        enraged: enraged,
+        flash: (_flash / .35).clamp(0.0, 1.0) * .8,
+        warning: _warningTimer > 0,
+      );
+    } else {
+      _drawFallback(canvas);
+    }
+    _drawAttack(canvas);
+    canvas.restore();
+  }
+
+  void _drawFallback(Canvas canvas) {
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromCenter(
@@ -2902,6 +2937,9 @@ class MacaronBoss extends PositionComponent {
       10,
       Paint()..color = enraged ? const Color(0xFFFF5252) : MacaronColors.lemon,
     );
+  }
+
+  void _drawAttack(Canvas canvas) {
     if (isRushing) {
       final trailPaint = Paint()
         ..color = Colors.white.withValues(alpha: 0.75)
@@ -2933,47 +2971,7 @@ class MacaronBoss extends PositionComponent {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2,
       );
-      final cuePaint = Paint()
-        ..color = MacaronColors.cocoa
-        ..strokeWidth = 2.5
-        ..strokeCap = StrokeCap.round
-        ..style = PaintingStyle.stroke;
-      switch (attackPattern) {
-        case BossAttackPattern.slam:
-          _drawSlamCue(canvas, center, cuePaint);
-        case BossAttackPattern.rush:
-          _drawRushCue(canvas, center, cuePaint);
-        case BossAttackPattern.volley:
-          _drawVolleyCue(canvas, center, cuePaint, 3);
-        case BossAttackPattern.pounce:
-          final arc = Path()
-            ..moveTo(center.dx - 8, center.dy + 4)
-            ..quadraticBezierTo(
-              center.dx,
-              center.dy - 10,
-              center.dx + 8,
-              center.dy + 4,
-            );
-          canvas.drawPath(arc, cuePaint);
-          canvas.drawCircle(center + const Offset(0, 6), 2, cuePaint);
-        case BossAttackPattern.trap:
-          _drawTrapCue(canvas, center, cuePaint);
-        case BossAttackPattern.doubleRush:
-          _drawRushCue(canvas, center, cuePaint);
-          canvas.drawLine(
-            center + const Offset(-8, 10),
-            center + const Offset(8, 10),
-            cuePaint,
-          );
-        case BossAttackPattern.slamVolley:
-          _drawSlamCue(canvas, center + const Offset(-9, 0), cuePaint);
-          _drawVolleyCue(canvas, center + const Offset(9, 0), cuePaint, 3);
-        case BossAttackPattern.trapVolley:
-          _drawTrapCue(canvas, center + const Offset(-9, 0), cuePaint);
-          _drawVolleyCue(canvas, center + const Offset(9, 0), cuePaint, 2);
-        case BossAttackPattern.longVolley:
-          _drawVolleyCue(canvas, center, cuePaint, 5);
-      }
+      _drawPattern(canvas, center);
     }
     for (var i = 0; i < maxHp; i++) {
       canvas.drawCircle(
@@ -2985,7 +2983,50 @@ class MacaronBoss extends PositionComponent {
               : Colors.white.withValues(alpha: 0.35),
       );
     }
-    canvas.restore();
+  }
+
+  void _drawPattern(Canvas canvas, Offset center) {
+    final cuePaint = Paint()
+      ..color = MacaronColors.cocoa
+      ..strokeWidth = 2.5
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    switch (attackPattern) {
+      case BossAttackPattern.slam:
+        _drawSlamCue(canvas, center, cuePaint);
+      case BossAttackPattern.rush:
+        _drawRushCue(canvas, center, cuePaint);
+      case BossAttackPattern.volley:
+        _drawVolleyCue(canvas, center, cuePaint, 3);
+      case BossAttackPattern.pounce:
+        final arc = Path()
+          ..moveTo(center.dx - 8, center.dy + 4)
+          ..quadraticBezierTo(
+            center.dx,
+            center.dy - 10,
+            center.dx + 8,
+            center.dy + 4,
+          );
+        canvas.drawPath(arc, cuePaint);
+        canvas.drawCircle(center + const Offset(0, 6), 2, cuePaint);
+      case BossAttackPattern.trap:
+        _drawTrapCue(canvas, center, cuePaint);
+      case BossAttackPattern.doubleRush:
+        _drawRushCue(canvas, center, cuePaint);
+        canvas.drawLine(
+          center + const Offset(-8, 10),
+          center + const Offset(8, 10),
+          cuePaint,
+        );
+      case BossAttackPattern.slamVolley:
+        _drawSlamCue(canvas, center + const Offset(-9, 0), cuePaint);
+        _drawVolleyCue(canvas, center + const Offset(9, 0), cuePaint, 3);
+      case BossAttackPattern.trapVolley:
+        _drawTrapCue(canvas, center + const Offset(-9, 0), cuePaint);
+        _drawVolleyCue(canvas, center + const Offset(9, 0), cuePaint, 2);
+      case BossAttackPattern.longVolley:
+        _drawVolleyCue(canvas, center, cuePaint, 5);
+    }
   }
 
   void _drawSlamCue(Canvas canvas, Offset center, Paint paint) {
@@ -3228,78 +3269,145 @@ class StagePlatform extends PositionComponent {
       paint(canvas, size.toSize());
       return;
     }
-    final body = switch (kind) {
-      StagePlatformKind.oneWay => MacaronColors.sky,
-      StagePlatformKind.crumble => MacaronColors.lemon,
-      StagePlatformKind.mover => MacaronColors.lilac,
-      StagePlatformKind.verticalMover => MacaronColors.mint,
-      StagePlatformKind.coastCart => MacaronColors.lemon,
-    };
-    final slab = Rect.fromLTWH(0, 0, size.x, size.y);
+    if (!solid) {
+      final slab = RRect.fromRectAndRadius(
+        Offset.zero & size.toSize(),
+        const Radius.circular(7),
+      );
+      canvas.drawRRect(slab, Paint()..color = _flavor.$1.withValues(alpha: .4));
+      return;
+    }
+    canvas.drawPicture(_surface ??= _recordSurface());
+    if (kind == StagePlatformKind.crumble) {
+      _drawCracks(canvas);
+    } else if (kind != StagePlatformKind.oneWay) {
+      _drawDirection(canvas);
+    }
+  }
+
+  // 同一种机关在六个世界中保留同一种配色。只录制静态糖壳，裂纹与方向随物理状态绘制。
+  Picture? _surface;
+  (Color, Color) get _flavor => switch (kind) {
+    StagePlatformKind.oneWay => (MacaronColors.sky, const Color(0xff43628b)),
+    StagePlatformKind.mover => (MacaronColors.lilac, const Color(0xff774d99)),
+    StagePlatformKind.verticalMover => (
+      MacaronColors.mint,
+      const Color(0xff206a70),
+    ),
+    StagePlatformKind.crumble || StagePlatformKind.coastCart => (
+      MacaronColors.lemon,
+      const Color(0xffae5630),
+    ),
+  };
+
+  Picture _recordSurface() {
+    final recorder = PictureRecorder();
+    final canvas = Canvas(recorder);
+    final (shell, rim) = _flavor;
+    final slab = Offset.zero & size.toSize();
+    final body = RRect.fromRectAndRadius(slab, const Radius.circular(7));
+    final paint = Paint();
     canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        slab.shift(const Offset(0, 3)),
-        const Radius.circular(6),
-      ),
-      Paint()..color = Colors.black.withValues(alpha: 0.16),
+      body.shift(const Offset(0, 2.4)),
+      paint..color = const Color(0x6645273d),
     );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(slab, const Radius.circular(6)),
-      Paint()..color = body.withValues(alpha: solid ? 0.95 : 0.45),
+    canvas.drawRRect(body, paint..color = rim);
+    final glaze = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [Colors.white, shell, rim, rim, shell, rim],
+      stops: const [0, .21, .39, .66, .74, 1],
+    ).createShader(slab);
+    canvas.drawRRect(body.deflate(1), paint..shader = glaze);
+    paint.shader = null;
+    glaze.dispose();
+    canvas.drawRect(
+      Rect.fromLTWH(6, 1, size.x - 12, 1.6),
+      paint..color = const Color(0xfffff8dd),
     );
+    _decorateSurface(canvas, paint, rim);
+    return recorder.endRecording();
+  }
+
+  void _decorateSurface(Canvas canvas, Paint paint, Color rim) {
+    const butter = Color(0xffffe4a9);
     if (kind == StagePlatformKind.oneWay) {
-      final dash = Paint()
-        ..color = Colors.white
-        ..strokeWidth = 2
-        ..strokeCap = StrokeCap.round;
-      for (var x = 8.0; x < size.x - 4; x += 14) {
-        canvas.drawLine(Offset(x, 4), Offset(x + 7, 4), dash);
+      for (var x = 16.0; x <= size.x - 16; x += 16) {
+        if (x % 48 == 0) {
+          canvas.save();
+          canvas.translate(x, 8);
+          canvas.rotate(math.pi / 4);
+          canvas.drawRect(
+            const Rect.fromLTWH(-2.8, -2.8, 5.6, 5.6),
+            paint..color = butter,
+          );
+          canvas.restore();
+        } else {
+          canvas.drawRRect(
+            RRect.fromLTRBR(x - 5, 7.1, x + 5, 8.9, const Radius.circular(1)),
+            paint..color = const Color(0xfffffaf1),
+          );
+        }
       }
-    } else if (kind == StagePlatformKind.crumble) {
-      final crack = Paint()
-        ..color = MacaronColors.cocoa.withValues(
-          alpha: 0.55 + crumbleRatio * 0.4,
-        )
-        ..strokeWidth = 1.4;
-      final sag = crumbleRatio * 4;
-      canvas.drawLine(
-        Offset(size.x * 0.3, 3),
-        Offset(size.x * 0.55, 12 + sag),
-        crack,
-      );
-      canvas.drawLine(
-        Offset(size.x * 0.55, 12 + sag),
-        Offset(size.x * 0.8, 2),
-        crack,
-      );
-    } else if (kind == StagePlatformKind.mover) {
-      final dir = math.cos(_phase * 1.3) >= 0 ? 1.0 : -1.0;
-      final arrow = Path()
-        ..moveTo(size.x / 2 - dir * 8, 3)
-        ..lineTo(size.x / 2 + dir * 8, 8)
-        ..lineTo(size.x / 2 - dir * 8, 13);
-      canvas.drawPath(
-        arrow,
-        Paint()
-          ..color = Colors.white
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..strokeJoin = StrokeJoin.round,
-      );
-    } else {
-      final dir = math.cos(_phase * 1.3) >= 0 ? 1.0 : -1.0;
-      final arrow = Path()
-        ..moveTo(size.x / 2 - 7, size.y / 2 + dir * 5)
-        ..lineTo(size.x / 2, size.y / 2 - dir * 5)
-        ..lineTo(size.x / 2 + 7, size.y / 2 + dir * 5);
-      canvas.drawPath(
-        arrow,
-        Paint()
-          ..color = Colors.white
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..strokeJoin = StrokeJoin.round,
+    }
+    for (final x in [6.5, size.x - 6.5]) {
+      final center = Offset(x, 8);
+      canvas.drawCircle(center, 4.6, paint..color = rim);
+      canvas.drawCircle(center, 3.6, paint..color = const Color(0xffcc8456));
+      canvas.drawCircle(center - const Offset(0, .6), 3, paint..color = butter);
+      canvas.drawCircle(
+        center - const Offset(1, 1.7),
+        1.3,
+        paint..color = Colors.white,
       );
     }
+  }
+
+  void _drawCracks(Canvas canvas) {
+    final x = size.x / 2;
+    final gap = 4 + 3 * crumbleRatio;
+    final crack = Path()
+      ..moveTo(x - gap, 1)
+      ..lineTo(x + gap * .4, 7)
+      ..lineTo(x - gap * .6, 9)
+      ..lineTo(x + gap, size.y - 1);
+    final ink = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = 1.5 + crumbleRatio * 2;
+    canvas.drawPath(crack, ink..color = MacaronColors.cocoa);
+    canvas.drawPath(
+      crack,
+      ink
+        ..color = const Color(0xffffdc82)
+        ..strokeWidth = .8,
+    );
+  }
+
+  void _drawDirection(Canvas canvas) {
+    final forward = math.cos(_phase * 1.3) >= 0;
+    final horizontal = kind != StagePlatformKind.verticalMover;
+    final arrow = Path()
+      ..moveTo(-3, -4.5)
+      ..lineTo(2, 0)
+      ..lineTo(-3, 4.5);
+    final paint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeJoin = StrokeJoin.round;
+    canvas.save();
+    canvas.translate(size.x / 2, size.y / 2);
+    if (!horizontal) canvas.rotate(math.pi / 2);
+    if (!forward && kind != StagePlatformKind.coastCart) canvas.scale(-1, 1);
+    canvas.drawPath(arrow, paint);
+    canvas.restore();
+  }
+
+  @override
+  void onRemove() {
+    _surface?.dispose();
+    _surface = null;
+    super.onRemove();
   }
 }

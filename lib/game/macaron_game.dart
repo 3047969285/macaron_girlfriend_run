@@ -55,12 +55,17 @@ import 'package:macaron_girlfriend_run/game/render/shadow_bubble_art.dart';
 import 'package:macaron_girlfriend_run/data/lyric_world.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 
+import 'dart:async';
 import 'dart:math' as math;
+import 'package:macaron_girlfriend_run/game/render/guardian_art.dart';
 
 import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:macaron_girlfriend_run/data/audio_service.dart';
+import 'package:macaron_girlfriend_run/data/audio_cues.dart';
+import 'package:macaron_girlfriend_run/game/effects/star_effects.dart';
+import 'package:macaron_girlfriend_run/game/render/letter_bird.dart';
 import 'package:macaron_girlfriend_run/data/dawn_alarm_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_tide_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_sun_course.dart';
@@ -273,6 +278,15 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   bool _caughtVeilWind = false;
   bool _finished = false;
   int collected = 0;
+  late final int photoTarget = LyricWorld.snapshotTarget(levelIndex);
+  bool get photoDeveloped =>
+      levelIndex < GameConstants.depthLevelIndex && collected >= photoTarget;
+  late final _backdrop = world.children.whereType<WorldBackdrop>().first;
+  late final phrase = MemoryPhrase(
+    reply: songTheme == SongWorldTheme.lost
+        ? SaveService.instance.firstPhrase
+        : null,
+  );
   late final songTheme = SongWorldTheme.forWorld(worldIndex);
   double _songMagnetTimer = 0;
   int get songRewardProgress => collected % SongWorldTheme.rewardInterval;
@@ -361,6 +375,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   @override
   Future<void> onLoad() async {
     await super.onLoad();
+    unawaited(GuardianArt.preloadForWorld(worldIndex));
     level = LevelCatalog.load(worldIndex, levelIndex);
     lives = GameConstants.startingLivesFor(
       level.difficulty,
@@ -368,6 +383,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       enemyCount: level.rows.join().split(RegExp('[AEGRTLYJ]')).length - 1,
     );
     _buildLevel();
+    fx.playerCenter = () => _playerHitbox().center;
+    if (levelIndex < GameConstants.depthLevelIndex) {
+      world.add(LetterBird(player, phrase, songTheme));
+    }
     timeLeft = GameConstants.timeLimitFor(
       level.difficulty,
       mapWidth: level.width,
@@ -1659,10 +1678,17 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     if (skillToCast == HeroSkill.airHop && !player.onGround && _airHopUsed) {
       return;
     }
+    final origin = _playerHitbox().center;
     final started = _castSkill(skillToCast);
     if (!started) {
       return;
     }
+    fx.stars.cast(
+      skillToCast,
+      origin,
+      _playerHitbox().center,
+      player.facingRight,
+    );
     _skillCooldowns[skillToCast] = GameConstants.skillCooldownFor(
       skillToCast,
       level.difficulty,
@@ -1780,26 +1806,16 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     if (!_pounding && !player.pounding) {
       return;
     }
+    fx.stars.burst(
+      SparkEvent.impact,
+      player.position.toOffset(),
+      const Color(0xffffaf34),
+    );
     _pounding = false;
     player.pounding = false;
     player.velocity.y =
         GameConstants.playerJumpVelocityFor(level.difficulty) * 0.42;
-    final alarm = _dawnAlarm;
-    if (alarm != null && alarm.wakeAt(player.position)) {
-      final bridge = StagePlatform(
-        position: Vector2(
-          DawnAlarmCourse.crossingStart * GameConstants.tileSize,
-          alarm.y,
-        ),
-        tiles: DawnAlarmCourse.crossingTiles,
-        kind: StagePlatformKind.oneWay,
-        underlay: DawnAlarmArt.bridge,
-      );
-      stagePlatforms.add(bridge);
-      world.add(bridge);
-      fx.powerUp(alarm.position - Vector2(0, 60));
-      AudioService.instance.powerUp();
-    }
+    _wakeDawnBridge();
     var hit = false;
     for (final enemy in List<SoftEnemy>.from(enemies)) {
       if (enemy.dead) {
@@ -1838,6 +1854,25 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     if (hit) {
       player.invincibleTimer = math.max(player.invincibleTimer, 0.28);
       _triggerShake(2);
+    }
+  }
+
+  void _wakeDawnBridge() {
+    final alarm = _dawnAlarm;
+    if (alarm != null && alarm.wakeAt(player.position)) {
+      final bridge = StagePlatform(
+        position: Vector2(
+          DawnAlarmCourse.crossingStart * GameConstants.tileSize,
+          alarm.y,
+        ),
+        tiles: DawnAlarmCourse.crossingTiles,
+        kind: StagePlatformKind.oneWay,
+        underlay: DawnAlarmArt.bridge,
+      );
+      stagePlatforms.add(bridge);
+      world.add(bridge);
+      fx.powerUp(alarm.position - Vector2(0, 60));
+      AudioService.instance.powerUp();
     }
   }
 
@@ -3661,7 +3696,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     b.hit();
     _spawnFromBlock(b);
     fx.blockBump(Vector2(b.position.x + 24, b.position.y));
-    AudioService.instance.coin();
+    AudioService.instance.surprise();
   }
 
   void _spawnFromBlock(QuestionBlock b) {
@@ -3780,7 +3815,25 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         collected++;
         player.coins++;
         score += GameConstants.coinScore;
-        AudioService.instance.coin();
+        final note = levelIndex < GameConstants.depthLevelIndex
+            ? phrase.pickup(airborne: !player.onGround)
+            : null;
+        AudioService.instance.collectNote(note ?? AudioCue.coin);
+        if (levelIndex < GameConstants.depthLevelIndex &&
+            collected <= photoTarget) {
+          _backdrop.develop(collected / photoTarget);
+        }
+        if (collected == photoTarget && photoDeveloped) {
+          final photo = LyricWorld.snapshotIndex(worldIndex, levelIndex);
+          fx.stars.burst(SparkEvent.phrase, box.center, songTheme.light);
+          if (note == null) AudioService.instance.surprise();
+          fx.heroCallout(
+            LyricWorld.snapshots[photo],
+            player.position + Vector2(-28, -player.hitHeight - 24),
+          );
+        } else if (note != null && phrase.pattern != null) {
+          fx.stars.burst(SparkEvent.phrase, box.center, songTheme.light);
+        }
         fx.coinSparkle(coin.position.clone());
         if (songRewardProgress == 0) {
           _applySongReward();
@@ -4120,7 +4173,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.onGround = false;
         player.jumpBufferTimer = 0;
         _springLock = 0.22;
-        AudioService.instance.jump();
+        AudioService.instance.spring();
         fx.springPop(Vector2(s.position.x + 24, s.position.y));
         break;
       }
@@ -4147,7 +4200,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           lives++;
           _notifyHud();
         }
-        AudioService.instance.powerUp();
+        AudioService.instance.checkpoint();
         fx.powerUp(k.position.clone());
       }
     }
@@ -4208,6 +4261,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     }
     kills++;
     score += 1200;
+    fx.stars.burst(
+      SparkEvent.finale,
+      boss.position.toOffset().translate(0, -38),
+      songTheme.light,
+    );
     boss.removeFromParent();
     for (var i = 0; i < 6; i++) {
       final coin = MacaronCoin(
@@ -4358,7 +4416,16 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     final baseScore =
         GameConstants.enemyScore * (enemy.kind == EnemyKind.bruiser ? 2 : 1);
     kills++;
-    AudioService.instance.killSting();
+    if (comboCount == 1) {
+      AudioService.instance.killSting();
+    } else if (comboCount == 2 || comboCount == 4) {
+      AudioService.instance.combo();
+      fx.stars.burst(
+        SparkEvent.combo,
+        enemy.position.toOffset().translate(0, -20),
+        const Color(0xffff598a),
+      );
+    }
     score += baseScore + comboBonus;
     if (comboCount > 1 && comboCount > previousCombo) {
       fx.heroCallout('连击 x$comboCount +$comboBonus', enemy.position);

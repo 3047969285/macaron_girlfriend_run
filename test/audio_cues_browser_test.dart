@@ -11,10 +11,15 @@ import 'package:macaron_girlfriend_run/data/audio_cues_web.dart';
 import 'package:macaron_girlfriend_run/data/synth_wav.dart';
 import 'package:web/web.dart' as web;
 
-void main() {
-  const hz = 44100;
-  web.OfflineAudioContext graph() => web.OfflineAudioContext(1.toJS, 4096, hz);
+const hz = 44100;
+web.OfflineAudioContext graph() => web.OfflineAudioContext(1.toJS, 4096, hz);
 
+void main() {
+  group('低延迟', _startup);
+  group('加载与解码', _decoding);
+}
+
+void _startup() {
   test('真实音频图：原片卡住时，道具和主题仍在首批采样点发声', () async {
     final context = graph();
     final assets = Completer<ByteData>();
@@ -41,6 +46,34 @@ void main() {
     await warming.timeout(const Duration(seconds: 2));
   });
 
+  test('新增的短音和三音回声能在浏览器渲染出非静音采样', () async {
+    for (final cue in [
+      AudioCue.spring,
+      AudioCue.shutter,
+      AudioCue.surprise,
+      AudioCue.combo,
+      AudioCue.postcardDo,
+      AudioCue.postcardMi,
+      AudioCue.postcardSol,
+    ]) {
+      final context = graph();
+      final bank = createOfflineCueBank(
+        context,
+        loadAsset: (_) async => throw StateError('unavailable'),
+      )..setVolumes(.7, .6);
+      await bank.warm();
+      expect(bank.play(cue), isTrue, reason: cue.name);
+      final rendered = await context.startRendering().toDart;
+      expect(
+        rendered.getChannelData(0).toDart.take(900).any((s) => s.abs() > .02),
+        isTrue,
+        reason: cue.name,
+      );
+    }
+  });
+}
+
+void _decoding() {
   test('真实解码：载入原片后保留指定起播时刻', () async {
     final context = graph();
     final clip = SynthWav.build([

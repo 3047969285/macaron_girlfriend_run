@@ -11,9 +11,47 @@ class LyricChapter {
 class LyricWorld {
   LyricWorld._();
 
+  /// 选关时给出线索，过完这一曲才揭晓照片上的一处细节。
+  static const memories = [
+    (clue: '盒里有六颗马卡龙，合照上却少了一个人。', ending: '那天雨好大，你把伞全偏向了我。'),
+    (clue: '白围巾被风卷走了。城门那边，有人在等我。', ending: '走过三关才看清，你也在朝我跑。'),
+    (clue: '末班车快到了，我们却隔着一面玻璃。', ending: '车开走了，玻璃上的雾里还留着半颗心。'),
+    (clue: '在花架下练了好久，见到你又忘了。', ending: '你抱住我时，我才听见你也心跳得好快。'),
+    (clue: '天快亮了，窗边那张合照怎么越来越淡？', ending: '照片背面写着，天黑后，去老街买两杯热奶茶。'),
+    (clue: '街灯一盏盏熄了，便利店还为谁亮着？', ending: '你把白围巾分给我一半。咔嚓，这次谁都没走。'),
+  ];
+
+  /// 每一章留一张照片，同章任选一关达标即可。额外挑战不计入相册。
+  static const snapshots = [
+    '雨这么大，还逛吗？',
+    '伞给你，我跑得快。',
+    '原来你也淋湿了。',
+    '把围巾系紧。',
+    '过了这道关，就快到了。',
+    '别跑，我也在往你那边走。',
+    '末班车来了。',
+    '你先走吧，我再等等。',
+    '玻璃上那半颗心，是你画的？',
+    '我有句话想说。',
+    '等一下，我又忘词了。',
+    '你先抱住了我。',
+    '又陪我熬到天亮。',
+    '那条花裙子还在。',
+    '照片背面有你的字。',
+    '老地方，两杯热的。',
+    '再陪我走一盏灯吧。',
+    '这次换我给你撑伞。',
+  ];
+  static const targets = [3, 5, 8];
+
+  static int snapshotIndex(int world, int level) =>
+      SongProfile.songIndexOf(world) * targets.length + _chapterIndex(level);
+
+  static int snapshotTarget(int level) => targets[_chapterIndex(level)];
+
   static const chapters = <List<LyricChapter>>[
     [
-      LyricChapter('往日街角', LyricLandmark.street),
+      LyricChapter('一把黄伞', LyricLandmark.street),
       LyricChapter('风中的约定', LyricLandmark.street),
       LyricChapter('回首那一天', LyricLandmark.mirror),
     ],

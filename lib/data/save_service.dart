@@ -1,35 +1,50 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/shop_catalog.dart';
+import 'package:macaron_girlfriend_run/data/lyric_world.dart';
+import 'package:macaron_girlfriend_run/data/song_profile.dart';
+
+/// 不同篇章独立保存进度。切换到相册篇后，旧客户端也不能覆盖新进度。
+enum SaveSlot {
+  classic(''),
+  album('album.v1.');
+
+  const SaveSlot(this.prefix);
+  final String prefix;
+}
 
 /// 本地进度与设置存档
 class SaveService {
   SaveService._();
   static final SaveService instance = SaveService._();
 
-  static const _keyUnlocked = 'unlocked_level';
-  static const _keyStars = 'stars_map';
-  static const _keyBestScore = 'best_score_map';
+  SaveSlot _slot = SaveSlot.classic;
+  String _progress(String name) => '${_slot.prefix}$name';
+
+  String get _keyUnlocked => _progress('unlocked_level');
+  String get _keyStars => _progress('stars_map');
+  String get _keyBestScore => _progress('best_score_map');
   static const _keyFpsMode = 'fps_mode';
   static const _keyRole = 'player_role_v2';
   static const _keySound = 'sound_on';
   static const _keyMusic = 'music_on';
   static const _keyHaptic = 'haptic_on';
-  static const _keyTutorial = 'tutorial_done';
-  static const _keyTotalCoins = 'total_coins';
-  static const _keyTotalScore = 'total_score';
-  static const _keyClears = 'clear_count';
-  static const _keyEnemyKills = 'enemy_kills';
-  static const _keyBossClears = 'boss_clears';
-  static const _keyWallet = 'wallet_coins';
-  static const _keyOwnedCosmetics = 'owned_cosmetics';
-  static const _keyEquippedCosmetic = 'equipped_cosmetic';
+  String get _keyTutorial => _progress('tutorial_done');
+  String get _keyTotalCoins => _progress('total_coins');
+  String get _keyTotalScore => _progress('total_score');
+  String get _keyClears => _progress('clear_count');
+  String get _keyEnemyKills => _progress('enemy_kills');
+  String get _keyBossClears => _progress('boss_clears');
+  String get _keyWallet => _progress('wallet_coins');
+  String get _keyOwnedCosmetics => _progress('owned_cosmetics');
+  String get _keyEquippedCosmetic => _progress('equipped_cosmetic');
   static const _keySoundVol = 'sound_volume';
   static const _keyMusicVol = 'music_volume';
-  static const _keySeenAchievements = 'seen_achievements';
-  static const _keyLastWorld = 'last_world';
-  static const _keyLastLevel = 'last_level';
-  static const _keyAllClearSeen = 'all_clear_seen';
+  String get _keySeenAchievements => _progress('seen_achievements');
+  String get _keyLastWorld => _progress('last_world');
+  String get _keyLastLevel => _progress('last_level');
+  String get _keyFirstPhrase => _progress('story.first_phrase.v1');
+  String get _keyAllClearSeen => _progress('all_clear_seen');
   static const _keyControlScale = 'control_scale';
 
   SharedPreferences? _prefs;
@@ -43,16 +58,20 @@ class SaveService {
       await _prefs?.setString(_keySongWorldPostcard, phrase) ?? false;
 
   Duration? songPosition(int song) {
-    final millis = _prefs?.getInt('song_position_$song');
+    final millis = _prefs?.getInt(_progress('song_position_$song'));
     return millis == null || millis < 0 ? null : Duration(milliseconds: millis);
   }
 
   Future<void> setSongPosition(int song, Duration position) async {
-    await _prefs?.setInt('song_position_$song', position.inMilliseconds);
+    await _prefs?.setInt(
+      _progress('song_position_$song'),
+      position.inMilliseconds,
+    );
   }
 
-  Future<void> init() async {
+  Future<void> init({SaveSlot slot = SaveSlot.classic}) async {
     _prefs = await SharedPreferences.getInstance();
+    _slot = slot;
     if (_prefs?.containsKey(_keyWallet) != true) {
       await _prefs?.setInt(_keyWallet, totalCoins);
     }
@@ -205,7 +224,7 @@ class SaveService {
 
   /// 世界通关一次性糖果奖励
   Future<int> grantWorldClearBonus(int worldIndex) async {
-    final key = 'world_clear_bonus_$worldIndex';
+    final key = _progress('world_clear_bonus_$worldIndex');
     if (_prefs?.getBool(key) == true) {
       return 0;
     }
@@ -306,14 +325,52 @@ class SaveService {
     await _prefs?.setDouble(_keyControlScale, v.clamp(0.85, 1.25));
   }
 
+  // 三位分别记录收下前三颗糖时有没有起跳。全程在地面上也是有效旋律。
+  int? get firstPhrase {
+    final value = _prefs?.get(_keyFirstPhrase);
+    return value is int && value >= 0 && value < 8 ? value : null;
+  }
+
+  Future<void> rememberPhrase(int? pattern) async {
+    if (pattern == null || pattern < 0 || pattern > 7 || firstPhrase != null) {
+      return;
+    }
+    await _prefs?.setInt(_keyFirstPhrase, pattern);
+  }
+
+  String get _keySnapshots => _progress('snapshots');
+  int get _snapshots => _prefs?.getInt(_keySnapshots) ?? 0;
+
+  List<int> get snapshotIndices {
+    final bits = _snapshots;
+    return [
+      for (var i = 0; i < LyricWorld.snapshots.length; i++)
+        if (bits & (1 << i) != 0) i,
+    ];
+  }
+
+  bool hasSnapshot(int index) =>
+      index >= 0 &&
+      index < LyricWorld.snapshots.length &&
+      _snapshots & (1 << index) != 0;
+
+  Future<bool> keepSnapshot(int index) async {
+    if (index < 0 ||
+        index >= LyricWorld.snapshots.length ||
+        hasSnapshot(index)) {
+      return false;
+    }
+    return await _prefs?.setInt(_keySnapshots, _snapshots | (1 << index)) ??
+        false;
+  }
+
   bool get allClearCelebrated => _prefs?.getBool(_keyAllClearSeen) ?? false;
 
   Future<void> setAllClearCelebrated() async {
     await _prefs?.setBool(_keyAllClearSeen, true);
   }
 
-  bool get isAllLevelsCleared =>
-      unlockedGlobalIndex >= GameConstants.totalLevels;
+  bool get isAllLevelsCleared => unlockedGlobalIndex >= SongProfile.storyLevels;
 
   /// 清除进度保留音量与帧率设置
   Future<void> resetProgress() async {
@@ -332,8 +389,13 @@ class SaveService {
     await _prefs?.remove(_keyLastWorld);
     await _prefs?.remove(_keyLastLevel);
     await _prefs?.remove(_keyAllClearSeen);
+    await _prefs?.remove(_keyFirstPhrase);
+    await _prefs?.remove(_keySnapshots);
     for (var w = 0; w < GameConstants.worldCount; w++) {
-      await _prefs?.remove('world_clear_bonus_$w');
+      await _prefs?.remove(_progress('world_clear_bonus_$w'));
+    }
+    for (var song = 0; song < SongProfile.songs.length; song++) {
+      await _prefs?.remove(_progress('song_position_$song'));
     }
     await _prefs?.setBool(_keyTutorial, false);
     await _prefs?.setString(_keyOwnedCosmetics, ShopCatalog.defaultId);
@@ -401,16 +463,23 @@ class SaveService {
         progress: _hasTripleStar() ? 1 : 0,
         target: 1,
       ),
+      ..._collectionMilestones(),
+    ];
+  }
+
+  List<AchievementItem> _collectionMilestones() {
+    final owned = ownedCosmeticIds.length;
+    return [
       AchievementItem(
         title: '时尚达人',
         desc: '购买任意 1 件外观',
         icon: '👗',
-        progress: (ownedCosmeticIds.length > 1) ? 1 : 0,
+        progress: (owned > 1) ? 1 : 0,
         target: 1,
       ),
       AchievementItem(
         title: '蜜月终章',
-        desc: '解锁全部 99 关',
+        desc: '通关全部 ${SongProfile.storyLevels} 关',
         icon: '💍',
         progress: isAllLevelsCleared ? 1 : 0,
         target: 1,
@@ -433,7 +502,7 @@ class SaveService {
         title: '衣帽间达人',
         desc: '拥有至少 3 件外观',
         icon: '✨',
-        progress: ownedCosmeticIds.length.clamp(0, 3),
+        progress: owned.clamp(0, 3),
         target: 3,
       ),
     ];

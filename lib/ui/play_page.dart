@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:macaron_girlfriend_run/data/audio_service.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/level_names.dart';
+import 'package:macaron_girlfriend_run/data/lyric_world.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/data/synced_lyrics.dart';
@@ -366,42 +367,45 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     }
     _busy = true;
     if (widget.levelIndex == GameConstants.depthLevelIndex) {
-      // 歌曲深处不占 99 关进度：只记糖果和成绩统计。
-      await SaveService.instance.addRunStats(
-        coins: result.coins,
-        score: result.score,
-        kills: result.kills,
-        cleared: false,
-        bossCleared: false,
-      );
-      if (!mounted) {
-        return;
-      }
-      await showMacaronDialog<void>(
-        context: context,
-        landscape: true,
-        celebration: true,
-        title: '${List.filled(result.stars, '★').join()} 到底了',
-        body:
-            '${WorldCatalog.paletteOf(widget.worldIndex).displayName} · 歌曲深处\n'
-            '分数 ${result.score} · 糖果 ${result.coins}/${game.totalCoins}',
-        actions: [
-          MacaronDialogAction(
-            label: '选关',
-            primary: true,
-            onPressed: (ctx) {
-              Navigator.pop(ctx);
-              _goToLevelSelect();
-            },
-          ),
-        ],
-      );
+      await _finishDepth(result);
       return;
     }
     final global = SaveService.toGlobal(widget.worldIndex, widget.levelIndex);
+    final snapshot = await _saveLevelResult(result, global);
+    if (!mounted) return;
+    await _showFreshAchievements();
+    if (!mounted) return;
+
+    final ending =
+        LyricWorld.memories[SongProfile.songIndexOf(widget.worldIndex)].ending;
+    final storyFinished = global + 1 == SongProfile.storyLevels;
+    if (storyFinished && !SaveService.instance.allClearCelebrated) {
+      await _celebrateAlbum(result, snapshot + ending);
+    } else if (widget.levelIndex == GameConstants.levelsPerWorld - 1) {
+      await _celebrateWorld(result, global, snapshot + ending);
+    } else {
+      await _showLevelResult(result, global, snapshot);
+    }
+  }
+
+  Future<String> _saveLevelResult(LevelResult result, int global) async {
     await SaveService.instance.setStars(global, result.stars);
     await SaveService.instance.setBestScore(global, result.score);
     await SaveService.instance.unlockThrough(global + 1);
+    final photo = LyricWorld.snapshotIndex(
+      widget.worldIndex,
+      widget.levelIndex,
+    );
+    final newPhoto =
+        game.photoDeveloped && await SaveService.instance.keepSnapshot(photo);
+    final snapshot = newPhoto
+        ? '新照片 · ${LyricWorld.snapshots[photo]}\n'
+        : SaveService.instance.hasSnapshot(photo)
+        ? ''
+        : '单关收集 ${game.photoTarget} 个，能找回这一章的照片。\n';
+    if (widget.worldIndex == 0) {
+      await SaveService.instance.rememberPhrase(game.phrase.pattern);
+    }
     if (widget.levelIndex == GameConstants.levelsPerWorld - 1) {
       await SaveService.instance.grantWorldClearBonus(widget.worldIndex);
     }
@@ -412,87 +416,90 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       cleared: true,
       bossCleared: result.bossCleared,
     );
-    await _showFreshAchievements();
+    return snapshot;
+  }
+
+  Future<void> _finishDepth(LevelResult result) async {
+    // 歌曲深处不占主线进度：只记糖果和成绩统计。
+    await SaveService.instance.addRunStats(
+      coins: result.coins,
+      score: result.score,
+      kills: result.kills,
+      cleared: false,
+      bossCleared: false,
+    );
     if (!mounted) {
       return;
     }
+    await showMacaronDialog<void>(
+      context: context,
+      landscape: true,
+      celebration: true,
+      title: '${List.filled(result.stars, '★').join()} 到底了',
+      body:
+          '${WorldCatalog.paletteOf(widget.worldIndex).displayName} · 歌曲深处\n'
+          '分数 ${result.score} · 糖果 ${result.coins}/${game.totalCoins}',
+      actions: [_levelSelectAction()],
+    );
+  }
 
-    final isLast =
-        widget.worldIndex == GameConstants.worldCount - 1 &&
-        widget.levelIndex == GameConstants.levelsPerWorld - 1;
-
-    if (isLast && !SaveService.instance.allClearCelebrated) {
-      await SaveService.instance.setAllClearCelebrated();
-      if (!mounted) {
-        return;
-      }
-      await showMacaronDialog<void>(
-        context: context,
-        landscape: true,
-        celebration: true,
-        title: '💍 蜜月彩虹通关！',
-        body:
-            '你推开了全部 99 扇甜蜜大门\n'
-            '分数 ${result.score} · ${List.filled(result.stars, '★').join()}\n'
-            '去商店换一套纪念外观吧\n'
-            '全通成就已点亮，随时可以三星重刷～',
-        actions: [
-          MacaronDialogAction(
-            label: '回首页庆祝',
-            primary: true,
-            onPressed: (ctx) {
-              Navigator.pop(ctx);
-              Navigator.pop(context, true);
-            },
-          ),
-        ],
-      );
+  Future<void> _celebrateAlbum(LevelResult result, String ending) async {
+    await SaveService.instance.setAllClearCelebrated();
+    if (!mounted) {
       return;
     }
+    await showMacaronDialog<void>(
+      context: context,
+      landscape: true,
+      celebration: true,
+      title: '六首歌，终于重逢',
+      body:
+          '$ending\n'
+          '六首歌 · ${SongProfile.storyLevels} 关全部完成\n'
+          '分数 ${result.score} · ${List.filled(result.stars, '★').join()}\n'
+          '去商店换一套纪念外观吧\n'
+          '全通成就已点亮，随时可以三星重刷～',
+      actions: [
+        MacaronDialogAction(
+          label: '回首页庆祝',
+          primary: true,
+          onPressed: (ctx) {
+            Navigator.pop(ctx);
+            Navigator.pop(context, true);
+          },
+        ),
+      ],
+    );
+  }
 
-    if (widget.levelIndex == GameConstants.levelsPerWorld - 1) {
-      await showMacaronDialog<void>(
-        context: context,
-        landscape: true,
-        celebration: true,
-        title: '🌍 世界通关！',
-        body:
-            '${WorldCatalog.paletteOf(widget.worldIndex).displayName} 已收官\n'
-            '${List.filled(result.stars, '★').join()} · 分数 ${result.score}\n'
-            '世界通关糖果已进钱包\n'
-            '${game.starTips()}',
-        actions: [
-          MacaronDialogAction(
-            label: '选关',
-            onPressed: (ctx) {
-              Navigator.pop(ctx);
-              _goToLevelSelect();
-            },
-          ),
-          if (widget.worldIndex < SongProfile.songs.length - 1)
-            MacaronDialogAction(
-              label: '下一世界',
-              primary: true,
-              onPressed: (ctx) {
-                Navigator.pop(ctx);
-                final next = SaveService.fromGlobal(global + 1);
-                Navigator.pushReplacement(
-                  context,
-                  CupertinoPageRoute<void>(
-                    builder: (_) => PlayPage(
-                      worldIndex: next.$1,
-                      levelIndex: next.$2,
-                      origin: widget.origin,
-                    ),
-                  ),
-                );
-              },
-            ),
-        ],
-      );
-      return;
-    }
+  Future<void> _celebrateWorld(
+    LevelResult result,
+    int global,
+    String ending,
+  ) async {
+    await showMacaronDialog<void>(
+      context: context,
+      landscape: true,
+      celebration: true,
+      title: '🌍 世界通关！',
+      body:
+          '《${SongProfile.of(widget.worldIndex).title}》 · 合照 ${widget.worldIndex + 1}/${SongProfile.songs.length}\n'
+          '$ending\n'
+          '${List.filled(result.stars, '★').join()} · 分数 ${result.score}\n'
+          '世界通关糖果已进钱包\n'
+          '${game.starTips()}',
+      actions: [
+        _levelSelectAction(),
+        if (global + 1 < SongProfile.storyLevels) _nextAction(global, '下一世界'),
+      ],
+    );
+  }
 
+  Future<void> _showLevelResult(
+    LevelResult result,
+    int global,
+    String snapshot,
+  ) async {
     await showMacaronDialog<void>(
       context: context,
       landscape: true,
@@ -500,39 +507,48 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       title: '${List.filled(result.stars, '★').join()} 过关',
       body:
           '${LevelNames.of(widget.worldIndex, widget.levelIndex)}\n'
+          '$snapshot'
+          '${game.phrase.pattern == null
+              ? ""
+              : game.phrase.reply == null
+              ? "纸鸟带走了你的三个音。\n"
+              : "路灯唱出了你在《素颜》留下的三个音。\n"}'
           '分数 ${result.score}\n'
           '糖果 ${result.coins}/${game.totalCoins} · 踩怪 ${result.kills}\n'
           '剩余 ${result.timeLeft} 秒\n'
           '${game.starTips()}',
-      actions: [
-        MacaronDialogAction(
-          label: '选关',
-          onPressed: (ctx) {
-            Navigator.pop(ctx);
-            _goToLevelSelect();
-          },
-        ),
-        if (widget.levelIndex < GameConstants.levelsPerWorld - 1 ||
-            widget.worldIndex < SongProfile.songs.length - 1)
-          MacaronDialogAction(
-            label: '下一关',
-            primary: true,
-            onPressed: (ctx) {
-              Navigator.pop(ctx);
-              final next = SaveService.fromGlobal(global + 1);
-              Navigator.pushReplacement(
-                context,
-                CupertinoPageRoute<void>(
-                  builder: (_) => PlayPage(
-                    worldIndex: next.$1,
-                    levelIndex: next.$2,
-                    origin: widget.origin,
-                  ),
-                ),
-              );
-            },
+      actions: [_levelSelectAction(), _nextAction(global, '下一关')],
+    );
+  }
+
+  MacaronDialogAction _levelSelectAction() {
+    return MacaronDialogAction(
+      label: '选关',
+      onPressed: (ctx) {
+        Navigator.pop(ctx);
+        _goToLevelSelect();
+      },
+    );
+  }
+
+  MacaronDialogAction _nextAction(int global, String label) {
+    return MacaronDialogAction(
+      label: label,
+      primary: true,
+      onPressed: (ctx) {
+        Navigator.pop(ctx);
+        final next = SaveService.fromGlobal(global + 1);
+        Navigator.pushReplacement(
+          context,
+          CupertinoPageRoute<void>(
+            builder: (_) => PlayPage(
+              worldIndex: next.$1,
+              levelIndex: next.$2,
+              origin: widget.origin,
+            ),
           ),
-      ],
+        );
+      },
     );
   }
 

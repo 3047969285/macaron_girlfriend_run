@@ -15,6 +15,10 @@ enum AudioCue {
   dash(SynthWav.skillDash),
   shoot(SynthWav.shoot, voices: 2),
   enemy(SynthWav.enemySkill),
+  spring(SynthWav.spring),
+  shutter(SynthWav.shutter),
+  surprise(SynthWav.surprise),
+  combo(SynthWav.combo),
   postcardDo(null, pitchHz: 261.63),
   postcardRe(null, pitchHz: 293.66),
   postcardMi(null, pitchHz: 329.63),
@@ -57,6 +61,31 @@ enum AudioCue {
   final bool loop;
   final Duration offset;
   final Duration? length;
+}
+
+/// 用玩家自己的跳跃写三音暗号。最后一曲按拾取时机逐个回答，不启动延时播放器。
+class MemoryPhrase {
+  MemoryPhrase({this.reply});
+
+  final int? reply;
+  int _bits = 0;
+  int count = 0;
+  int? get pattern => count == _notes.length ? _bits : null;
+  static const _notes = [
+    [AudioCue.postcardDo, AudioCue.postcardRe],
+    [AudioCue.postcardMi, AudioCue.postcardSol],
+    [AudioCue.postcardSol, AudioCue.postcardLa],
+  ];
+
+  bool highAt(int index) => (_bits & (1 << index)) != 0;
+
+  AudioCue? pickup({required bool airborne}) {
+    if (count >= _notes.length) return null;
+    final bit = 1 << count;
+    final high = reply == null ? airborne : (reply! & bit) != 0;
+    if (high) _bits |= bit;
+    return _notes[count++][high ? 1 : 0];
+  }
 }
 
 /// play 只派发已就绪的声音。没有资源时不排队，避免切关后补响。

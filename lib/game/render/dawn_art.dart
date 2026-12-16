@@ -38,9 +38,9 @@ abstract final class DawnArt {
           Offset.zero,
           Offset(sunrise, 0),
           const [
-            Color(0xbf1b275e),
-            Color(0x99583f79),
-            Color(0x52dc7483),
+            Color(0x501b275e),
+            Color(0x34583f79),
+            Color(0x1adc7483),
             Color(0x00ffc182),
           ],
           const [0, .38, .69, 1],
@@ -53,7 +53,13 @@ abstract final class DawnArt {
       canvas.drawCircle(Offset(x, y), i % 4 == 0 ? 2.5 : 1.3, star);
       if (i % 4 == 0) canvas.drawOval(Rect.fromLTWH(x - 1, y - 6, 2, 12), star);
     }
+    _drawViaduct(canvas);
+    _drawStationClock(canvas);
+    _drawTickets(canvas);
+    canvas.restore();
+  }
 
+  static void _drawViaduct(Canvas canvas) {
     // 铸铁高架与站梯。铁轨在车轮下，透空的拱门让地面威胁和下蹲入口清晰可见。
     const car = LevelCatalog.dawnTrain;
     final lineY = 73 - car.rise * _tile;
@@ -107,7 +113,10 @@ abstract final class DawnArt {
       canvas.drawRect(const Rect.fromLTWH(-15, -23, 30, 5), iron);
       canvas.restore();
     }
+    lamp.shader?.dispose();
+  }
 
+  static void _drawStationClock(Canvas canvas) {
     // 站前时钟指向 5:20，转角同时标出上层追时和低廊取心，不遮住起跳点。
     canvas.save();
     canvas.translate(52 * _tile, -230);
@@ -152,8 +161,10 @@ abstract final class DawnArt {
     canvas.scale(1.5);
     canvas.drawPath(_heart, _berry);
     canvas.restore();
+  }
 
-    // 终点站两张相靠的车票。画面沿用原画里的钟楼、日出与远处的列车。
+  static void _drawTickets(Canvas canvas) {
+    // 终点站两张相靠的车票。呼应阳台上的两张合照。
     canvas.save();
     canvas.translate(203 * _tile, -118);
     for (final side in [-1.0, 1.0]) {
@@ -177,7 +188,6 @@ abstract final class DawnArt {
       }
       canvas.restore();
     }
-    canvas.restore();
     canvas.restore();
   }
 

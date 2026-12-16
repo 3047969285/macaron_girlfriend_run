@@ -4,6 +4,7 @@ import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 import 'package:macaron_girlfriend_run/data/enemy_kind.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
+import 'package:macaron_girlfriend_run/game/effects/star_effects.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 
 /// 单颗特效粒子
@@ -27,6 +28,9 @@ class _FxParticle {
 /// 马卡龙风格粒子特效层
 class FxLayer extends PositionComponent {
   FxLayer() : super(priority: 200);
+
+  Offset Function()? playerCenter;
+  final stars = StarEffects();
 
   final List<_FxParticle> _particles = [];
   final List<_FxParticle> _particlePool = [];
@@ -502,6 +506,7 @@ class FxLayer extends PositionComponent {
 
   @override
   void update(double dt) {
+    if (stars.count > 0) stars.update(dt, playerCenter?.call());
     for (final p in _particles) {
       p.life -= dt;
       p.velocity.y += p.gravity * dt;
@@ -543,6 +548,7 @@ class FxLayer extends PositionComponent {
 
   @override
   void render(Canvas canvas) {
+    stars.render(canvas);
     for (final b in _beams) {
       final alpha = (b.life / 0.18).clamp(0.0, 1.0);
       final a = Offset(b.from.x, b.from.y);

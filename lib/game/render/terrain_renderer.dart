@@ -32,6 +32,7 @@ import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/level_scenes.dart';
 import 'package:macaron_girlfriend_run/data/lyric_world.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
+import 'package:macaron_girlfriend_run/game/render/song_walkway.dart';
 import 'package:macaron_girlfriend_run/game/render/reflection_fountain_art.dart';
 import 'package:macaron_girlfriend_run/game/render/mist_rail_art.dart';
 import 'package:macaron_girlfriend_run/game/render/question_storm_art.dart';
@@ -173,6 +174,17 @@ class TerrainRenderer extends PositionComponent {
   Future<void> onLoad() async {
     await super.onLoad();
     _rebuildPicture();
+    final theme = _theme;
+    if (theme != null) {
+      final sheet = SongWalkway.forTheme(theme);
+      if (sheet.image == null) {
+        unawaited(
+          sheet.load().then((_) {
+            if (!_removed && sheet.image != null) _rebuildPicture();
+          }),
+        );
+      }
+    }
     if (enableSyncedLyrics && worldIndex != null) {
       _lyricAreas = _makeLyricAreas();
       // 字体和歌词并行加载；字体没注册前不要画歌词，否则引擎会去挨个下载
@@ -660,31 +672,12 @@ class TerrainRenderer extends PositionComponent {
       ..strokeCap = StrokeCap.round;
     final amber = Paint()..color = const Color(0x67f9cead);
 
-    // 开头是安静的摇椅和路灯；没有机关或判定。
+    // 信落在长椅中央，灯光只照亮椅背，玩家从前面自由经过。
     canvas.save();
-    canvas.translate(8.5 * tile, floor);
-    canvas.drawPath(
-      Path()
-        ..moveTo(-44, -7)
-        ..quadraticBezierTo(0, 15, 39, -8)
-        ..moveTo(-24, -3)
-        ..lineTo(-36, -70)
-        ..lineTo(-25, -70)
-        ..lineTo(-14, -42)
-        ..lineTo(19, -42)
-        ..lineTo(14, -3)
-        ..moveTo(-26, -32)
-        ..lineTo(25, -32),
-      trim,
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(71, 0)
-        ..lineTo(71, -99)
-        ..quadraticBezierTo(71, -123, 98, -119),
-      trim,
-    );
-    canvas.drawOval(const Rect.fromLTWH(84, -121, 29, 13), amber);
+    canvas.translate(8.6 * tile, floor);
+    _drawBench(canvas);
+    _drawLamp(canvas);
+    _drawEnvelope(canvas);
     canvas.restore();
 
     // 淡灰紫雨线留在背景里，地面缺口、檐台和实体仍保持高对比。
@@ -723,9 +716,153 @@ class TerrainRenderer extends PositionComponent {
       );
     }
 
+    _drawStreetSigns(canvas, floor, trim);
+  }
+
+  void _timber(Canvas canvas, Rect rect, Color color, double radius) {
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, Radius.circular(radius)),
+      Paint()..color = color,
+    );
+  }
+
+  void _drawBench(Canvas canvas) {
+    final iron = Paint()..color = const Color(0xff3d3444);
+    final pin = Paint()..color = const Color(0xffffda98);
+    final trim = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    canvas.drawOval(
+      const Rect.fromLTWH(-81, -8, 177, 11),
+      Paint()..color = const Color(0x5239384e),
+    );
+    for (final x in [-45.0, 45.0]) {
+      _timber(canvas, Rect.fromLTWH(x - 2.5, -67, 5, 65), iron.color, 2);
+      _timber(canvas, Rect.fromLTWH(x - 8, -7, 16, 7), iron.color, 2.5);
+      canvas.drawPath(
+        Path()
+          ..moveTo(x, -19)
+          ..relativeQuadraticBezierTo(17 * x.sign, -18, 11 * x.sign, -24)
+          ..relativeLineTo(-10 * x.sign, 1),
+        trim
+          ..color = iron.color
+          ..strokeWidth = 4,
+      );
+    }
+    for (var i = 0; i < 3; i++) {
+      final y = -64 + i * 11.0;
+      _timber(
+        canvas,
+        Rect.fromLTWH(-56, y, 112, 10),
+        const Color(0xff794438),
+        2,
+      );
+      _timber(
+        canvas,
+        Rect.fromLTWH(-56, y, 112, 7),
+        const Color(0xffba6f4c),
+        2,
+      );
+      _timber(
+        canvas,
+        Rect.fromLTWH(-55, y, 110, 1.6),
+        const Color(0xffffc688),
+        1,
+      );
+      for (final x in [-45.0, 45.0]) {
+        canvas.drawCircle(Offset(x, y + 4), 1.5, pin);
+      }
+    }
+    _timber(canvas, const Rect.fromLTWH(-63, -31, 126, 9), iron.color, 3);
+    _timber(
+      canvas,
+      const Rect.fromLTWH(-63, -32, 126, 5),
+      const Color(0xffdf996b),
+      2,
+    );
+  }
+
+  void _drawLamp(Canvas canvas) {
+    final iron = Paint()..color = const Color(0xff3d3444);
+    final pin = Paint()..color = const Color(0xffffda98);
+    final post = Paint()..color = const Color(0xff695164);
+    _timber(canvas, const Rect.fromLTWH(72, -131, 6, 131), iron.color, 2);
+    _timber(canvas, const Rect.fromLTWH(69, -34, 12, 30), post.color, 3);
+    _timber(canvas, const Rect.fromLTWH(65, -8, 20, 8), iron.color, 2);
+    for (final y in [-123.0, -117.0, -39.0, -32.0]) {
+      _timber(canvas, Rect.fromLTWH(68, y, 14, 3), pin.color, 1.5);
+    }
+    final glow = ui.Gradient.radial(const Offset(75, -143), 48, const [
+      Color(0xccfffcb4),
+      Color(0x00ffde91),
+    ]);
+    canvas.drawCircle(const Offset(75, -143), 48, Paint()..shader = glow);
+    glow.dispose();
+    canvas.drawPath(
+      Path()
+        ..moveTo(61, -154)
+        ..lineTo(89, -154)
+        ..lineTo(84, -127)
+        ..lineTo(66, -127)
+        ..close(),
+      iron,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(65, -151)
+        ..lineTo(85, -151)
+        ..lineTo(81, -131)
+        ..lineTo(69, -131)
+        ..close(),
+      pin,
+    );
+    canvas.drawOval(
+      const Rect.fromLTWH(71, -149, 8, 17),
+      Paint()..color = const Color(0xfffff8da),
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(57, -154)
+        ..lineTo(75, -168)
+        ..lineTo(93, -154)
+        ..close(),
+      post,
+    );
+    canvas.drawCircle(const Offset(75, -168), 3.4, iron);
+    _timber(canvas, const Rect.fromLTWH(57, -156, 36, 3.5), iron.color, 1.5);
+  }
+
+  void _drawEnvelope(Canvas canvas) {
+    canvas.save();
+    canvas.translate(20, -45);
+    canvas.rotate(-.14);
+    _timber(
+      canvas,
+      const Rect.fromLTWH(-14, -7, 28, 19),
+      const Color(0xffffead0),
+      1,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(-14, -7)
+        ..lineTo(0, 4)
+        ..lineTo(14, -7)
+        ..close(),
+      Paint()..color = const Color(0xfffffcf3),
+    );
+    canvas.drawCircle(
+      const Offset(0, 3),
+      3,
+      Paint()..color = const Color(0xffcc4365),
+    );
+    canvas.restore();
+  }
+
+  void _drawStreetSigns(Canvas canvas, double floor, Paint trim) {
+    const tile = GameConstants.tileSize;
     // 路标在分岔前给动作提示，在分岔后把视线引回同一个检查点。
     for (final (column, height, title, hint) in [
-      (13, 181, '旧日街道', '先走，再轻轻跳'),
+      (12, 190, '长椅上的信', '前三颗糖，跳着吃是高音'),
       (42, 225, '雨中逛街', '上台绕过 · 下方蹲行'),
       (56, 173, '两路相接', '向右回到路面'),
       (81, 184, '舞池灯下', '可走地面，也可踩移动台'),
@@ -733,29 +870,33 @@ class TerrainRenderer extends PositionComponent {
     ]) {
       final center = Offset((column + .5) * tile, floor - height);
       final badge = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: center, width: 245, height: 58),
-        const Radius.circular(13),
+        Rect.fromCenter(center: center, width: 222, height: 54),
+        const Radius.circular(9),
       );
-      canvas.drawRRect(badge, Paint()..color = const Color(0xf34b3349));
+      canvas.drawRRect(
+        badge.shift(const Offset(0, 3)),
+        Paint()..color = const Color(0x40442f3d),
+      );
+      canvas.drawRRect(badge, Paint()..color = const Color(0xf8fff1d9));
       canvas.drawRRect(
         badge.deflate(3),
         trim
-          ..color = const Color(0x92eeccbd)
+          ..color = const Color(0xffc98a65)
           ..strokeWidth = 1.35,
       );
       _songText(
         canvas,
         title,
         center.translate(0, -11),
-        22,
-        const Color(0xfffff3e7),
+        18,
+        const Color(0xff693547),
       );
       _songText(
         canvas,
         hint,
         center.translate(0, 13),
-        17,
-        const Color(0xfff9d6c8),
+        15,
+        const Color(0xff793e4b),
       );
     }
   }
@@ -1224,10 +1365,28 @@ class TerrainRenderer extends PositionComponent {
   }
 
   void _drawGround(Canvas canvas, Rect r) {
-    if (r.bottom > groundY + .5) {
-      canvas.drawRect(r, _soilPaint);
+    final lower = r.bottom > groundY + .5;
+    if (lower) canvas.drawRect(r, _soilPaint);
+    final theme = _theme;
+    if (theme != null &&
+        (r.top == groundY || r.bottom == groundY) &&
+        SongWalkway.paint(canvas, r, theme, lower: lower)) {
+      final rim = Paint()..color = theme.dark;
+      if (!lower) {
+        for (final x in [r.left, r.right - 3]) {
+          canvas.drawRect(Rect.fromLTWH(x, r.top, 3, r.height), rim);
+          canvas.drawRect(
+            Rect.fromLTWH(x, r.top, 3, 12),
+            Paint()..color = const Color(0xffffe4a6),
+          );
+        }
+      }
       return;
     }
+    if (!lower) _drawGlazedGround(canvas, r);
+  }
+
+  void _drawGlazedGround(Canvas canvas, Rect r) {
     final accent = _theme?.light ?? palette.ground;
     final glaze = Color.lerp(accent, Colors.white, .67)!;
     final shader = ui.Gradient.linear(
