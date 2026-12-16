@@ -14,7 +14,7 @@ import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 import 'package:macaron_girlfriend_run/ui/controls.dart';
 import 'package:macaron_girlfriend_run/ui/input_mode.dart';
-import 'package:macaron_girlfriend_run/ui/memory_album.dart';
+import 'package:macaron_girlfriend_run/ui/home_cover.dart';
 import 'package:macaron_girlfriend_run/ui/macaron_dialogs.dart';
 import 'package:macaron_girlfriend_run/ui/play_page.dart';
 import 'package:macaron_girlfriend_run/ui/shop_page.dart';
@@ -72,328 +72,22 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final unlocked = SaveService.instance.unlockedGlobalIndex;
-    final visibleLevels = SongProfile.storyLevels;
-    final clearedLevels = unlocked.clamp(0, visibleLevels);
     final (world, level) = HomePage.playTarget;
-
-    return Scaffold(
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final landscape = constraints.maxWidth >= constraints.maxHeight * 1.1;
-          final menu = _HomeMenu(
-            level: level,
-            cleared: clearedLevels,
-            total: visibleLevels,
-            world: world,
-            compact: constraints.maxHeight < 420,
-            onContinue: _continue,
-            onMap: () => _open(WorldMapPage(initialWorld: world)),
-            onShop: () => _open(const ShopPage()),
-            onHow: () => _open(const HowToPlayPage()),
-            onTasks: () => _open(const AchievementsPage()),
-            onSettings: () => _open(const SettingsPage()),
-          );
-          final hero = MemoryAlbum(
-            completed: (unlocked ~/ GameConstants.levelsPerWorld).clamp(
-              0,
-              SongProfile.songs.length,
-            ),
-            child: _HeroFigure(
-              role: SaveService.instance.playerRole,
-              cosmeticId: SaveService.instance.equippedCosmeticId,
-            ),
-          );
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              _landscape(world, landscape),
-              SafeArea(child: _menuLayout(hero, menu, landscape)),
-            ],
-          );
-        },
+    final save = SaveService.instance;
+    return HomeCover(
+      world: world,
+      level: level,
+      cleared: save.unlockedGlobalIndex.clamp(0, SongProfile.storyLevels),
+      onContinue: _continue,
+      onMap: () => _open(WorldMapPage(initialWorld: world)),
+      onShop: () => _open(const ShopPage()),
+      onHow: () => _open(const HowToPlayPage()),
+      onTasks: () => _open(const AchievementsPage()),
+      onSettings: () => _open(const SettingsPage()),
+      hero: _HeroFigure(
+        role: save.playerRole,
+        cosmeticId: save.equippedCosmeticId,
       ),
-    );
-  }
-
-  Widget _landscape(int world, bool landscape) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Image(
-          image: songLandscape(world),
-          filterQuality: FilterQuality.high,
-          fit: BoxFit.cover,
-          alignment: Alignment.centerLeft,
-          errorBuilder: (_, _, _) =>
-              const ColoredBox(color: MacaronColors.cream),
-        ),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: landscape ? Alignment.centerLeft : Alignment.topCenter,
-              end: landscape ? Alignment.centerRight : Alignment.bottomCenter,
-              colors: const [
-                Color(0x00fff9f5),
-                Color(0x33fff9f5),
-                Color(0xf5fff9f5),
-                Color(0xfffff9f5),
-              ],
-              stops: const [0, .26, .57, 1],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _menuLayout(Widget hero, Widget menu, bool landscape) {
-    final content = SingleChildScrollView(
-      padding: landscape
-          ? const EdgeInsets.fromLTRB(10, 8, 22, 8)
-          : const EdgeInsets.fromLTRB(28, 4, 28, 20),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 388),
-          child: menu,
-        ),
-      ),
-    );
-    return Flex(
-      direction: landscape ? Axis.horizontal : Axis.vertical,
-      children: [
-        Expanded(flex: 4, child: hero),
-        Expanded(flex: 6, child: landscape ? Center(child: content) : content),
-      ],
-    );
-  }
-}
-
-/// 标题与当前进度使用同一首歌的配色。
-class _HomeMenu extends StatelessWidget {
-  const _HomeMenu({
-    required this.level,
-    required this.cleared,
-    required this.total,
-    required this.world,
-    required this.compact,
-    required this.onContinue,
-    required this.onMap,
-    required this.onShop,
-    required this.onHow,
-    required this.onTasks,
-    required this.onSettings,
-  });
-
-  final int level, cleared, total;
-  final int world;
-  final bool compact;
-  final VoidCallback onContinue;
-  final VoidCallback onMap;
-  final VoidCallback onShop;
-  final VoidCallback onHow;
-  final VoidCallback onTasks;
-  final VoidCallback onSettings;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = SongWorldTheme.forWorld(world);
-    final accent = theme.dark;
-    final ink = Color.lerp(accent, MacaronColors.cocoa, .42)!;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _title(theme, accent, ink),
-        SizedBox(height: compact ? 7 : 14),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            SaveService.instance.isAllLevelsCleared
-                ? LyricWorld.memories.last.ending
-                : LyricWorld.memories[world].clue,
-            style: TextStyle(
-              fontSize: compact ? 13 : 16,
-              color: ink,
-              fontWeight: FontWeight.w600,
-              letterSpacing: .6,
-            ),
-          ),
-        ),
-        SizedBox(height: compact ? 10 : 17),
-        _currentStage(accent, ink),
-        const SizedBox(height: 8),
-        _songProgress(accent),
-        SizedBox(height: compact ? 13 : 20),
-        _playButton(accent, ink),
-        SizedBox(height: compact ? 10 : 18),
-        _shortcuts(accent, ink),
-      ],
-    );
-  }
-
-  Widget _title(SongWorldTheme theme, Color accent, Color ink) {
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Row(
-        children: [
-          CustomPaint(
-            size: Size.square(compact ? 54 : 68),
-            painter: MacaronMark(theme),
-          ),
-          const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '马卡龙跑酷',
-                style: TextStyle(
-                  fontSize: compact ? 32 : 40,
-                  height: 1.2,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 3,
-                  color: ink,
-                ),
-              ),
-              Text(
-                '遗失的六首歌',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  height: 1.5,
-                  letterSpacing: compact ? 6 : 8,
-                  fontSize: compact ? 13 : 15,
-                  color: accent,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _currentStage(Color accent, Color ink) {
-    return Row(
-      children: [
-        Icon(Icons.photo_camera_rounded, color: accent, size: 19),
-        const SizedBox(width: 5),
-        Expanded(
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                '${SongProfile.of(world).title}   ·   ${(level + 1).toString().padLeft(2, "0")}  ${LevelNames.of(world, level)}',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: ink,
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          '已通关 $cleared / $total',
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: accent,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _songProgress(Color accent) {
-    return Row(
-      children: [
-        for (var i = 0; i < SongProfile.songs.length; i++) ...[
-          if (i > 0) const SizedBox(width: 4),
-          Expanded(
-            child: LinearProgressIndicator(
-              value: (cleared / GameConstants.levelsPerWorld - i).clamp(
-                0.0,
-                1.0,
-              ),
-              minHeight: 4,
-              borderRadius: BorderRadius.circular(3),
-              backgroundColor: accent.withValues(alpha: .13),
-              color: SongWorldTheme.forWorld(i).dark,
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _playButton(Color accent, Color ink) {
-    return CupertinoButton(
-      padding: EdgeInsets.zero,
-      onPressed: onContinue,
-      child: Container(
-        height: compact ? 52 : 60,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(colors: [ink, accent]),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.play_arrow_rounded, size: 22, color: Colors.white),
-            const SizedBox(width: 6),
-            Text(
-              '经典跑酷',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: compact ? 16 : 18,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _shortcuts(Color accent, Color ink) {
-    return Row(
-      children: [
-        for (final (label, icon, tap) in [
-          ('选关地图', Icons.map_outlined, onMap),
-          ('糖果商店', Icons.shopping_bag_outlined, onShop),
-          ('玩法', Icons.sports_esports_outlined, onHow),
-          ('任务', Icons.emoji_events_outlined, onTasks),
-          ('设置', Icons.settings_outlined, onSettings),
-        ])
-          Expanded(
-            child: CupertinoButton(
-              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
-              minimumSize: const Size(0, 48),
-              onPressed: tap,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: 21, color: accent),
-                  const SizedBox(height: 4),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: ink,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-      ],
     );
   }
 }
@@ -472,94 +166,59 @@ class _HeroFigureState extends State<_HeroFigure> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.role != PlayerRole.girlfriend) {
-      return CustomPaint(
-        painter: _HeroPainter(_player),
-        child: const SizedBox.expand(),
-      );
+    final role = widget.role;
+    if (role == PlayerRole.boyfriend) {
+      return CustomPaint(painter: _HeroPainter(_player));
     }
-    // 女主用写实立绘（透明背景 PNG），脚下垫一圈柔和的地面阴影。
-    return LayoutBuilder(
-      builder: (context, c) {
-        final h = c.maxHeight * 0.92;
-        return Stack(
-          children: [
-            Align(
-              alignment: const Alignment(0, 0.9),
-              child: Container(
-                width: h * 0.4,
-                height: h * 0.045,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(h),
-                  color: const Color(0xFF2E2433).withValues(alpha: 0.16),
-                ),
-              ),
-            ),
-            Align(
-              alignment: const Alignment(0, 0.93),
-              child: Image.asset(
-                'assets/character/hero.webp',
-                height: h,
-                filterQuality: FilterQuality.medium,
-                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-              ),
-            ),
-            Positioned.fill(
-              child: IgnorePointer(
-                child: CustomPaint(
-                  painter: _HomeCosmeticPainter(_player, widget.cosmeticId, h),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+    // 首页直接读透明原画，避免低分辨率的游戏动作帧被放大。
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.asset(
+          role == PlayerRole.lumei
+              ? LumeiArt.asset
+              : 'assets/character/hero.webp',
+          filterQuality: FilterQuality.high,
+          fit: BoxFit.contain,
+          alignment: Alignment.bottomCenter,
+          excludeFromSemantics: true,
+          errorBuilder: (_, _, _) =>
+              CustomPaint(painter: _HeroPainter(_player)),
+        ),
+        if (widget.cosmeticId != 'classic')
+          CustomPaint(
+            painter: _HeroPainter(_player, overlay: widget.cosmeticId),
+          ),
+      ],
     );
   }
 }
 
-class _HomeCosmeticPainter extends CustomPainter {
-  _HomeCosmeticPainter(this.player, this.cosmeticId, this.height);
-  final GirlfriendPlayer player;
-  final String cosmeticId;
-  final double height;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.translate(size.width / 2, (size.height - height) * .965 + height);
-    canvas.scale(height / player.size.y);
-    player.paintCosmeticOverlay(canvas);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_HomeCosmeticPainter old) =>
-      old.cosmeticId != cosmeticId ||
-      old.height != height ||
-      old.player != player;
-}
-
 class _HeroPainter extends CustomPainter {
-  _HeroPainter(this.player);
+  _HeroPainter(this.player, {this.overlay});
 
   final GirlfriendPlayer player;
+  final String? overlay;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final target = size.height * 0.56;
-    final k = target / player.size.y;
-    final feet = Offset(size.width * 0.5, size.height * 0.78);
+    final pink = player.role == PlayerRole.lumei;
+    final k = size.height / (pink ? LumeiArt.height : player.size.y);
     canvas.save();
-    canvas.translate(feet.dx, feet.dy);
+    canvas.translate(size.width * (pink ? .585 : .5), size.height);
     canvas.scale(k);
-    canvas.translate(-player.size.x / 2, -player.size.y);
-    player.render(canvas);
+    if (overlay != null) {
+      player.paintCosmeticOverlay(canvas);
+    } else {
+      canvas.translate(-player.size.x / 2, -player.size.y);
+      player.render(canvas);
+    }
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_HeroPainter oldDelegate) => true;
+  bool shouldRepaint(_HeroPainter old) =>
+      old.player != player || old.overlay != overlay;
 }
 
 /// 选关反馈
@@ -1293,6 +952,12 @@ class HowToPlayPage extends StatelessWidget {
               '蓝色小旗：摸到后本局复活点前移。\n'
               '看头顶预警：粉怪射糖可蹲躲、橙怪扑击、红胖冲撞、薄荷怪设陷阱、蓝飞怪俯冲。\n'
               '红胖和糖壳要踩两次；滚轮平时就快，糖泡会整只弹起再落下。Boss 半血狂暴并跳砸。',
+        ),
+        SizedBox(height: 10),
+        _TipCard(
+          icon: Icons.mail_outline,
+          title: '纸鸟与倒影',
+          body: '点「纸鸟」或按 E，画线接住两半心。按空格或点「翻面」切换水面和倒影。',
         ),
         SizedBox(height: 10),
         _TipCard(

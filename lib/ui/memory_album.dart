@@ -1,4 +1,4 @@
-import 'dart:math' as math;
+import 'package:flutter/cupertino.dart' show CupertinoButton;
 import 'package:flutter/material.dart';
 import 'package:macaron_girlfriend_run/data/audio_service.dart';
 import 'package:macaron_girlfriend_run/data/lyric_world.dart';
@@ -7,87 +7,89 @@ import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 
-/// 糖盒按世界通关进度点亮，点开合照可以翻看各章找回的画面。
+/// 合照在每完成一首歌时显影一部分。封面按照片数量显示相册进度。
 class MemoryAlbum extends StatelessWidget {
-  const MemoryAlbum({super.key, required this.completed, required this.child});
+  const MemoryAlbum({
+    super.key,
+    required this.completed,
+    required this.compact,
+  });
 
   final int completed;
-  final Widget child;
+  final bool compact;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final photos = SaveService.instance.snapshotIndices;
-      final width = math.min(
-        332.0,
-        math.min(box.maxWidth * .92, box.maxHeight * .88),
-      );
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          Padding(
-            padding: EdgeInsets.only(bottom: width * .095),
-            child: child,
-          ),
-          Positioned(
-            width: width,
-            height: width * .29,
-            left: (box.maxWidth - width) / 2,
-            bottom: box.maxHeight * .045,
-            child: Semantics(
-              button: true,
-              excludeSemantics: true,
-              label: '查看合照，已找回 $completed 首歌',
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => _openAlbum(context, photos),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    CustomPaint(painter: _PastryBox(completed)),
-                    _photo(width),
-                    _albumTab(width, photos.length),
-                  ],
+  Widget build(BuildContext context) {
+    final photos = SaveService.instance.snapshotIndices;
+    final edge = compact ? 35.0 : 56.0;
+    void open() => _openAlbum(context, photos);
+    return Semantics(
+      label: '查看合照，已找回 $completed 首歌',
+      button: true,
+      excludeSemantics: true,
+      onTap: open,
+      child: CupertinoButton(
+        onPressed: open,
+        padding: EdgeInsets.zero,
+        minimumSize: const Size(44, 44),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _photo(edge),
+            SizedBox(width: compact ? 10 : 16),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '翻开相册  ${photos.length} / ${LyricWorld.snapshots.length}',
+                  style: TextStyle(
+                    color: const Color(0xfffff4d9),
+                    shadows: const [
+                      Shadow(color: Color(0xdd200d1a), blurRadius: 5),
+                    ],
+                    letterSpacing: compact ? .3 : 1.2,
+                    fontSize: compact ? 13 : 16,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
-      );
-    },
-  );
-
-  Widget _albumTab(double width, int photoCount) {
-    return Positioned(
-      right: width * .026,
-      top: 0,
-      height: width * .075,
-      child: DecoratedBox(
-        decoration: const BoxDecoration(
-          color: Color(0xffffe1ac),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
+          ],
         ),
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: width * .027),
-          child: FittedBox(
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.photo_library_outlined,
-                  color: Color(0xff633044),
-                  size: 16,
-                ),
-                const SizedBox(width: 5),
-                Text(
-                  '翻开相册  $photoCount / ${LyricWorld.snapshots.length}',
-                  style: const TextStyle(
-                    color: Color(0xff633044),
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
+      ),
+    );
+  }
+
+  Widget _photo(double edge) {
+    return Transform.rotate(
+      angle: -.14,
+      child: Container(
+        width: edge,
+        height: edge * 1.08,
+        padding: EdgeInsets.fromLTRB(
+          edge * .06,
+          edge * .06,
+          edge * .06,
+          edge * .17,
+        ),
+        decoration: const BoxDecoration(
+          color: Color(0xfffff5db),
+          boxShadow: [
+            BoxShadow(
+              color: Color(0x77310e1a),
+              blurRadius: 5,
+              offset: Offset(1, 3),
             ),
+          ],
+        ),
+        child: CustomPaint(
+          foregroundPainter: _Reunion(completed),
+          child: Image(
+            image: ResizeImage(songLandscape(0), width: 384),
+            fit: BoxFit.cover,
+            alignment: Alignment.centerLeft,
+            errorBuilder: (_, _, _) =>
+                const ColoredBox(color: Color(0xffffcebb)),
           ),
         ),
       ),
@@ -99,45 +101,6 @@ class MemoryAlbum extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (_) => _AlbumViewer(photos: photos, completed: completed),
-    );
-  }
-
-  Widget _photo(double width) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Transform.rotate(
-        angle: -.135,
-        child: Container(
-          width: width * .263,
-          height: width * .28,
-          padding: EdgeInsets.fromLTRB(
-            width * .012,
-            width * .012,
-            width * .012,
-            width * .047,
-          ),
-          decoration: const BoxDecoration(
-            color: Color(0xfffffbeb),
-            boxShadow: [
-              BoxShadow(
-                color: Color(0x66421c35),
-                blurRadius: 6,
-                offset: Offset(1, 3),
-              ),
-            ],
-          ),
-          child: CustomPaint(
-            foregroundPainter: _Reunion(completed),
-            child: Image(
-              image: songLandscape(0),
-              fit: BoxFit.cover,
-              alignment: Alignment.centerLeft,
-              errorBuilder: (_, _, _) =>
-                  const ColoredBox(color: Color(0xffffcebb)),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -322,7 +285,7 @@ class _Snapshot extends StatelessWidget {
     }
     // 每一章取同一幅全景的不同叙事焦点。
     return Image(
-      image: songLandscape(world),
+      image: ResizeImage(songLandscape(world), width: 960),
       fit: BoxFit.cover,
       filterQuality: FilterQuality.high,
       alignment: Alignment((chapter - 1) * .98, 0),
@@ -392,99 +355,4 @@ class _Reunion extends CustomPainter {
 
   @override
   bool shouldRepaint(_Reunion old) => completed != old.completed;
-}
-
-class _PastryBox extends CustomPainter {
-  const _PastryBox(this.completed);
-  final int completed;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 340);
-    const tray = Rect.fromLTWH(64, 20, 271, 64);
-    final frame = RRect.fromRectAndRadius(tray, const Radius.circular(11));
-    final paint = Paint();
-    canvas.drawRRect(
-      frame.shift(const Offset(0, 6)),
-      paint..color = const Color(0x78462539),
-    );
-    canvas.drawRRect(frame, paint..color = const Color(0xff612f45));
-    canvas.drawRRect(frame.deflate(2), paint..color = const Color(0xffffda9e));
-    canvas.drawRRect(frame.deflate(4), paint..color = const Color(0xff8e4f59));
-    canvas.drawRRect(frame.deflate(7), paint..color = const Color(0xff48283a));
-    for (final theme in SongWorldTheme.values) {
-      final i = theme.index;
-      final found = i < completed;
-      canvas.save();
-      canvas.translate(108 + i * 40, 52);
-      canvas.rotate(-.24);
-      _macaron(canvas, paint, theme, found);
-      if (found) {
-        canvas.drawCircle(
-          Offset.zero,
-          8,
-          paint..color = const Color(0xff99501a),
-        );
-        canvas.drawCircle(
-          Offset.zero,
-          6.7,
-          paint..color = const Color(0xffffd472),
-        );
-        canvas.drawPath(
-          Path()
-            ..moveTo(-3, 0)
-            ..lineTo(-1, 2.8)
-            ..lineTo(4, -2.4),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2
-            ..color = const Color(0xff74394b),
-        );
-      }
-      canvas.restore();
-    }
-  }
-
-  void _macaron(Canvas canvas, Paint paint, SongWorldTheme theme, bool found) {
-    final shell = Color.lerp(theme.light, Colors.white, found ? .05 : .24)!;
-    canvas.drawOval(
-      const Rect.fromLTWH(-18, -16, 36, 37),
-      paint..color = const Color(0xff331e2d),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(-17, -6, 34, 12),
-        const Radius.circular(5),
-      ),
-      paint..color = const Color(0xfffff7dc),
-    );
-    for (final side in [-1, 1]) {
-      canvas.save();
-      canvas.scale(1, side.toDouble());
-      final shape = Path()
-        ..moveTo(-17, -3)
-        ..cubicTo(-18, -22, 18, -22, 17, -3)
-        ..close();
-      final shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Colors.white, shell, theme.dark],
-        stops: const [0, .38, 1],
-      ).createShader(const Rect.fromLTWH(-17, -17, 34, 15));
-      canvas.drawPath(shape, paint..shader = shader);
-      paint.shader = null;
-      shader.dispose();
-      for (var j = -14; j <= 14; j += 4) {
-        canvas.drawCircle(Offset(j.toDouble(), -4), 2.4, paint..color = shell);
-      }
-      canvas.restore();
-    }
-    canvas.drawOval(
-      const Rect.fromLTWH(-10, -12, 9, 3),
-      paint..color = Colors.white70,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_PastryBox old) => completed != old.completed;
 }

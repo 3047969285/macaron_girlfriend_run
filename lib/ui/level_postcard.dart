@@ -7,6 +7,7 @@ import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 import 'package:macaron_girlfriend_run/ui/game_viewport.dart';
+import 'package:macaron_girlfriend_run/ui/letter_story.dart';
 import 'package:macaron_girlfriend_run/ui/macaron_dialogs.dart';
 
 /// 关底保留一张本曲的照片。矮屏只让说明区滚动，两个操作始终在安全区内。
@@ -18,6 +19,7 @@ class LevelPostcard extends StatelessWidget {
     required this.result,
     required this.totalCoins,
     required this.message,
+    this.reply,
     required this.starTips,
     required this.select,
     required this.next,
@@ -28,9 +30,12 @@ class LevelPostcard extends StatelessWidget {
   final LevelResult result;
   final int totalCoins;
   final String message;
+  final String? reply;
   final String starTips;
   final MacaronDialogAction select;
   final MacaronDialogAction next;
+
+  String? get _ending => LetterStory.forStage(world, level)?.ending;
 
   @override
   Widget build(BuildContext context) => GameViewport(
@@ -56,7 +61,7 @@ class LevelPostcard extends StatelessWidget {
                     if (width >= 410)
                       SizedBox(
                         width: math.min(width * .42, width - 274),
-                        child: _photo(compact),
+                        child: _photo(context, compact),
                       ),
                     Expanded(child: _summary(context, compact, width < 410)),
                   ],
@@ -69,12 +74,12 @@ class LevelPostcard extends StatelessWidget {
     ),
   );
 
-  Widget _photo(bool compact) => Stack(
+  Widget _photo(BuildContext context, bool compact) => Stack(
     fit: StackFit.expand,
     children: [
       const ColoredBox(color: MacaronColors.cocoa),
       Image(
-        image: songLandscape(world),
+        image: playLandscape(world, level, View.of(context).physicalSize),
         alignment: world == 0 ? const Alignment(.49, 0) : Alignment.center,
         fit: BoxFit.cover,
         filterQuality: FilterQuality.high,
@@ -85,8 +90,13 @@ class LevelPostcard extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0x790f1429), Colors.transparent, Color(0xdc251629)],
-            stops: [0, .45, 1],
+            colors: [
+              Color(0x9a231625),
+              Color(0x24271b29),
+              Color(0xbe251629),
+              Color(0xf7241426),
+            ],
+            stops: [0, .3, .62, 1],
           ),
         ),
       ),
@@ -95,18 +105,71 @@ class LevelPostcard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _photoText(SongProfile.of(world).title, compact ? 14 : 17),
-            const Spacer(),
             _photoText(
-              '${world + 1}  /  ${(level + 1).toString().padLeft(2, '0')}',
-              13,
+              '${SongProfile.of(world).title}    ·    ${world + 1} / ${(level + 1).toString().padLeft(2, '0')}',
+              compact ? 12 : 15,
             ),
-            _photoText(LevelNames.of(world, level), compact ? 22 : 29),
+            Expanded(child: _photoMessage(compact)),
           ],
         ),
       ),
     ],
   );
+
+  Widget _photoMessage(bool compact) => LayoutBuilder(
+    builder: (_, bounds) => SingleChildScrollView(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: bounds.maxHeight),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _photoText(LevelNames.of(world, level), compact ? 21 : 28),
+            if (_ending != null || reply != null) ...[
+              Container(
+                width: 30,
+                height: 1.25,
+                margin: EdgeInsets.symmetric(vertical: compact ? 6 : 10),
+                color: const Color(0xffffd998),
+              ),
+              ..._letterLines(compact, onPhoto: true),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
+
+  List<Widget> _letterLines(bool compact, {required bool onPhoto}) {
+    final style = TextStyle(
+      fontFamily: 'LetterSerif',
+      fontFamilyFallback: const [
+        MacaronColors.fontFamily,
+        ...MacaronColors.fontFallback,
+      ],
+      color: onPhoto ? const Color(0xfffffaef) : MacaronColors.cocoa,
+      fontWeight: FontWeight.w800,
+      fontSize: compact ? 13 : 16,
+      height: 1.35,
+      shadows: onPhoto
+          ? const [Shadow(blurRadius: 5, color: Color(0xff29152a))]
+          : null,
+    );
+    return [
+      if (_ending case final text?) Text(text, style: style),
+      if (reply case final answer? when answer.trim().isNotEmpty)
+        Padding(
+          padding: EdgeInsets.only(top: compact ? 4 : 8),
+          child: Text(
+            answer,
+            style: style.copyWith(
+              color: onPhoto ? const Color(0xffffdd9c) : MacaronColors.rose,
+              fontSize: compact ? 12 : 14,
+            ),
+          ),
+        ),
+    ];
+  }
 
   Widget _photoText(String text, double size) => FittedBox(
     fit: BoxFit.scaleDown,
@@ -137,6 +200,7 @@ class LevelPostcard extends StatelessWidget {
                 children: [
                   _score(narrow ? LevelNames.of(world, level) : '过关', compact),
                   SizedBox(height: gap),
+                  if (narrow) ..._letterLines(compact, onPhoto: false),
                   _numbers(),
                   SizedBox(height: gap),
                   if (message.isNotEmpty)

@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
-import 'package:flame/components.dart' show CameraComponent, PositionComponent;
+import 'package:flame/components.dart'
+    show CameraComponent, PositionComponent, Vector2;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/game/render/street_weather.dart';
@@ -64,6 +66,7 @@ class WorldBackdrop extends PositionComponent {
     _detail.shader = shader;
   }
 
+  ImageProvider? _source;
   ImageStream? _stream;
   ImageInfo? _frame;
   late final _listener = ImageStreamListener(
@@ -78,11 +81,36 @@ class WorldBackdrop extends PositionComponent {
     },
   );
 
+  // 进入全屏时用实际游戏区域重新选择解码尺寸，等新照片就绪后再换掉旧帧。
+  void _selectPhoto(Size logical) {
+    final game = findGame();
+    final ratio =
+        WidgetsBinding
+            .instance
+            .platformDispatcher
+            .implicitView
+            ?.devicePixelRatio ??
+        1;
+    final source = game is MacaronGame
+        ? playLandscape(worldIndex, game.levelIndex, logical * ratio)
+        : songLandscape(worldIndex);
+    if (source == _source) return;
+    _source = source;
+    _stream?.removeListener(_listener);
+    _stream = source.resolve(ImageConfiguration.empty)..addListener(_listener);
+  }
+
+  @override
+  void onGameResize(Vector2 size) {
+    super.onGameResize(size);
+    if (isMounted) _selectPhoto(Size(size.x, size.y));
+  }
+
   @override
   void onMount() {
     super.onMount();
-    _stream = songLandscape(worldIndex).resolve(ImageConfiguration.empty)
-      ..addListener(_listener);
+    final size = findGame()?.size;
+    _selectPhoto(size == null ? Size.zero : Size(size.x, size.y));
     // 浏览器可能编译成功却只输出黑色，捕获异常无法兜底。
     // 网页直接采样原图，显影仍按相同的饱和度和色温过渡。
     if (!kIsWeb) unawaited(_prepareDetail());
@@ -92,6 +120,7 @@ class WorldBackdrop extends PositionComponent {
   void onRemove() {
     _stream?.removeListener(_listener);
     _stream = null;
+    _source = null;
     _detail.shader = null;
     _shader?.dispose();
     _shader = null;
@@ -119,7 +148,7 @@ class WorldBackdrop extends PositionComponent {
     );
     return Rect.fromLTWH(
       (image.width - w) * (.08 + .84 * x),
-      (image.height - h) * (.12 + .68 * y),
+      (image.height - h) * (.34 + .32 * y),
       w,
       h,
     );

@@ -7,8 +7,24 @@ import 'package:macaron_girlfriend_run/game/render/guardian_art.dart';
 import 'package:macaron_girlfriend_run/game/render/treat_art.dart';
 
 /// 与首页、选关页共用同一张原画，交给 Flutter 的 ImageCache 管理。
-AssetImage songLandscape(int world) =>
-    AssetImage('assets/worlds/${SongWorldTheme.forWorld(world).name}.webp');
+AssetImage songLandscape(int world, {int? level}) {
+  final scene = switch ((world, level)) {
+    (0, 1 || 3 || 4 || 6) => 'clearBay',
+    (0, 9 || 10) => 'together',
+    _ => SongWorldTheme.forWorld(world).name,
+  };
+  return AssetImage('assets/worlds/$scene.webp');
+}
+
+/// 小屏按实际像素解码，避免把完整的四千像素照片保留在手机显存里。
+ImageProvider playLandscape(int world, int level, Size physical) {
+  final source = songLandscape(world, level: level);
+  final required = math.max(physical.longestSide, physical.shortestSide * 1.8);
+  if (required <= 0 || required > 2400 || physical.shortestSide >= 960) {
+    return source;
+  }
+  return ResizeImage(source, width: required <= 1600 ? 1600 : 2400);
+}
 
 /// 糖果的轮廓、描边和高光只录制一次。生命和强化不复用歌曲图案。
 class WorldArt {

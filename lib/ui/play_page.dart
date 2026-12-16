@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/cupertino.dart';
@@ -16,6 +18,7 @@ import 'package:macaron_girlfriend_run/data/synced_lyrics.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/game/player/hero_sprites.dart';
 import 'package:macaron_girlfriend_run/game/render/heart_dance.dart';
+import 'package:macaron_girlfriend_run/game/render/letter_motion.dart';
 import 'package:macaron_girlfriend_run/game/render/level_viewfinder.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
@@ -24,7 +27,10 @@ import 'package:macaron_girlfriend_run/ui/dance_button.dart';
 import 'package:macaron_girlfriend_run/ui/game_viewport.dart';
 import 'package:macaron_girlfriend_run/ui/home_page.dart';
 import 'package:macaron_girlfriend_run/ui/input_mode.dart';
+import 'package:macaron_girlfriend_run/ui/letter_caption.dart';
+import 'package:macaron_girlfriend_run/ui/letter_story.dart';
 import 'package:macaron_girlfriend_run/ui/level_postcard.dart';
+import 'package:macaron_girlfriend_run/ui/paper_flight.dart';
 import 'package:macaron_girlfriend_run/ui/macaron_dialogs.dart';
 
 /// 进关来源：决定「选关」回首页还是回选关地图。
@@ -64,6 +70,14 @@ class PlayPage extends StatefulWidget {
 class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   late final MacaronGame game;
   late final _dance = HeartDance(game);
+  late final _motion = LetterMotion(game);
+  late final _letter = LetterStory.forStage(
+    widget.worldIndex,
+    widget.levelIndex,
+  );
+  FlightResult? _flight;
+  bool _flying = false;
+  String? get _reply => _flight?.answer(widget.worldIndex);
   late final ValueNotifier<int> _hudTick;
   late final _controls = ValueNotifier((false, 0.0));
   final _keyboardControls = ValueNotifier((false, 0.0));
@@ -91,7 +105,10 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   // 常规跑动时只有秒数会变。冷却进度只更新触控区。
   void _refreshHud() {
     if (!mounted) return;
-    if (game.levelReady && _dance.parent == null) game.world.add(_dance);
+    if (game.levelReady && _dance.parent == null) {
+      game.world.add(_motion);
+      game.world.add(_dance);
+    }
     final controls = (
       game.weaponVisible,
       (game.cooldownRatioOf(game.songTheme.signatureSkill) * 100).ceil() / 100,
@@ -114,6 +131,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     final boss = game.boss;
     final next = (
       game.levelReady,
+      _nearLetter,
       game.lives,
       game.totalCoins,
       game.collected,
@@ -246,7 +264,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
           // ignore: unawaited_futures
           AudioService.instance.resumeBgm();
         }
-      } else if (!game.userPaused) {
+      } else if (!game.userPaused || _flying) {
         // 不是由切后台造成的暂停（教程、结算期间）：回来时只需恢复音乐。
         // ignore: unawaited_futures
         AudioService.instance.resumeBgm();
@@ -327,6 +345,49 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     return _inputMode == InputMode.touch ? '到最高处，再按住跳' : '到最高处，再按住空格';
   }
 
+  Future<void> _openFlight() async {
+    if (_busy ||
+        _letter == null ||
+        _flying ||
+        game.userPaused ||
+        !game.levelReady ||
+        game.player.dead ||
+        _flight?.delivered == true) {
+      return;
+    }
+    _releaseInput();
+    setState(() {
+      _flying = true;
+      game.setPaused(true);
+    });
+    final result = await showGeneralDialog<FlightResult>(
+      context: context,
+      barrierDismissible: false,
+      transitionDuration: const Duration(milliseconds: 250),
+      pageBuilder: (_, _, _) =>
+          PaperFlight(world: widget.worldIndex, level: widget.levelIndex),
+    );
+    if (!mounted) return;
+    setState(() {
+      _flying = false;
+      if (result != null) _flight = result;
+      game.setPaused(false);
+    });
+    if (result?.delivered == true) _grantShield(result!);
+    _refreshHud();
+    _focus.requestFocus();
+  }
+
+  // 每关至多奖励一次。保留已有的长护盾和技能冷却，不消耗玩家的主动技能。
+  void _grantShield(FlightResult result) {
+    final hero = game.player;
+    final seconds = result == FlightResult.perfect ? 6.0 : 3.0;
+    hero.invincibleTimer = math.max(hero.invincibleTimer, seconds);
+    final center = hero.position.toOffset().translate(0, -hero.hitHeight / 2);
+    game.fx.stars.cast(HeroSkill.shield, center, center, hero.facingRight);
+    AudioService.instance.powerUp();
+  }
+
   void _danceTap() {
     if (_busy || _showTutorial || game.userPaused) return;
     final audio = AudioService.instance;
@@ -380,6 +441,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
           LogicalKeyboardKey.space,
           LogicalKeyboardKey.keyJ,
           LogicalKeyboardKey.keyH,
+          LogicalKeyboardKey.keyE,
           LogicalKeyboardKey.keyF,
           LogicalKeyboardKey.shiftLeft,
           LogicalKeyboardKey.shiftRight,
@@ -395,6 +457,10 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     }
     // 暂停/教程/结算时不接收移动键，避免粘键
     if (_showTutorial || _busy || game.userPaused) {
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyE) {
+      if (down) _openFlight();
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.keyH) {
@@ -469,8 +535,13 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     await _showFreshAchievements();
     if (!mounted) return;
 
-    final ending =
-        LyricWorld.memories[SongProfile.songIndexOf(widget.worldIndex)].ending;
+    final memory =
+        LyricWorld.memories[SongProfile.songIndexOf(widget.worldIndex)];
+    final ending = [
+      memory.ending,
+      if (_letter case final letter?) letter.ending,
+      if (_reply case final line?) '回信 · $line',
+    ].join('\n');
     final storyFinished = global + 1 == SongProfile.storyLevels;
     if (storyFinished && !SaveService.instance.allClearCelebrated) {
       await _celebrateAlbum(result, snapshot + ending);
@@ -609,6 +680,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
         result: result,
         totalCoins: game.totalCoins,
         message: '$snapshot$phrase'.trim(),
+        reply: _reply,
         starTips: game.starTips(),
         select: _levelSelectAction(),
         next: _nextAction(global, '下一关'),
@@ -787,6 +859,8 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
             ColoredBox(color: sky),
             _playfield(),
             _header(pad),
+            if (_letter case final letter?) _caption(pad, letter),
+            if (playing && _letter != null) _flightButton(pad),
             if (playing) _touchControls(),
             if (playing)
               Positioned(
@@ -799,7 +873,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
                 ),
               ),
             if (playing && _inputMode == InputMode.keyboard) _keyboardHint(pad),
-            if (game.userPaused && !_showTutorial) _pauseMenu(),
+            if (game.userPaused && !_showTutorial && !_flying) _pauseMenu(),
             if (_showTutorial)
               TutorialOverlay(onDone: _dismissTutorial, inputMode: _inputMode),
           ],
@@ -807,6 +881,60 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       ),
     );
   }
+
+  // 角色跳至信纸下方时让出上半屏，落回跑道再接着读。
+  bool get _nearLetter {
+    if (_letter == null || !game.levelReady || !game.isAttached) return false;
+    final view = game.camera.viewfinder;
+    final head = game.player.y - game.player.hitHeight;
+    final top = game.size.y / 2 + (head - view.position.y) * view.zoom;
+    return top < 120;
+  }
+
+  Widget _caption(EdgeInsets pad, LetterStory story) => Positioned(
+    top: pad.top + 44,
+    left: pad.left + 103,
+    right: pad.right + 103,
+    child: ValueListenableBuilder<int>(
+      valueListenable: _hudTick,
+      builder: (_, _, _) => AnimatedOpacity(
+        opacity: _nearLetter ? 0 : 1,
+        duration: const Duration(milliseconds: 90),
+        child: LetterCaption(story: story, game: game),
+      ),
+    ),
+  );
+
+  Widget _flightButton(EdgeInsets pad) => Positioned(
+    right: pad.right + 12,
+    top: pad.top + 55,
+    child: ValueListenableBuilder<int>(
+      valueListenable: _hudTick,
+      builder: (_, _, _) {
+        if (!game.levelReady ||
+            game.player.dead ||
+            _flight?.delivered == true) {
+          return const SizedBox.shrink();
+        }
+        final keyboard = _inputMode == InputMode.keyboard;
+        return TextButton.icon(
+          style: TextButton.styleFrom(
+            minimumSize: const Size(74, 33),
+            backgroundColor: const Color(0xffffdd9b),
+            foregroundColor: const Color(0xff552137),
+            textStyle: const TextStyle(
+              fontFamily: MacaronColors.fontFamily,
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          onPressed: _openFlight,
+          icon: const Icon(Icons.send_rounded, size: 16),
+          label: Text(keyboard ? 'E  纸鸟送信' : '纸鸟'),
+        );
+      },
+    ),
+  );
 
   Widget _playfield() => RepaintBoundary(
     child: Listener(
@@ -1185,16 +1313,7 @@ class _GameHudHeader extends StatelessWidget {
         ? '现在能跳得更高'
         : game.timeLeft < 30 && game.levelReady
         ? '时间不多啦，先找出口'
-        : routeCue ??
-              (game.levelReady &&
-                      GameConstants.timeLimitFor(
-                                game.level.difficulty,
-                                mapWidth: game.level.width,
-                              ) -
-                              game.timeLeft <
-                          4
-                  ? '走吧，一起跑'
-                  : null);
+        : routeCue;
     // 深处关卡从高台起跳时，角色会进入顶栏中偏左的位置。
     // 为长歌词预留右侧空间；不随跳跃挪动字幕，也不裁剪地图。
     final depthCaption =

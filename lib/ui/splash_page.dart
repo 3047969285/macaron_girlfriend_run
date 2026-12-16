@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
+import 'package:macaron_girlfriend_run/game/player/lumei_art.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 import 'package:macaron_girlfriend_run/ui/home_page.dart';
@@ -15,7 +16,7 @@ class SplashPage extends StatefulWidget {
 }
 
 class _SplashPageState extends State<SplashPage> {
-  late final int world = HomePage.playTarget.$1;
+  late final _target = HomePage.playTarget;
 
   @override
   void initState() {
@@ -26,7 +27,11 @@ class _SplashPageState extends State<SplashPage> {
       Future<void> warm(ImageProvider image) =>
           precacheImage(image, context, onError: (_, _) {});
       await Future.wait([
-        warm(songLandscape(world)),
+        warm(
+          playLandscape(_target.$1, _target.$2, View.of(context).physicalSize),
+        ),
+        if (SaveService.instance.playerRole == PlayerRole.lumei)
+          warm(const AssetImage(LumeiArt.asset)),
         if (SaveService.instance.playerRole == PlayerRole.girlfriend)
           warm(const AssetImage('assets/character/hero.webp')),
       ]).timeout(const Duration(milliseconds: 1500), onTimeout: () => []);
@@ -47,7 +52,7 @@ class _SplashPageState extends State<SplashPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = SongWorldTheme.forWorld(world);
+    final theme = SongWorldTheme.forWorld(_target.$1);
     return Scaffold(
       backgroundColor: const Color(0xfffff9f5),
       body: Center(

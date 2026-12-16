@@ -9,6 +9,7 @@ import 'package:macaron_girlfriend_run/game/render/heart_dance.dart';
 import 'package:macaron_girlfriend_run/main.dart';
 import 'package:macaron_girlfriend_run/ui/controls.dart';
 import 'package:macaron_girlfriend_run/ui/dance_button.dart';
+import 'package:macaron_girlfriend_run/ui/letter_caption.dart';
 import 'package:macaron_girlfriend_run/ui/level_postcard.dart';
 import 'package:macaron_girlfriend_run/ui/macaron_dialogs.dart';
 import 'package:macaron_girlfriend_run/ui/play_page.dart';
@@ -34,6 +35,7 @@ void main() {
   for (final role in PlayerRole.values) {
     testWidgets('${role.name} 跟随亮心完成三拍，舞步和伴飞不改变实际跳跃', (t) => _dance(t, role));
   }
+  testWidgets('手机二段跳时信纸让出角色，落地后恢复', _clearJump);
   testWidgets('起舞中暂停、重按、移动和超时', _interruptDance);
   testWidgets('双蝶伴飞从第三拍开始计时，实际跑过三颗糖开花，超时可重新起舞', _flowerChase);
   testWidgets('小屏、副键、底栏和刘海不挤占触控范围', _buttonSizes);
@@ -90,6 +92,29 @@ void _ticks(MacaronGame game, int frames, {int hz = 60}) {
   for (var i = 0; i < frames; i++) {
     game.update(1 / hz);
   }
+}
+
+Future<void> _clearJump(WidgetTester t) async {
+  final game = await _play(t);
+  final fade = find.ancestor(
+    of: find.byType(LetterCaption),
+    matching: find.byType(AnimatedOpacity),
+  );
+  double opacity() => t.widget<AnimatedOpacity>(fade.first).opacity;
+  _ticks(game, 18);
+  await t.pump();
+  expect(opacity(), 1);
+  game.setJumpHeld(true);
+  _ticks(game, 15);
+  game.activateSkill(HeroSkill.airHop);
+  _ticks(game, 18);
+  await t.pump();
+  expect(opacity(), 0);
+  game.setJumpHeld(false);
+  _ticks(game, 64);
+  await t.pump();
+  expect(opacity(), 1);
+  await t.pumpWidget(const SizedBox.shrink());
 }
 
 Future<void> _framing(WidgetTester t, int level) async {

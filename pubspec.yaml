@@ -80,6 +80,8 @@ flutter:
     - assets/worlds/streets-0.webp
     - assets/worlds/streets-1.webp
     - assets/worlds/firstLove.webp
+    - assets/worlds/clearBay.webp
+    - assets/worlds/together.webp
     - assets/worlds/whiteHorse.webp
     - assets/worlds/reflection.webp
     - assets/worlds/quietLove.webp
@@ -94,10 +96,16 @@ flutter:
     - assets/audio/bgm_suyan.mp3
     # 歌词子集（常用汉字 + 标点）：进关后按需加载，不再让 17MB 全量字体进入启动清单。
     - assets/fonts/NotoSansSC-Lyrics.ttf
+    - assets/fonts/OFL-NotoSerifSC.txt
+    - assets/fonts/OFL-NotoSansSC.txt
 
   # 内置中文字体（Noto Sans SC，SIL OFL），只含应用文案用到的字符，
   # 这样手机端不用再从 Google 的字体服务器补载中文。
   fonts:
+    - family: LetterSerif
+      fonts:
+        - asset: assets/fonts/LetterSerif.ttf
+          weight: 800
     - family: NotoSansSC
       fonts:
         - asset: assets/fonts/NotoSansSC-Regular.ttf
