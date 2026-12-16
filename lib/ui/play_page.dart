@@ -31,6 +31,7 @@ import 'package:macaron_girlfriend_run/ui/letter_caption.dart';
 import 'package:macaron_girlfriend_run/ui/letter_story.dart';
 import 'package:macaron_girlfriend_run/ui/level_postcard.dart';
 import 'package:macaron_girlfriend_run/ui/paper_flight.dart';
+import 'package:macaron_girlfriend_run/ui/story_reader.dart';
 import 'package:macaron_girlfriend_run/ui/macaron_dialogs.dart';
 
 /// 进关来源：决定「选关」回首页还是回选关地图。
@@ -62,6 +63,29 @@ class PlayPage extends StatefulWidget {
   final int worldIndex;
   final int levelIndex;
   final PlayOrigin origin;
+
+  /// 首页、选关和跨章共用入口。重试与深处关卡保持原来的直达方式。
+  static Widget entry({
+    required int worldIndex,
+    required int levelIndex,
+    PlayOrigin origin = PlayOrigin.map,
+  }) {
+    final play = PlayPage(
+      worldIndex: worldIndex,
+      levelIndex: levelIndex,
+      origin: origin,
+    );
+    final save = SaveService.instance;
+    if (levelIndex != 0 ||
+        worldIndex < 0 ||
+        worldIndex >= SongProfile.songs.length ||
+        save.unlockedGlobalIndex !=
+            SaveService.toGlobal(worldIndex, levelIndex) ||
+        save.introSeen(worldIndex)) {
+      return play;
+    }
+    return ChapterEntry(world: worldIndex, game: play);
+  }
 
   @override
   State<PlayPage> createState() => _PlayPageState();
@@ -447,6 +471,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
           LogicalKeyboardKey.shiftRight,
         ].contains(key)) {
       _setInputMode(InputMode.keyboard);
+      _retrySong();
     }
     if (down &&
         (key == LogicalKeyboardKey.escape || key == LogicalKeyboardKey.keyP)) {
@@ -476,6 +501,14 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       return KeyEventResult.handled;
     }
     return _movementKey(key, down);
+  }
+
+  // 播放被浏览器拦下时，在原始键盘手势中重试，不改变触控布局。
+  void _retrySong() {
+    final audio = AudioService.instance;
+    if (!game.userPaused && !_busy && audio.musicNeedsTap) {
+      audio.unlockAudio();
+    }
   }
 
   KeyEventResult _movementKey(LogicalKeyboardKey key, bool pressed) {
@@ -621,7 +654,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
           '$ending\n'
           '六首歌 · ${SongProfile.storyLevels} 关全部完成\n'
           '分数 ${result.score} · ${List.filled(result.stars, '★').join()}\n'
-          '去商店换一套纪念外观吧\n'
+          '第六封回信到了，去首页「故事」拆信吧\n'
           '全通成就已点亮，随时可以三星重刷～',
       actions: [
         MacaronDialogAction(
@@ -650,7 +683,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
           '《${SongProfile.of(widget.worldIndex).title}》 · 合照 ${widget.worldIndex + 1}/${SongProfile.songs.length}\n'
           '$ending\n'
           '${List.filled(result.stars, '★').join()} · 分数 ${result.score}\n'
-          '世界通关糖果已进钱包\n'
+          '糖果已进钱包。首页「故事」里多了一封回信。\n'
           '${game.starTips()}',
       actions: [
         _levelSelectAction(),
@@ -708,7 +741,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
         Navigator.pushReplacement(
           context,
           CupertinoPageRoute<void>(
-            builder: (_) => PlayPage(
+            builder: (_) => PlayPage.entry(
               worldIndex: next.$1,
               levelIndex: next.$2,
               origin: widget.origin,
@@ -773,21 +806,17 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       return;
     }
     AudioService.instance.click();
-    final pausing = !game.userPaused;
-    if (pausing) _releaseInput();
-    setState(() {
-      game.setPaused(pausing);
-      if (!pausing) {
-        _lifecyclePaused = false;
-      }
-    });
-    if (pausing) {
-      // ignore: unawaited_futures
-      AudioService.instance.pauseBgm();
-    } else {
-      // ignore: unawaited_futures
-      AudioService.instance.resumeBgm();
-    }
+    if (game.userPaused) return _resumePlay();
+    _releaseInput();
+    setState(() => game.setPaused(true));
+    AudioService.instance.pauseBgm();
+  }
+
+  void _resumePlay() {
+    _backgroundSince = null;
+    _lifecyclePaused = false;
+    setState(() => game.setPaused(false));
+    AudioService.instance.resumeBgm();
   }
 
   Future<void> _confirmExit() async {
@@ -805,11 +834,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
           primary: true,
           onPressed: (ctx) {
             Navigator.pop(ctx);
-            setState(() {
-              game.setPaused(false);
-            });
-            // ignore: unawaited_futures
-            AudioService.instance.resumeBgm();
+            _resumePlay();
           },
         ),
         MacaronDialogAction(

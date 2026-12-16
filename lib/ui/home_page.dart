@@ -18,6 +18,7 @@ import 'package:macaron_girlfriend_run/ui/home_cover.dart';
 import 'package:macaron_girlfriend_run/ui/macaron_dialogs.dart';
 import 'package:macaron_girlfriend_run/ui/play_page.dart';
 import 'package:macaron_girlfriend_run/ui/shop_page.dart';
+import 'package:macaron_girlfriend_run/ui/story_reader.dart';
 
 /// 首页
 class HomePage extends StatefulWidget {
@@ -60,7 +61,7 @@ class _HomePageState extends State<HomePage> {
     await Navigator.push(
       context,
       CupertinoPageRoute<void>(
-        builder: (_) => PlayPage(
+        builder: (_) => PlayPage.entry(
           worldIndex: pos.$1,
           levelIndex: pos.$2,
           origin: PlayOrigin.home,
@@ -80,6 +81,7 @@ class _HomePageState extends State<HomePage> {
       cleared: save.unlockedGlobalIndex.clamp(0, SongProfile.storyLevels),
       onContinue: _continue,
       onMap: () => _open(WorldMapPage(initialWorld: world)),
+      onStory: () => _open(const StoryReader()),
       onShop: () => _open(const ShopPage()),
       onHow: () => _open(const HowToPlayPage()),
       onTasks: () => _open(const AchievementsPage()),
@@ -320,8 +322,10 @@ class _WorldMapPageState extends State<WorldMapPage> {
             Navigator.push(
               context,
               CupertinoPageRoute<void>(
-                builder: (_) =>
-                    PlayPage(worldIndex: selectedWorld, levelIndex: level),
+                builder: (_) => PlayPage.entry(
+                  worldIndex: selectedWorld,
+                  levelIndex: level,
+                ),
               ),
             ).then((_) {
               if (mounted) {

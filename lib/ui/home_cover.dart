@@ -38,6 +38,7 @@ class HomeCover extends StatelessWidget {
     required this.hero,
     required this.onContinue,
     required this.onMap,
+    required this.onStory,
     required this.onShop,
     required this.onHow,
     required this.onTasks,
@@ -46,7 +47,13 @@ class HomeCover extends StatelessWidget {
 
   final int world, level, cleared;
   final Widget hero;
-  final VoidCallback onContinue, onMap, onShop, onHow, onTasks, onSettings;
+  final VoidCallback onContinue,
+      onMap,
+      onStory,
+      onShop,
+      onHow,
+      onTasks,
+      onSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -136,7 +143,7 @@ class HomeCover extends StatelessWidget {
         Positioned(
           left: margin,
           bottom: compact ? 0 : h * .045,
-          width: math.min(w - margin * 2, compact ? 377.0 : 490.0),
+          width: math.min(w - margin * 2, compact ? 459.0 : 600.0),
           child: _navigation(compact),
         ),
       ],
@@ -335,6 +342,10 @@ class HomeCover extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
+        Flexible(
+          flex: 2,
+          child: _link('故事', Icons.menu_book_rounded, onStory, size),
+        ),
         Flexible(
           flex: 3,
           child: _link('糖果商店', Icons.shopping_bag_outlined, onShop, size),

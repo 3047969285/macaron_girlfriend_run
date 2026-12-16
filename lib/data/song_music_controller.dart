@@ -152,7 +152,7 @@ class SongMusicController {
         (position - _lastSaved!).abs() >= const Duration(seconds: 3)) {
       final song = _song!;
       _lastSaved = position;
-      unawaited(_persist(song, position).catchError((Object _) {}));
+      unawaited(_persist(song, position));
     }
   }
 
@@ -170,14 +170,17 @@ class SongMusicController {
     _loaded = false;
     _paused = true;
     _position = startOffset(song);
-    await _persist(song, _position!);
+    // 曲终重播不能等待磁盘。所有进度写入仍按顺序完成。
+    unawaited(_persist(song, _position!));
     await _resumeOrStart();
   });
 
   Future<void> _persist(int song, Duration position) {
     if (!_rememberPosition) return Future.value();
-    final result = _saving.then((_) => writePosition(song, position));
-    _saving = result.then((_) {}, onError: (Object _, StackTrace __) {});
-    return result;
+    // 浏览器禁用存储时，保留内存位置，不让失败的写入打断下一首。
+    _saving = _saving
+        .then((_) => writePosition(song, position))
+        .catchError((Object _) {});
+    return _saving;
   }
 }
