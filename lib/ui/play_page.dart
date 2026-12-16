@@ -20,6 +20,7 @@ import 'package:macaron_girlfriend_run/game/player/hero_sprites.dart';
 import 'package:macaron_girlfriend_run/game/render/heart_dance.dart';
 import 'package:macaron_girlfriend_run/game/render/letter_motion.dart';
 import 'package:macaron_girlfriend_run/game/render/level_viewfinder.dart';
+import 'package:macaron_girlfriend_run/game/render/story_trail.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 import 'package:macaron_girlfriend_run/ui/controls.dart';
@@ -31,7 +32,8 @@ import 'package:macaron_girlfriend_run/ui/letter_caption.dart';
 import 'package:macaron_girlfriend_run/ui/letter_story.dart';
 import 'package:macaron_girlfriend_run/ui/level_postcard.dart';
 import 'package:macaron_girlfriend_run/ui/paper_flight.dart';
-import 'package:macaron_girlfriend_run/ui/story_reader.dart';
+import 'package:macaron_girlfriend_run/ui/story_chapter.dart';
+import 'package:macaron_girlfriend_run/ui/story_echo.dart';
 import 'package:macaron_girlfriend_run/ui/macaron_dialogs.dart';
 
 /// 进关来源：决定「选关」回首页还是回选关地图。
@@ -64,29 +66,6 @@ class PlayPage extends StatefulWidget {
   final int levelIndex;
   final PlayOrigin origin;
 
-  /// 首页、选关和跨章共用入口。重试与深处关卡保持原来的直达方式。
-  static Widget entry({
-    required int worldIndex,
-    required int levelIndex,
-    PlayOrigin origin = PlayOrigin.map,
-  }) {
-    final play = PlayPage(
-      worldIndex: worldIndex,
-      levelIndex: levelIndex,
-      origin: origin,
-    );
-    final save = SaveService.instance;
-    if (levelIndex != 0 ||
-        worldIndex < 0 ||
-        worldIndex >= SongProfile.songs.length ||
-        save.unlockedGlobalIndex !=
-            SaveService.toGlobal(worldIndex, levelIndex) ||
-        save.introSeen(worldIndex)) {
-      return play;
-    }
-    return ChapterEntry(world: worldIndex, game: play);
-  }
-
   @override
   State<PlayPage> createState() => _PlayPageState();
 }
@@ -99,9 +78,18 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     widget.worldIndex,
     widget.levelIndex,
   );
+  late final _trail = _letter == null ? null : StoryTrail(game);
   FlightResult? _flight;
   bool _flying = false;
-  String? get _reply => _flight?.answer(widget.worldIndex);
+  String? get _reply {
+    final replies = [
+      if (_trail?.caught == true)
+        StoryEcho.forStage(widget.worldIndex, widget.levelIndex),
+      _flight?.answer(widget.worldIndex),
+    ].whereType<String>();
+    return replies.isEmpty ? null : replies.join('\n');
+  }
+
   late final ValueNotifier<int> _hudTick;
   late final _controls = ValueNotifier((false, 0.0));
   final _keyboardControls = ValueNotifier((false, 0.0));
@@ -126,13 +114,17 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     if (mounted) _lyrics = lines;
   }
 
+  void _mountWorldEffects() {
+    if (!game.levelReady || _dance.parent != null) return;
+    if (_trail case final trail?) game.world.add(trail);
+    game.world.add(_motion);
+    game.world.add(_dance);
+  }
+
   // 常规跑动时只有秒数会变。冷却进度只更新触控区。
   void _refreshHud() {
     if (!mounted) return;
-    if (game.levelReady && _dance.parent == null) {
-      game.world.add(_motion);
-      game.world.add(_dance);
-    }
+    _mountWorldEffects();
     final controls = (
       game.weaponVisible,
       (game.cooldownRatioOf(game.songTheme.signatureSkill) * 100).ceil() / 100,
@@ -156,6 +148,8 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     final next = (
       game.levelReady,
       _nearLetter,
+      _trail?.caught,
+      _trail?.passed,
       game.lives,
       game.totalCoins,
       game.collected,
@@ -571,9 +565,11 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     final memory =
         LyricWorld.memories[SongProfile.songIndexOf(widget.worldIndex)];
     final ending = [
-      memory.ending,
-      if (_letter case final letter?) letter.ending,
-      if (_reply case final line?) '回信 · $line',
+      _letter?.ending ?? memory.ending,
+      if (_reply case final line?) line,
+      if (_letter != null &&
+          widget.levelIndex == GameConstants.levelsPerWorld - 1)
+        '你的回信\n${StoryChapter.chapters[widget.worldIndex].reply}',
     ].join('\n');
     final storyFinished = global + 1 == SongProfile.storyLevels;
     if (storyFinished && !SaveService.instance.allClearCelebrated) {
@@ -654,7 +650,6 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
           '$ending\n'
           '六首歌 · ${SongProfile.storyLevels} 关全部完成\n'
           '分数 ${result.score} · ${List.filled(result.stars, '★').join()}\n'
-          '第六封回信到了，去首页「故事」拆信吧\n'
           '全通成就已点亮，随时可以三星重刷～',
       actions: [
         MacaronDialogAction(
@@ -683,7 +678,6 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
           '《${SongProfile.of(widget.worldIndex).title}》 · 合照 ${widget.worldIndex + 1}/${SongProfile.songs.length}\n'
           '$ending\n'
           '${List.filled(result.stars, '★').join()} · 分数 ${result.score}\n'
-          '糖果已进钱包。首页「故事」里多了一封回信。\n'
           '${game.starTips()}',
       actions: [
         _levelSelectAction(),
@@ -741,7 +735,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
         Navigator.pushReplacement(
           context,
           CupertinoPageRoute<void>(
-            builder: (_) => PlayPage.entry(
+            builder: (_) => PlayPage(
               worldIndex: next.$1,
               levelIndex: next.$2,
               origin: widget.origin,
@@ -925,7 +919,12 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       builder: (_, _, _) => AnimatedOpacity(
         opacity: _nearLetter ? 0 : 1,
         duration: const Duration(milliseconds: 90),
-        child: LetterCaption(story: story, game: game),
+        child: LetterCaption(
+          story: story,
+          game: game,
+          trail: _trail,
+          obscured: _nearLetter,
+        ),
       ),
     ),
   );

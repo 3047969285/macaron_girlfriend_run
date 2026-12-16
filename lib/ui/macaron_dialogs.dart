@@ -160,7 +160,9 @@ class _CelebrationBodyState extends State<CelebrationBody>
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
-        final elapsed = _controller.value * 800;
+        // 带上照片和回信时可能超过八行，最后一行也要完整显现。
+        final elapsed =
+            _controller.value * (lines.length < 8 ? 800 : lines.length * 100);
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [

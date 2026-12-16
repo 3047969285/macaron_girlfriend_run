@@ -57,14 +57,6 @@ class SaveService {
   Future<bool> saveSongWorldPostcard(String phrase) async =>
       await _prefs?.setString(_keySongWorldPostcard, phrase) ?? false;
 
-  String _introKey(int world) => _progress('story.intro.v1.$world');
-
-  bool introSeen(int world) => _prefs?.getBool(_introKey(world)) ?? false;
-
-  Future<void> markIntroSeen(int world) async {
-    await _prefs?.setBool(_introKey(world), true);
-  }
-
   Duration? songPosition(int song) {
     final millis = _prefs?.getInt(_progress('song_position_$song'));
     return millis == null || millis < 0 ? null : Duration(milliseconds: millis);
@@ -403,7 +395,8 @@ class SaveService {
       await _prefs?.remove(_progress('world_clear_bonus_$w'));
     }
     for (var song = 0; song < SongProfile.songs.length; song++) {
-      await _prefs?.remove(_introKey(song));
+      // 旧版开场翻页记录仅在玩家主动重置时清理。
+      await _prefs?.remove(_progress('story.intro.v1.$song'));
       await _prefs?.remove(_progress('song_position_$song'));
     }
     await _prefs?.setBool(_keyTutorial, false);

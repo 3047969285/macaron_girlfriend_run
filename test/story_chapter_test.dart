@@ -3,7 +3,7 @@ import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/ui/story_chapter.dart';
 
 void main() {
-  test('每首主线歌曲有三页开场和一封回信，依次对应插画中的物件', () {
+  test('每首主线歌曲有三页回忆和一封回信，依次对应插画中的物件', () {
     const chapters = StoryChapter.chapters;
     const details = ['合照', '白围巾', '车窗', '花架', '闹钟', '便利店'];
     expect(chapters, hasLength(SongProfile.songs.length));

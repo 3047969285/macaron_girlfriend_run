@@ -17,37 +17,9 @@ const _gold = Color(0xffffd68d);
 const _ivory = Color(0xfffff8e9);
 const _ink = Color(0xff301c30);
 
-/// 在第一关真正挂载前读信，避免剧情期间倒计时或让角色受伤。
-class ChapterEntry extends StatefulWidget {
-  const ChapterEntry({super.key, required this.world, required this.game});
-
-  final int world;
-  final Widget game;
-
-  @override
-  State<ChapterEntry> createState() => _ChapterEntryState();
-}
-
-class _ChapterEntryState extends State<ChapterEntry> {
-  bool _playing = false;
-
-  void _start() {
-    if (_playing) return;
-    setState(() => _playing = true);
-  }
-
-  @override
-  Widget build(BuildContext context) => _playing
-      ? widget.game
-      : StoryReader(world: widget.world, onStart: _start);
-}
-
-/// 自动序章仅展示本章。首页的故事册还可从头回看，读到另一人的回信。
+/// 首页的插画册仅供回看。进关时直接开跑，沿途收信。
 class StoryReader extends StatefulWidget {
-  const StoryReader({super.key, this.world = 0, this.onStart});
-
-  final int world;
-  final VoidCallback? onStart;
+  const StoryReader({super.key});
 
   @override
   State<StoryReader> createState() => _StoryReaderState();
@@ -55,19 +27,16 @@ class StoryReader extends StatefulWidget {
 
 class _StoryReaderState extends State<StoryReader> with WidgetsBindingObserver {
   final _audio = AudioService.instance;
-  late int _world = widget.world;
+  int _world = 0;
   int _page = 0;
   bool _leaving = false;
   bool _background = false;
 
-  bool get _automatic => widget.onStart != null;
   int get _completed =>
       SaveService.instance.unlockedGlobalIndex ~/ GameConstants.levelsPerWorld;
   bool get _hasNext =>
-      !_automatic &&
-      _world < _completed &&
-      _world + 1 < StoryChapter.chapters.length;
-  bool get _hasReply => !_automatic && _world < _completed;
+      _world < _completed && _world + 1 < StoryChapter.chapters.length;
+  bool get _hasReply => _world < _completed;
   StoryChapter get _story => StoryChapter.chapters[_world];
   bool get _reply => _page == _story.pages.length;
   int get _length => _story.pages.length + (_hasReply ? 1 : 0);
@@ -81,11 +50,7 @@ class _StoryReaderState extends State<StoryReader> with WidgetsBindingObserver {
 
   void _playSong() {
     unawaited(
-      _audio.startBgm(
-        worldIndex: _world,
-        owner: this,
-        rememberPosition: _automatic,
-      ),
+      _audio.startBgm(worldIndex: _world, owner: this, rememberPosition: false),
     );
   }
 
@@ -109,33 +74,15 @@ class _StoryReaderState extends State<StoryReader> with WidgetsBindingObserver {
     }
   }
 
-  void _remember() {
-    final save = SaveService.instance;
-    if (save.introSeen(_world)) return;
-    // 只记录看完或明确跳过的序章，保存失败也可以开跑。
-    unawaited(save.markIntroSeen(_world).catchError((Object _) {}));
-  }
-
   void _close() {
     if (_leaving || !Navigator.canPop(context)) return;
     _leaving = true;
-    if (_page + 1 >= _story.pages.length) _remember();
     Navigator.pop(context);
   }
 
-  void _finish() {
-    if (_leaving) return;
-    if (!_automatic) return _close();
-    _leaving = true;
-    _remember();
-    unawaited(_audio.unlockAudio());
-    widget.onStart!();
-  }
-
   void _chapter(int delta) {
-    if (_leaving || _automatic) return;
+    if (_leaving) return;
     if (delta > 0 ? !_hasNext : _world == 0) return;
-    if (_page + 1 >= _story.pages.length) _remember();
     setState(() {
       _world += delta;
       _page = 0;
@@ -153,7 +100,7 @@ class _StoryReaderState extends State<StoryReader> with WidgetsBindingObserver {
     } else if (_hasNext) {
       _chapter(1);
     } else {
-      _finish();
+      _close();
     }
   }
 
@@ -167,7 +114,7 @@ class _StoryReaderState extends State<StoryReader> with WidgetsBindingObserver {
       case LogicalKeyboardKey.arrowLeft:
         _turn(-1);
       case LogicalKeyboardKey.escape:
-        _automatic ? _finish() : _close();
+        _close();
       default:
         return KeyEventResult.ignored;
     }
@@ -176,7 +123,6 @@ class _StoryReaderState extends State<StoryReader> with WidgetsBindingObserver {
 
   String get _action {
     if (_page + 1 < _story.pages.length) return '下一页';
-    if (_automatic) return '出发';
     if (_hasReply && !_reply) return '拆开回信';
     return _hasNext ? '下一章' : '回到首页';
   }
@@ -235,7 +181,7 @@ class _StoryReaderState extends State<StoryReader> with WidgetsBindingObserver {
         ),
         Expanded(
           child: Text(
-            _automatic ? '故事序章' : '我们的故事',
+            '我们的故事',
             style: TextStyle(
               color: _ivory,
               fontSize: compact ? 14 : 18,
@@ -244,21 +190,12 @@ class _StoryReaderState extends State<StoryReader> with WidgetsBindingObserver {
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        if (_automatic)
-          TextButton.icon(
-            style: TextButton.styleFrom(foregroundColor: _ivory),
-            onPressed: _finish,
-            icon: const Icon(Icons.skip_next_rounded),
-            label: const Text('跳过'),
-          )
-        else ...[
-          _switchChapter(-1),
-          Text(
-            '${_world + 1} / ${StoryChapter.chapters.length}',
-            style: TextStyle(color: _ivory, fontSize: compact ? 14 : 17),
-          ),
-          _switchChapter(1),
-        ],
+        _switchChapter(-1),
+        Text(
+          '${_world + 1} / ${StoryChapter.chapters.length}',
+          style: TextStyle(color: _ivory, fontSize: compact ? 14 : 17),
+        ),
+        _switchChapter(1),
       ],
     ),
   );
@@ -318,9 +255,7 @@ class _StoryReaderState extends State<StoryReader> with WidgetsBindingObserver {
       children: [
         IconButton(
           tooltip: '上一页',
-          onPressed: _page > 0 || !_automatic && _world > 0
-              ? () => _turn(-1)
-              : null,
+          onPressed: _page > 0 || _world > 0 ? () => _turn(-1) : null,
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 17),
           color: _ivory,
           disabledColor: Colors.white30,

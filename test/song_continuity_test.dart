@@ -12,6 +12,8 @@ import 'package:macaron_girlfriend_run/data/audio_service.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/main.dart';
+import 'package:macaron_girlfriend_run/ui/home_page.dart';
+import 'package:macaron_girlfriend_run/ui/letter_story.dart';
 import 'package:macaron_girlfriend_run/ui/play_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -75,7 +77,7 @@ void main() {
 
   const phone = Size(844, 390);
   const desktop = Size(1624, 998);
-  _playbackTest('序章后台恢复后出发，同一首歌不中断也不重播', (t) => _readIntro(t, phone));
+  _playbackTest('首页直接开跑，关内读信不打断音乐，切回前台续播原曲', (t) => _runStory(t, phone));
   _scenario('退出确认框继续玩，纸鸟切后台后恢复原曲', phone, _afterExit);
   _scenario('自动恢复被拒后，电脑按方向键可重新起播', desktop, _keyboard);
   _scenario('手机用触控按键恢复受阻曲目，手动暂停时不自动续播', phone, _touch);
@@ -130,26 +132,41 @@ void _viewport(WidgetTester t, Size size) {
   addTearDown(t.view.resetDevicePixelRatio);
 }
 
-Future<void> _readIntro(WidgetTester t, Size size) async {
+Future<void> _runStory(WidgetTester t, Size size) async {
   _viewport(t, size);
   await t.pumpWidget(
-    MaterialApp(
-      builder: macaronAppShell,
-      home: PlayPage.entry(worldIndex: 0, levelIndex: 0),
-    ),
+    const MaterialApp(builder: macaronAppShell, home: HomePage()),
   );
   await _frame(t);
-  expect(find.byType(PlayPage), findsNothing);
-  expect(_playing, isTrue);
-  await _background(t);
+  await t.tap(find.text('经典跑酷'));
+  await _frame(t);
+  expect(find.byType(PlayPage), findsOneWidget);
+  final game = t
+      .widget<GameWidget<MacaronGame>>(find.byType(GameWidget<MacaronGame>))
+      .game!;
+  final story = LetterStory.forStage(0, 0)!;
+  expect(game.levelReady, isTrue);
+  expect(_audio.currentSong, 0);
   expect(_playing, isTrue);
   final before = (_starts, _pauses);
-  for (final button in ['下一页', '下一页', '出发']) {
-    await t.tap(find.text(button));
-    await _frame(t);
+  await _frame(t);
+  expect(find.text(story.opening), findsOneWidget);
+  final start = game.player.x;
+  await t.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+  try {
+    for (var i = 0; i < 300; i++) {
+      game.update(1 / 60);
+    }
+  } finally {
+    await t.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
   }
-  expect(find.byType(PlayPage), findsOneWidget);
+  await _frame(t);
+  expect(game.player.x, greaterThan(start));
+  expect(find.text(story.discovery), findsOneWidget);
   expect((_starts, _pauses), before);
+  await _background(t);
+  expect(game.userPaused, isFalse);
+  expect((_starts, _pauses), (before.$1 + 1, before.$2 + 1));
 }
 
 Future<MacaronGame> _open(WidgetTester t, Size size) async {

@@ -61,7 +61,7 @@ class _HomePageState extends State<HomePage> {
     await Navigator.push(
       context,
       CupertinoPageRoute<void>(
-        builder: (_) => PlayPage.entry(
+        builder: (_) => PlayPage(
           worldIndex: pos.$1,
           levelIndex: pos.$2,
           origin: PlayOrigin.home,
@@ -322,10 +322,8 @@ class _WorldMapPageState extends State<WorldMapPage> {
             Navigator.push(
               context,
               CupertinoPageRoute<void>(
-                builder: (_) => PlayPage.entry(
-                  worldIndex: selectedWorld,
-                  levelIndex: level,
-                ),
+                builder: (_) =>
+                    PlayPage(worldIndex: selectedWorld, levelIndex: level),
               ),
             ).then((_) {
               if (mounted) {
@@ -961,7 +959,8 @@ class HowToPlayPage extends StatelessWidget {
         _TipCard(
           icon: Icons.mail_outline,
           title: '纸鸟与倒影',
-          body: '点「纸鸟」或按 E，画线接住两半心。按空格或点「翻面」切换水面和倒影。',
+          body:
+              '跳起接住跑道上的合照、黄伞等信物，读到对方的悄悄话。错过也能通关。\n点「纸鸟」或按 E，画线接住两半心。按空格或点「翻面」切换水面和倒影。',
         ),
         SizedBox(height: 10),
         _TipCard(
