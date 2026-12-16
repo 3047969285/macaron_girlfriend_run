@@ -103,177 +103,142 @@ class TouchControls extends StatefulWidget {
 }
 
 class _TouchControlsState extends State<TouchControls> {
-  static const double _wheelSize = 104;
-
-  /// 最大的跳跃键：中心距右下角的横向 / 纵向距离和直径。
-  static const double _runRx = 52;
-  static const double _runBy = 52;
-  static const double _runSize = 88;
-
-  /// 其余按钮围着跳跃键的弧线半径。
-  static const double _arcRadius = 114;
-  static const double _baseWidth = 385;
-  static const double _baseHeight = 200;
-
-  /// 轮盘推到底时奔跑。
-  bool _wheelRun = false;
-  bool _runSent = false;
-
-  void _syncRun() {
-    final run = _wheelRun;
-    if (run != _runSent) {
-      _runSent = run;
-      widget.onRun(run);
-    }
-  }
-
-  @override
-  void dispose() {
-    if (_runSent) {
-      widget.onRun(false);
-    }
-    super.dispose();
-  }
+  static const _wheelSize = 104.0;
+  static const _side = 10.0;
+  static const _bottom = 8.0;
 
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
-    final width = MediaQuery.sizeOf(context).width;
-    final available = width - pad.left - pad.right - 16;
-    final maxScale = (available / _baseWidth).clamp(0.6, 1.25);
-    final compact = widget.compact && MediaQuery.sizeOf(context).height < 460;
-    final preferred = compact ? widget.scale * .86 : widget.scale;
-    final s = preferred.clamp(0.6, maxScale).toDouble();
-    const side = 10.0, bottom = 8.0;
-    final rightPad = side + pad.right;
-    final bottomPad = bottom + pad.bottom;
-    final wheelHeight = (_baseHeight + 8) * s + bottom;
-
-    // 以屏幕右下角为原点量中心点（向左 rx，向上 by），统一放置圆形按钮。
-    Widget place(double rx, double by, double size, Widget child) {
-      return Positioned(
-        right: rightPad + (rx - size / 2) * s,
-        bottom: bottomPad + (by - size / 2) * s,
-        width: size * s,
-        height: size * s,
-        child: child,
-      );
-    }
-
-    // 在以跳跃键为圆心的弧线上放按钮：角度从正左（0°）逆时针往正上方（90°）数。
-    Widget arc(double degrees, double size, Widget child) {
-      final a = degrees * math.pi / 180;
-      return place(
-        _runRx + _arcRadius * math.cos(a),
-        _runBy + _arcRadius * math.sin(a),
-        size,
-        child,
-      );
-    }
-
-    final hasCycle = widget.onCycleSkill != null && widget.onSkill != null;
-    // 触控区到右侧按钮群之前为止，至少容得下一个轮盘。
-    final wheelAreaWidth = math.max(
-      _wheelSize * s + 2 * side,
-      math.min(width * 0.4, width - _baseWidth * s - 4) - pad.left,
+    final safe = pad.deflateSize(MediaQuery.sizeOf(context));
+    final compact = widget.compact && safe.height < 460;
+    final preferred = widget.scale * (compact ? .86 : 1);
+    final maxByWidth = (safe.width - 2 * _side) / 385;
+    final maxByHeight = safe.height * (compact ? .32 : .38) / _wheelSize;
+    final ceiling = math.min(maxByWidth, maxByHeight).clamp(.6, 1.25);
+    final scale = preferred.clamp(.6, ceiling);
+    final height = math.min(
+      safe.height,
+      math.max(132.0, 208 * scale) + _bottom,
     );
-    final children = <Widget>[
-      // 左半边整块都是摇杆触控区（浮动圆心），手指不必精确落在小圆上。
-      Positioned(
-        left: pad.left,
-        bottom: pad.bottom,
-        width: wheelAreaWidth,
-        height: wheelHeight,
-        child: _MoveWheel(
-          diameter: _wheelSize * s,
-          homeLeft: side,
-          homeBottom: bottom,
-          onLeft: widget.onLeft,
-          onRight: widget.onRight,
-          onFull: (full) {
-            _wheelRun = full;
-            _syncRun();
-          },
-          onVertical: widget.onVertical ?? (_) {},
-          onInteract: widget.onInteract,
-        ),
-      ),
-      // 王者荣耀式排布：跳跃键在右下角正中，其余按钮沿弧线围着它——
-      // 蹲在左边靠下，闪冲在斜上方。
-      place(
-        _runRx,
-        _runBy,
-        _runSize,
-        _RoundHold(
-          label: '跳',
-          compact: compact,
-          onChanged: widget.onJumpHeld,
-          onInteract: widget.onInteract,
-          fill: Color.lerp(widget.skillTint, Colors.white, .36)!,
-          size: _runSize * s,
-        ),
-      ),
-      if (widget.onDuck != null)
-        arc(
-          5,
-          54,
-          _RoundHold(
-            label: '蹲',
-            compact: compact,
-            onChanged: widget.onDuck!,
-            onInteract: widget.onInteract,
-            fill: MacaronColors.lilac,
-            size: 54 * s,
-          ),
-        ),
-      if (widget.onSkill != null)
-        arc(
-          40,
-          58,
-          _SkillButton(
-            onPressed: widget.onSkill!,
-            onInteract: widget.onInteract,
-            cooldown: widget.skillCooldown,
-            label: widget.skillLabel,
-            compact: compact,
-            tint: widget.skillTint,
-            size: 58 * s,
-          ),
-        ),
-      // 射击和“换”放在外圈，不挤占拇指最常用的那一圈。
-      if (widget.onShoot != null)
-        place(
-          224,
-          58,
-          48,
-          _RoundHold(
-            label: '射击',
-            compact: compact,
-            onChanged: widget.onShoot!,
-            onInteract: widget.onInteract,
-            fill: MacaronColors.rose,
-            size: 48 * s,
-          ),
-        ),
-      if (hasCycle)
-        place(
-          214,
-          122,
-          30,
-          _CycleButton(
-            onCycle: widget.onCycleSkill!,
-            onInteract: widget.onInteract,
-            size: 30 * s,
-          ),
-        ),
-    ];
 
     return SizedBox(
       width: double.infinity,
-      height: wheelHeight + pad.bottom,
-      child: Stack(children: children),
+      height: height + pad.bottom,
+      child: Stack(
+        children: [
+          _wheel(pad, safe.width, height, scale),
+          ..._actions(pad, scale, compact),
+        ],
+      ),
     );
   }
+
+  Widget _wheel(EdgeInsets pad, double width, double height, double scale) {
+    final diameter = _wheelSize * scale;
+    // 左手允许浮动落指，但不能抢到右侧最外圈按钮的触控。
+    final reach = math.min(width * .4, width - 255 * scale - _side);
+    return Positioned(
+      left: pad.left,
+      bottom: pad.bottom,
+      width: math.max(diameter + 2 * _side, reach),
+      height: height,
+      child: _MoveWheel(
+        diameter: diameter,
+        homeLeft: _side,
+        homeBottom: _bottom,
+        onLeft: widget.onLeft,
+        onRight: widget.onRight,
+        onFull: widget.onRun,
+        onVertical: widget.onVertical ?? (_) {},
+        onInteract: widget.onInteract,
+      ),
+    );
+  }
+
+  List<Widget> _actions(EdgeInsets pad, double scale, bool compact) {
+    final jump = math.max(64.0, 88 * scale);
+    final duck = math.max(44.0, 54 * scale);
+    final shoot = math.max(44.0, 48 * scale);
+    final skill = math.max(46.0, 58 * scale);
+    final jumpX = jump / 2 + 6;
+    final duckX = jump + duck / 2 + 6 + 18 * scale;
+    final shootX = duckX + (duck + shoot) / 2 + 5;
+    final groundY = jump / 2 + 6;
+    // 矮屏把技能键放在蹲键上方，留出路标下沿和起跳点。
+    final skillY = groundY + 9 + (duck + skill) / 2;
+    final skillX = duckX - 10 * scale;
+
+    Widget place(double x, double y, double d, Widget child) => Positioned(
+      right: pad.right + _side + x - d / 2,
+      bottom: pad.bottom + _bottom + y - d / 2,
+      width: d,
+      height: d,
+      child: child,
+    );
+
+    final tint = Color.lerp(widget.skillTint, Colors.white, .36)!;
+    return [
+      place(
+        jumpX,
+        groundY,
+        jump,
+        _hold('跳', jump, compact, tint, widget.onJumpHeld),
+      ),
+      if (widget.onDuck case final action?)
+        place(
+          duckX,
+          groundY + 6,
+          duck,
+          _hold('蹲', duck, compact, MacaronColors.lilac, action),
+        ),
+      if (widget.onSkill != null)
+        place(skillX, skillY, skill, _skill(skill, compact)),
+      if (widget.onShoot case final action?)
+        place(
+          shootX,
+          groundY + 6,
+          shoot,
+          _hold('射击', shoot, compact, MacaronColors.rose, action),
+        ),
+      if (widget.onCycleSkill != null && widget.onSkill != null)
+        place(
+          shootX,
+          skillY,
+          44,
+          _CycleButton(
+            onCycle: widget.onCycleSkill!,
+            onInteract: widget.onInteract,
+            size: 44,
+          ),
+        ),
+    ];
+  }
+
+  _RoundHold _hold(
+    String label,
+    double size,
+    bool compact,
+    Color fill,
+    ValueChanged<bool> onChanged,
+  ) => _RoundHold(
+    label: label,
+    compact: compact,
+    onChanged: onChanged,
+    onInteract: widget.onInteract,
+    fill: fill,
+    size: size,
+  );
+
+  Widget _skill(double size, bool compact) => _SkillButton(
+    onPressed: widget.onSkill!,
+    onInteract: widget.onInteract,
+    cooldown: widget.skillCooldown,
+    label: widget.skillLabel,
+    compact: compact,
+    tint: widget.skillTint,
+    size: size,
+  );
 }
 
 /// 摇杆圆盘的 key（测试用来找到圆盘本身）。
@@ -403,6 +368,8 @@ class _MoveWheelState extends State<_MoveWheel> {
 
   @override
   void dispose() {
+    // 转屏或暂停会移除控件，旧指针的抬起事件可能晚一帧才送达。
+    _pointer = null;
     if (_dir != 0) {
       _setDir(0);
     }
@@ -637,6 +604,12 @@ class _SkillButtonState extends State<_SkillButton> {
   int? _activePointer;
 
   @override
+  void dispose() {
+    _activePointer = null;
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final ratio = widget.cooldown.clamp(0.0, 1.0);
     final ready = ratio <= 0.001;
@@ -742,26 +715,29 @@ class _RoundHold extends StatefulWidget {
 }
 
 class _RoundHoldState extends State<_RoundHold> {
-  bool _down = false;
+  int? _activePointer;
+  bool get _down => _activePointer != null;
 
-  void _set(bool v) {
-    if (_down == v) {
-      return;
-    }
-    setState(() => _down = v);
-    if (v) {
-      widget.onInteract?.call();
-    }
-    widget.onChanged(v);
+  void _press(PointerDownEvent event) {
+    if (_activePointer != null) return;
+    setState(() => _activePointer = event.pointer);
+    widget.onInteract?.call();
+    widget.onChanged(true);
+  }
+
+  void _release(PointerEvent event) {
+    if (!mounted || _activePointer != event.pointer) return;
+    setState(() => _activePointer = null);
+    widget.onChanged(false);
   }
 
   @override
   Widget build(BuildContext context) {
     return Listener(
       behavior: HitTestBehavior.opaque,
-      onPointerDown: (_) => _set(true),
-      onPointerUp: (_) => _set(false),
-      onPointerCancel: (_) => _set(false),
+      onPointerDown: _press,
+      onPointerUp: _release,
+      onPointerCancel: _release,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 80),
         width: widget.size,

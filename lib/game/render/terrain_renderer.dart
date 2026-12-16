@@ -1432,6 +1432,10 @@ class TerrainRenderer extends PositionComponent {
   }
 
   void _drawPlatformCluster(Canvas canvas, Rect r, {bool duckCeiling = false}) {
+    if (!duckCeiling && _theme == SongWorldTheme.firstLove) {
+      _drawShopAwning(canvas, r);
+      return;
+    }
     final accent = _theme?.light ?? palette.ground;
     final rim = duckCeiling ? const Color(0xffd87b4f) : _base;
     final radius = Radius.circular(
@@ -1472,47 +1476,109 @@ class TerrainRenderer extends PositionComponent {
         ..strokeCap = StrokeCap.round,
     );
     if (!duckCeiling) {
-      // 一层浅色夹心，上下壳保留完整的落脚边界。
-      final filling = RRect.fromRectAndRadius(
-        Rect.fromLTWH(r.left + 1, r.center.dy - 1.5, r.width - 2, 5),
-        const Radius.circular(4),
-      );
-      canvas.drawRRect(
-        filling.shift(const Offset(0, 1.6)),
-        Paint()..color = rim.withValues(alpha: .38),
-      );
-      canvas.drawRRect(
-        filling,
-        Paint()..color = Color.lerp(accent, const Color(0xffffe3ed), .75)!,
-      );
-      canvas.drawRRect(
-        filling.deflate(1.5),
-        Paint()..color = const Color(0x93fff8f5),
-      );
-      final glaze = Paint()
-        ..color = Colors.white.withValues(alpha: .85)
-        ..strokeWidth = 2
-        ..strokeCap = StrokeCap.round;
+      _drawFilling(canvas, r, rim, accent);
+      return;
+    }
+    final marker = Paint()
+      ..color = palette.accent.withValues(alpha: 0.76)
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round;
+    for (var x = r.left + 14; x < r.right - 6; x += 24) {
       canvas.drawLine(
-        Offset(r.left + 9, r.top + 9),
-        Offset(r.left + 16, r.top + 9),
-        glaze,
+        Offset(x, r.bottom - 3),
+        Offset(x + 8, r.bottom - 3),
+        marker,
       );
-      canvas.drawCircle(Offset(r.left + 21, r.top + 9), 1.4, glaze);
     }
-    if (duckCeiling) {
-      final marker = Paint()
-        ..color = palette.accent.withValues(alpha: 0.76)
-        ..strokeWidth = 2.2
-        ..strokeCap = StrokeCap.round;
-      for (var x = r.left + 14; x < r.right - 6; x += 24) {
-        canvas.drawLine(
-          Offset(x, r.bottom - 3),
-          Offset(x + 8, r.bottom - 3),
-          marker,
-        );
-      }
+  }
+
+  void _drawFilling(Canvas canvas, Rect r, Color rim, Color accent) {
+    // 一层浅色夹心，上下壳保留完整的落脚边界。
+    final filling = RRect.fromRectAndRadius(
+      Rect.fromLTWH(r.left + 1, r.center.dy - 1.5, r.width - 2, 5),
+      const Radius.circular(4),
+    );
+    canvas.drawRRect(
+      filling.shift(const Offset(0, 1.6)),
+      Paint()..color = rim.withValues(alpha: .38),
+    );
+    canvas.drawRRect(
+      filling,
+      Paint()..color = Color.lerp(accent, const Color(0xffffe3ed), .75)!,
+    );
+    canvas.drawRRect(
+      filling.deflate(1.5),
+      Paint()..color = const Color(0x93fff8f5),
+    );
+    final glaze = Paint()
+      ..color = Colors.white.withValues(alpha: .85)
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(r.left + 9, r.top + 9),
+      Offset(r.left + 16, r.top + 9),
+      glaze,
+    );
+    canvas.drawCircle(Offset(r.left + 21, r.top + 9), 1.4, glaze);
+  }
+
+  // 雨街的实心落脚点沿用店铺雨篷的轮廓。缝线只画在瓦片内，顶边始终连贯。
+  void _drawShopAwning(Canvas canvas, Rect r) {
+    final panel = RRect.fromRectAndRadius(r, const Radius.circular(6));
+    final paint = Paint()..color = const Color(0xff432738);
+    canvas.drawRRect(panel, paint);
+    final cloth = r.deflate(1.4);
+    final folds = math.max(2, (r.width / 29).round());
+    final width = cloth.width / folds;
+    final hem = cloth.bottom - 7;
+    final seam = Path();
+    for (var i = 0; i < folds; i++) {
+      final left = cloth.left + i * width;
+      final right = left + width;
+      final center = (left + right) / 2;
+      final patch = Path()
+        ..moveTo(left, cloth.top + 3)
+        ..lineTo(right, cloth.top + 3)
+        ..lineTo(right, hem)
+        ..quadraticBezierTo(center, hem + 13, left, hem)
+        ..close();
+      paint.color = i.isEven ? const Color(0xffce5365) : const Color(0xffffd4b6);
+      canvas.drawPath(patch, paint);
+      seam
+        ..moveTo(left + 1, hem - 2)
+        ..quadraticBezierTo(center, hem + 9, right - 1, hem - 2);
     }
+    _awningLight(canvas, cloth, hem);
+    paint
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = const Color(0xccfff0bd);
+    canvas.drawPath(seam, paint);
+    final ledge = RRect.fromRectAndRadius(
+      Rect.fromLTWH(cloth.left, cloth.top, cloth.width, 4),
+      const Radius.circular(2),
+    );
+    canvas.drawRRect(ledge, Paint()..color = const Color(0xffffefbb));
+  }
+
+  void _awningLight(Canvas canvas, Rect cloth, double hem) {
+    final shading = ui.Gradient.linear(
+      cloth.topCenter,
+      cloth.bottomCenter,
+      const [
+        Color(0x97fffbc9),
+        Color(0x17fff5d4),
+        Color(0x35331534),
+        Color(0x98ffdaae),
+        Color(0x87341930),
+      ],
+      const [0, .3, .63, .66, .8],
+    );
+    canvas.drawRect(
+      Rect.fromLTRB(cloth.left, cloth.top + 3, cloth.right, hem),
+      Paint()..shader = shading,
+    );
+    shading.dispose();
   }
 
   void _drawScenery(Canvas canvas) {

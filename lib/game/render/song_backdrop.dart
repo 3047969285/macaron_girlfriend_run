@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flame/components.dart' show CameraComponent, PositionComponent;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
@@ -47,7 +48,7 @@ class WorldBackdrop extends PositionComponent {
       _shader = program.fragmentShader();
       _attachSampler();
     } catch (error) {
-      // 部分旧浏览器不支持运行时着色器。原画仍用高质量采样。
+      // 原生端也可能不支持运行时着色器。原画仍用高质量采样。
       debugPrint('Landscape shader unavailable: ${error.runtimeType}');
     }
   }
@@ -82,7 +83,9 @@ class WorldBackdrop extends PositionComponent {
     super.onMount();
     _stream = songLandscape(worldIndex).resolve(ImageConfiguration.empty)
       ..addListener(_listener);
-    unawaited(_prepareDetail());
+    // 浏览器可能编译成功却只输出黑色，捕获异常无法兜底。
+    // 网页直接采样原图，显影仍按相同的饱和度和色温过渡。
+    if (!kIsWeb) unawaited(_prepareDetail());
   }
 
   @override
@@ -122,6 +125,46 @@ class WorldBackdrop extends PositionComponent {
     );
   }
 
+  int _lastTint = -1;
+
+  void _updatePhotoTint() {
+    final step = (_color * 32).round();
+    if (_lastTint == step) return;
+    _lastTint = step;
+    final t = step / 32;
+    final saturation = .84 + .19 * t;
+    final grey = 1 - saturation;
+    final red = .955 + .075 * t;
+    final green = .977 + .033 * t;
+    final blue = 1 - .015 * t;
+    final r = grey * .2126;
+    final g = grey * .7152;
+    final b = grey * .0722;
+    // 先按亮度混合灰度，再分别调整三色通道，保持透明度。
+    _paint.colorFilter = ColorFilter.matrix(<double>[
+      (r + saturation) * red,
+      g * red,
+      b * red,
+      0,
+      0,
+      r * green,
+      (g + saturation) * green,
+      b * green,
+      0,
+      0,
+      r * blue,
+      g * blue,
+      (b + saturation) * blue,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+    ]);
+  }
+
   @override
   void render(Canvas canvas) {
     final ui.Image? image = _frame?.image;
@@ -137,6 +180,7 @@ class WorldBackdrop extends PositionComponent {
     );
     final shader = _shader;
     if (shader == null || _detail.shader == null) {
+      _updatePhotoTint();
       canvas.drawImageRect(image, src, view, _paint);
     } else {
       shader

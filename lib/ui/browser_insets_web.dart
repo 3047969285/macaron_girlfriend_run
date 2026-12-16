@@ -3,6 +3,11 @@ import 'dart:js_interop';
 import 'package:flutter/widgets.dart';
 import 'package:web/web.dart' as web;
 
+/// 平板浏览器可能报告桌面系统。只有主指针为触屏才优先显示摇杆。
+bool get browserPrefersTouch =>
+    web.window.navigator.maxTouchPoints > 0 &&
+    web.window.matchMedia('(pointer: coarse)').matches;
+
 /// Web 端的 FlutterView 可能始终报告零边距。用两个不可见的探针分别
 /// 观察相对的角，左右对调或浏览器工具栏收起时也能更新，不逐帧查询布局。
 VoidCallback watchBrowserInsets(ValueChanged<EdgeInsets> onChange) {

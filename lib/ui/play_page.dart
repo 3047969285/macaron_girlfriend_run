@@ -10,15 +10,20 @@ import 'package:macaron_girlfriend_run/data/level_names.dart';
 import 'package:macaron_girlfriend_run/data/lyric_world.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
+import 'package:macaron_girlfriend_run/data/suyan_bay.dart';
+import 'package:macaron_girlfriend_run/data/suyan_canyon.dart';
 import 'package:macaron_girlfriend_run/data/synced_lyrics.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/game/player/hero_sprites.dart';
+import 'package:macaron_girlfriend_run/game/render/heart_dance.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 import 'package:macaron_girlfriend_run/ui/controls.dart';
+import 'package:macaron_girlfriend_run/ui/dance_button.dart';
 import 'package:macaron_girlfriend_run/ui/game_viewport.dart';
 import 'package:macaron_girlfriend_run/ui/home_page.dart';
 import 'package:macaron_girlfriend_run/ui/input_mode.dart';
+import 'package:macaron_girlfriend_run/ui/level_postcard.dart';
 import 'package:macaron_girlfriend_run/ui/macaron_dialogs.dart';
 
 /// 进关来源：决定「选关」回首页还是回选关地图。
@@ -57,6 +62,7 @@ class PlayPage extends StatefulWidget {
 
 class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   late final MacaronGame game;
+  late final _dance = HeartDance(game);
   late final ValueNotifier<int> _hudTick;
   late final _controls = ValueNotifier((false, 0.0));
   final _keyboardControls = ValueNotifier((false, 0.0));
@@ -84,6 +90,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   // 常规跑动时只有秒数会变。冷却进度只更新触控区。
   void _refreshHud() {
     if (!mounted) return;
+    if (game.levelReady && _dance.parent == null) game.world.add(_dance);
     final controls = (
       game.weaponVisible,
       (game.cooldownRatioOf(game.songTheme.signatureSkill) * 100).ceil() / 100,
@@ -114,7 +121,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       game.timeLeft < 30,
       game.comboCount,
       game.poweredUpVisible,
-      game.routeCue,
+      _routeCue,
       audio.musicNeedsTap,
       game.gunTimer.ceil(),
       game.superTimer.ceil(),
@@ -194,6 +201,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     AudioService.instance.stopBgm(owner: this);
     _focus.dispose();
     _hudTick.dispose();
+    _dance.prompt.dispose();
     _lyric.dispose();
     _controls.dispose();
     _keyboardControls.dispose();
@@ -214,6 +222,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       if (_showTutorial || _busy || game.userPaused) {
         return;
       }
+      _releaseInput();
       _lifecyclePaused = true;
       _backgroundSince = Stopwatch()..start();
       setState(() {
@@ -251,6 +260,80 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     if (_inputMode != mode) {
       setState(() => _inputMode = mode);
       _refreshHud();
+    }
+  }
+
+  int _touchGeneration = 0;
+
+  @override
+  void didChangeMetrics() {
+    // 手机旋转后，外层横屏布局的逻辑尺寸可能完全相同。
+    // 销毁旧手势的指针归属，保留游戏实例和本关进度。
+    if (!mounted) return;
+    _releaseInput();
+    setState(() => _touchGeneration++);
+  }
+
+  void _releaseInput() {
+    game.setJumpHeld(false);
+    game.clearInput();
+  }
+
+  void _jump(bool held) {
+    if (held &&
+        !game.jumpHeld &&
+        game.levelReady &&
+        game.songTheme.signatureSkill == HeroSkill.airHop) {
+      final hero = game.player;
+      final col = hero.x / GameConstants.tileSize;
+      final betweenWalls =
+          widget.worldIndex == 0 &&
+          widget.levelIndex == 5 &&
+          col > SuyanCanyon.leftWall.col &&
+          col < SuyanCanyon.rightWall.col;
+      // 到达最高点后留约 90 毫秒的反应时间，之后回到原有的落地跳跃缓冲。
+      const apexWindow = GameConstants.gravity * .09;
+      if (!hero.onGround &&
+          hero.coyoteTimer <= 0 &&
+          !hero.flying &&
+          !hero.bridgeHanging &&
+          !hero.dead &&
+          !betweenWalls &&
+          hero.velocity.y <= apexWindow) {
+        game.activateSkill(HeroSkill.airHop);
+      }
+    }
+    game.setJumpHeld(held);
+  }
+
+  String? get _routeCue {
+    final cue = game.routeCue;
+    if (cue != null ||
+        !game.levelReady ||
+        widget.worldIndex != 0 ||
+        widget.levelIndex != 1 ||
+        game.player.dead) {
+      return cue;
+    }
+    final col = game.player.position.x / GameConstants.tileSize;
+    if (col < SuyanBay.jumpDock - 4 || col > SuyanBay.landingDock) return null;
+    if (game.cooldownRatioOf(HeroSkill.airHop) > 0) return null;
+    if (game.player.onGround &&
+        game.player.y > (game.level.height - 3) * GameConstants.tileSize) {
+      return '下方可走，上方有爱心';
+    }
+    return _inputMode == InputMode.touch ? '到最高处，再按住跳' : '到最高处，再按住空格';
+  }
+
+  void _danceTap() {
+    if (_busy || _showTutorial || game.userPaused) return;
+    final audio = AudioService.instance;
+    // ignore: unawaited_futures
+    audio.unlockAudio();
+    final note = _dance.tap();
+    if (note != null) {
+      // ignore: unawaited_futures
+      audio.collectNote(note);
     }
   }
 
@@ -294,6 +377,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
           LogicalKeyboardKey.arrowDown,
           LogicalKeyboardKey.space,
           LogicalKeyboardKey.keyJ,
+          LogicalKeyboardKey.keyH,
           LogicalKeyboardKey.keyF,
           LogicalKeyboardKey.shiftLeft,
           LogicalKeyboardKey.shiftRight,
@@ -311,6 +395,10 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     if (_showTutorial || _busy || game.userPaused) {
       return KeyEventResult.handled;
     }
+    if (key == LogicalKeyboardKey.keyH) {
+      if (down) _danceTap();
+      return KeyEventResult.handled;
+    }
     if (key == LogicalKeyboardKey.keyF) {
       game.setShootPressed(down);
       return KeyEventResult.handled;
@@ -319,7 +407,10 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       game.activateSkill(game.songTheme.signatureSkill);
       return KeyEventResult.handled;
     }
-    final pressed = down;
+    return _movementKey(key, down);
+  }
+
+  KeyEventResult _movementKey(LogicalKeyboardKey key, bool pressed) {
     if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.keyA) {
       game.leftPressed = pressed;
       return KeyEventResult.handled;
@@ -341,7 +432,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     if (key == LogicalKeyboardKey.space ||
         key == LogicalKeyboardKey.arrowUp ||
         key == LogicalKeyboardKey.keyW) {
-      game.setJumpHeld(pressed);
+      _jump(pressed);
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -500,24 +591,26 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     int global,
     String snapshot,
   ) async {
-    await showMacaronDialog<void>(
+    final phrase = game.phrase.pattern == null
+        ? ''
+        : game.phrase.reply == null
+        ? '纸鸟带走了你的三个音。'
+        : '路灯唱出了你在《素颜》留下的三个音。';
+    await showDialog<void>(
       context: context,
-      landscape: true,
-      celebration: true,
-      title: '${List.filled(result.stars, '★').join()} 过关',
-      body:
-          '${LevelNames.of(widget.worldIndex, widget.levelIndex)}\n'
-          '$snapshot'
-          '${game.phrase.pattern == null
-              ? ""
-              : game.phrase.reply == null
-              ? "纸鸟带走了你的三个音。\n"
-              : "路灯唱出了你在《素颜》留下的三个音。\n"}'
-          '分数 ${result.score}\n'
-          '糖果 ${result.coins}/${game.totalCoins} · 踩怪 ${result.kills}\n'
-          '剩余 ${result.timeLeft} 秒\n'
-          '${game.starTips()}',
-      actions: [_levelSelectAction(), _nextAction(global, '下一关')],
+      useSafeArea: false,
+      barrierDismissible: false,
+      barrierColor: const Color(0x99190f21),
+      builder: (_) => LevelPostcard(
+        world: widget.worldIndex,
+        level: widget.levelIndex,
+        result: result,
+        totalCoins: game.totalCoins,
+        message: '$snapshot$phrase'.trim(),
+        starTips: game.starTips(),
+        select: _levelSelectAction(),
+        next: _nextAction(global, '下一关'),
+      ),
     );
   }
 
@@ -607,6 +700,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     }
     AudioService.instance.click();
     final pausing = !game.userPaused;
+    if (pausing) _releaseInput();
     setState(() {
       game.setPaused(pausing);
       if (!pausing) {
@@ -671,15 +765,14 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) => GameViewport(
-    onGeometryChanged: game.clearInput,
+    onGeometryChanged: _releaseInput,
     child: Builder(builder: _buildPlayView),
   );
 
   Widget _buildPlayView(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
-    final levelTitle = LevelNames.of(widget.worldIndex, widget.levelIndex);
     final sky = WorldCatalog.paletteOf(widget.worldIndex).skyBottom;
-
+    final playing = !game.userPaused && !_showTutorial;
     return Focus(
       focusNode: _focus,
       autofocus: true,
@@ -690,151 +783,21 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
           fit: StackFit.expand,
           children: [
             ColoredBox(color: sky),
-            RepaintBoundary(
-              child: Listener(
-                behavior: HitTestBehavior.opaque,
-                onPointerDown: (_) => _setInputMode(InputMode.touch),
-                onPointerUp: (_) => _onControlInteract(),
-                child: GameWidget(
-                  game: game,
-                  loadingBuilder: (_) => Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const CupertinoActivityIndicator(),
-                        const SizedBox(height: 12),
-                        Text(
-                          '加载关卡…',
-                          style: TextStyle(
-                            color: MacaronColors.cocoa.withValues(alpha: 0.7),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  errorBuilder: (_, error) => const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Text(
-                        '关卡加载失败\n请返回重试',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: MacaronColors.cocoa,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: pad.top + 8,
-              left: 12 + pad.left,
-              right: 12 + pad.right,
-              child: ValueListenableBuilder<int>(
-                valueListenable: _hudTick,
-                builder: (_, _, _) => _GameHudHeader(
-                  game: game,
-                  lyrics: game.userPaused || _showTutorial ? null : _lyric,
-                  lyricFont: _hasLyricFont,
-                  title: game.playerRoleLabel == null
-                      ? levelTitle
-                      : '${game.playerRoleLabel} · $levelTitle',
-                  onMusic:
-                      AudioService.instance.musicNeedsTap &&
-                          !game.userPaused &&
-                          !_showTutorial
-                      ? _onControlInteract
-                      : null,
-                  onPause: (_showTutorial || _busy) ? null : _togglePause,
-                ),
-              ),
-            ),
-            if (!game.userPaused && !_showTutorial)
+            _playfield(),
+            _header(pad),
+            if (playing) _touchControls(),
+            if (playing)
               Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: IgnorePointer(
-                  ignoring: _inputMode == InputMode.keyboard,
-                  child: AnimatedOpacity(
-                    duration: const Duration(milliseconds: 140),
-                    opacity: _inputMode == InputMode.keyboard ? 0 : 1,
-                    child: ValueListenableBuilder<(bool, double)>(
-                      valueListenable: _controls,
-                      builder: (_, state, _) => TouchControls(
-                        scale: SaveService.instance.controlScale,
-                        compact: true,
-                        onInteract: _onControlInteract,
-                        onLeft: (v) => game.leftPressed = v,
-                        onRight: (v) => game.rightPressed = v,
-                        onRun: (v) => game.runPressed = v,
-                        onDuck: game.setDuckPressed,
-                        onJumpHeld: game.setJumpHeld,
-                        onVertical: (v) {
-                          game.upPressed = v < 0;
-                          game.downPressed = v > 0;
-                        },
-                        onSkill: () =>
-                            game.activateSkill(game.songTheme.signatureSkill),
-                        onShoot: state.$1 ? game.setShootPressed : null,
-                        skillCooldown: state.$2,
-                        skillTint: game.songTheme.light,
-                        skillLabel: game.songTheme.signatureSkill.shortLabel,
-                      ),
-                    ),
-                  ),
+                left: pad.left + 12,
+                top: pad.top + 38,
+                child: DanceButton(
+                  prompt: _dance.prompt,
+                  keyboard: _inputMode == InputMode.keyboard,
+                  onTap: _danceTap,
                 ),
               ),
-            if (!game.userPaused &&
-                !_showTutorial &&
-                _inputMode == InputMode.keyboard)
-              Positioned(
-                left: pad.left + 14,
-                bottom: pad.bottom + 12,
-                child: RepaintBoundary(
-                  child: ValueListenableBuilder<(bool, double)>(
-                    valueListenable: _keyboardControls,
-                    builder: (_, state, _) => _KeyboardSkill(
-                      theme: game.songTheme,
-                      cooldown: state.$2,
-                      extra: state.$1,
-                      onTap: () => _setInputMode(InputMode.touch),
-                    ),
-                  ),
-                ),
-              ),
-            if (game.userPaused && !_showTutorial)
-              _PauseOverlay(
-                inputMode: _inputMode,
-                closeCamera: game.focusCameraOnMobile,
-                onCameraChanged: (close) {
-                  game.setCloseCamera(close);
-                  setState(() {});
-                  // ignore: unawaited_futures
-                  SaveService.instance.setCloseCamera(close);
-                },
-                fromLifecycle: _lifecyclePaused,
-                starTips: game.starTips(),
-                runSummary:
-                    '糖果 ${game.collected}/${game.totalCoins}  ·  '
-                    '${game.score} 分  ·  剩 ${game.timeLeft.ceil()} 秒',
-                onResume: _togglePause,
-                onQuit: _confirmExit,
-                onRetry: () {
-                  Navigator.pushReplacement(
-                    context,
-                    CupertinoPageRoute<void>(
-                      builder: (_) => PlayPage(
-                        worldIndex: widget.worldIndex,
-                        levelIndex: widget.levelIndex,
-                        origin: widget.origin,
-                      ),
-                    ),
-                  );
-                },
-              ),
+            if (playing && _inputMode == InputMode.keyboard) _keyboardHint(pad),
+            if (game.userPaused && !_showTutorial) _pauseMenu(),
             if (_showTutorial)
               TutorialOverlay(onDone: _dismissTutorial, inputMode: _inputMode),
           ],
@@ -842,6 +805,155 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       ),
     );
   }
+
+  Widget _playfield() => RepaintBoundary(
+    child: Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (_) => _setInputMode(InputMode.touch),
+      onPointerUp: (_) => _onControlInteract(),
+      child: GameWidget(
+        game: game,
+        loadingBuilder: (_) => Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CupertinoActivityIndicator(),
+              const SizedBox(height: 12),
+              Text(
+                '加载关卡…',
+                style: TextStyle(
+                  color: MacaronColors.cocoa.withValues(alpha: 0.7),
+                ),
+              ),
+            ],
+          ),
+        ),
+        errorBuilder: (_, error) => const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              '关卡加载失败\n请返回重试',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: MacaronColors.cocoa,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _header(EdgeInsets pad) {
+    final levelTitle = LevelNames.of(widget.worldIndex, widget.levelIndex);
+    return Positioned(
+      top: pad.top + 8,
+      left: 12 + pad.left,
+      right: 12 + pad.right,
+      child: ValueListenableBuilder<int>(
+        valueListenable: _hudTick,
+        builder: (_, _, _) => _GameHudHeader(
+          game: game,
+          routeCue: _routeCue,
+          lyrics: game.userPaused || _showTutorial ? null : _lyric,
+          lyricFont: _hasLyricFont,
+          title: game.playerRoleLabel == null
+              ? levelTitle
+              : '${game.playerRoleLabel} · $levelTitle',
+          onMusic:
+              AudioService.instance.musicNeedsTap &&
+                  !game.userPaused &&
+                  !_showTutorial
+              ? _onControlInteract
+              : null,
+          onPause: (_showTutorial || _busy) ? null : _togglePause,
+        ),
+      ),
+    );
+  }
+
+  Widget _touchControls() => Positioned(
+    left: 0,
+    right: 0,
+    bottom: 0,
+    child: IgnorePointer(
+      ignoring: _inputMode == InputMode.keyboard,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 140),
+        opacity: _inputMode == InputMode.keyboard ? 0 : 1,
+        child: ValueListenableBuilder<(bool, double)>(
+          valueListenable: _controls,
+          builder: (_, state, _) => TouchControls(
+            key: ValueKey(_touchGeneration),
+            scale: SaveService.instance.controlScale,
+            compact: true,
+            onInteract: _onControlInteract,
+            onLeft: (v) => game.leftPressed = v,
+            onRight: (v) => game.rightPressed = v,
+            onRun: (v) => game.runPressed = v,
+            onDuck: game.setDuckPressed,
+            onJumpHeld: _jump,
+            onVertical: (v) {
+              game.upPressed = v < 0;
+              game.downPressed = v > 0;
+            },
+            onSkill: () => game.activateSkill(game.songTheme.signatureSkill),
+            onShoot: state.$1 ? game.setShootPressed : null,
+            skillCooldown: state.$2,
+            skillTint: game.songTheme.light,
+            skillLabel: game.songTheme.signatureSkill.shortLabel,
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _keyboardHint(EdgeInsets pad) => Positioned(
+    left: pad.left + 14,
+    bottom: pad.bottom + 12,
+    child: RepaintBoundary(
+      child: ValueListenableBuilder<(bool, double)>(
+        valueListenable: _keyboardControls,
+        builder: (_, state, _) => _KeyboardSkill(
+          theme: game.songTheme,
+          cooldown: state.$2,
+          extra: state.$1,
+          onTap: () => _setInputMode(InputMode.touch),
+        ),
+      ),
+    ),
+  );
+
+  Widget _pauseMenu() => _PauseOverlay(
+    inputMode: _inputMode,
+    closeCamera: game.focusCameraOnMobile,
+    onCameraChanged: (close) {
+      game.setCloseCamera(close);
+      setState(() {});
+      // ignore: unawaited_futures
+      SaveService.instance.setCloseCamera(close);
+    },
+    fromLifecycle: _lifecyclePaused,
+    starTips: game.starTips(),
+    runSummary:
+        '糖果 ${game.collected}/${game.totalCoins}  ·  '
+        '${game.score} 分  ·  剩 ${game.timeLeft.ceil()} 秒',
+    onResume: _togglePause,
+    onQuit: _confirmExit,
+    onRetry: () {
+      Navigator.pushReplacement(
+        context,
+        CupertinoPageRoute<void>(
+          builder: (_) => PlayPage(
+            worldIndex: widget.worldIndex,
+            levelIndex: widget.levelIndex,
+            origin: widget.origin,
+          ),
+        ),
+      );
+    },
+  );
 }
 
 class _KeyboardSkill extends StatelessWidget {
@@ -1034,6 +1146,7 @@ BoxDecoration _plumPanel(Color accent) => BoxDecoration(
 class _GameHudHeader extends StatelessWidget {
   const _GameHudHeader({
     required this.game,
+    required this.routeCue,
     required this.title,
     required this.lyrics,
     required this.lyricFont,
@@ -1047,6 +1160,9 @@ class _GameHudHeader extends StatelessWidget {
   final bool lyricFont;
   final VoidCallback? onMusic;
   final VoidCallback? onPause;
+  final String? routeCue;
+
+  static const ink = Color(0xfffff6ef);
 
   @override
   Widget build(BuildContext context) {
@@ -1067,7 +1183,7 @@ class _GameHudHeader extends StatelessWidget {
         ? '现在能跳得更高'
         : game.timeLeft < 30 && game.levelReady
         ? '时间不多啦，先找出口'
-        : game.routeCue ??
+        : routeCue ??
               (game.levelReady &&
                       GameConstants.timeLimitFor(
                                 game.level.difficulty,
@@ -1083,167 +1199,163 @@ class _GameHudHeader extends StatelessWidget {
         game.levelIndex == GameConstants.depthLevelIndex &&
         cue == null &&
         lyrics != null;
-    const ink = Color(0xfffff6ef);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Flexible(
-          flex: depthCaption ? 16 : 10,
-          fit: FlexFit.tight,
+        Expanded(flex: depthCaption ? 16 : 10, child: _title(accent)),
+        const SizedBox(width: 6),
+        Expanded(
+          flex: depthCaption ? 11 : 17,
           child: Align(
-            alignment: Alignment.topLeft,
-            child: DecoratedBox(
-              decoration: _plumPanel(accent),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+            alignment: Alignment.topCenter,
+            child: cue == null
+                ? _caption()
+                : _hint(
+                    cue,
+                    accent,
+                    inFight && boss.maxHp > 0
+                        ? (boss.hp / boss.maxHp).clamp(0.0, 1.0)
+                        : null,
+                  ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        _lifeAndPause(accent),
+      ],
+    );
+  }
+
+  Widget _caption() {
+    if (lyrics == null) return const SizedBox.shrink();
+    return ValueListenableBuilder<String?>(
+      valueListenable: lyrics!,
+      builder: (_, line, _) => line == null || line.trim().isEmpty
+          ? const SizedBox.shrink()
+          : GameLyricCaption(line: line, lyricFont: lyricFont),
+    );
+  }
+
+  Widget _title(Color accent) => Align(
+    alignment: Alignment.topLeft,
+    child: DecoratedBox(
+      decoration: _plumPanel(accent),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+        child: Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: ink,
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _hint(String cue, Color accent, double? bossHealth) => DecoratedBox(
+    decoration: _plumPanel(accent),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.favorite_rounded, size: 11, color: accent),
+              const SizedBox(width: 5),
+              Flexible(
                 child: Text(
-                  title,
+                  cue,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: ink,
                     fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Flexible(
-          flex: depthCaption ? 11 : 17,
-          fit: FlexFit.tight,
-          child: cue == null
-              ? lyrics == null
-                    ? const SizedBox.shrink()
-                    : Align(
-                        alignment: Alignment.topCenter,
-                        child: ValueListenableBuilder<String?>(
-                          valueListenable: lyrics!,
-                          builder: (_, line, _) =>
-                              line == null || line.trim().isEmpty
-                              ? const SizedBox.shrink()
-                              : GameLyricCaption(
-                                  line: line,
-                                  lyricFont: lyricFont,
-                                ),
-                        ),
-                      )
-              : Align(
-                  alignment: Alignment.topCenter,
-                  child: DecoratedBox(
-                    decoration: _plumPanel(accent),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(9, 5, 9, 5),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.favorite_rounded,
-                                size: 11,
-                                color: accent,
-                              ),
-                              const SizedBox(width: 5),
-                              Flexible(
-                                child: Text(
-                                  cue,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: ink,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (inFight) ...[
-                            const SizedBox(height: 4),
-                            SizedBox(
-                              width: 78,
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(4),
-                                child: LinearProgressIndicator(
-                                  value: boss.maxHp > 0
-                                      ? (boss.hp / boss.maxHp).clamp(0.0, 1.0)
-                                      : 0,
-                                  minHeight: 3,
-                                  color: accent,
-                                  backgroundColor: Colors.white24,
-                                  semanticsLabel: '首领状态',
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-        ),
-        const SizedBox(width: 6),
-        DecoratedBox(
-          decoration: _plumPanel(accent),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(width: 9),
-              Icon(Icons.favorite_rounded, size: 13, color: accent),
-              const SizedBox(width: 4),
-              Text(
-                '${game.lives}',
-                semanticsLabel: '生命 ${game.lives}',
-                style: const TextStyle(
-                  color: ink,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              if (game.timeLeft < 30 && game.levelReady) ...[
-                const SizedBox(width: 6),
-                Text(
-                  '${game.timeLeft.ceil()}s',
-                  style: TextStyle(color: accent, fontSize: 11),
-                ),
-              ],
-              if (onMusic != null)
-                SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: IconButton(
-                    tooltip: '播放音乐',
-                    onPressed: onMusic,
-                    iconSize: 17,
-                    icon: Icon(Icons.music_note_rounded, color: accent),
-                  ),
-                ),
-              SizedBox(
-                width: 44,
-                height: 44,
-                child: IconButton(
-                  tooltip: '暂停',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: onPause,
-                  iconSize: 14,
-                  icon: Icon(
-                    game.userPaused
-                        ? CupertinoIcons.play_fill
-                        : CupertinoIcons.pause_fill,
-                    color: ink,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             ],
           ),
+          if (bossHealth != null) ...[
+            const SizedBox(height: 4),
+            SizedBox(
+              width: 78,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: bossHealth,
+                  minHeight: 3,
+                  color: accent,
+                  backgroundColor: Colors.white24,
+                  semanticsLabel: '首领状态',
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
+
+  Widget _lifeAndPause(Color accent) => DecoratedBox(
+    decoration: _plumPanel(accent),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SizedBox(width: 9),
+        Icon(Icons.favorite_rounded, size: 13, color: accent),
+        const SizedBox(width: 4),
+        Text(
+          '${game.lives}',
+          semanticsLabel: '生命 ${game.lives}',
+          style: const TextStyle(
+            color: ink,
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        if (game.timeLeft < 30 && game.levelReady) ...[
+          const SizedBox(width: 6),
+          Text(
+            '${game.timeLeft.ceil()}s',
+            style: TextStyle(color: accent, fontSize: 11),
+          ),
+        ],
+        if (onMusic != null)
+          SizedBox(
+            width: 44,
+            height: 44,
+            child: IconButton(
+              tooltip: '播放音乐',
+              onPressed: onMusic,
+              iconSize: 17,
+              icon: Icon(Icons.music_note_rounded, color: accent),
+            ),
+          ),
+        SizedBox(
+          width: 44,
+          height: 44,
+          child: IconButton(
+            tooltip: '暂停',
+            visualDensity: VisualDensity.compact,
+            onPressed: onPause,
+            iconSize: 14,
+            icon: Icon(
+              game.userPaused
+                  ? CupertinoIcons.play_fill
+                  : CupertinoIcons.pause_fill,
+              color: ink,
+            ),
+          ),
         ),
       ],
-    );
-  }
+    ),
+  );
 }
 
 class BossHpBar extends StatelessWidget {

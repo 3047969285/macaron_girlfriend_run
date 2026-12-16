@@ -19,6 +19,20 @@ class StreetWeather {
   static const _white = Color(0xfffffbe1);
   static const _blue = Color(0xffcceaff);
 
+  // 固定在屏幕上的明暗过渡，压住路面反光，保持角色、道具和台沿可见。
+  static final _contrast = Paint()
+    ..shader = Gradient.linear(
+      Offset.zero,
+      const Offset(0, 540),
+      const [
+        Color(0x26211532),
+        Color(0x00211532),
+        Color(0x0c211532),
+        Color(0x57211532),
+      ],
+      const [0, .22, .5, .88],
+    );
+
   void update(double dt) {
     _time += dt;
     _pulse = math.max(0, _pulse - dt / 1.85);
@@ -34,6 +48,7 @@ class StreetWeather {
     canvas.clipRect(view);
     canvas.translate(view.left, view.top);
     canvas.scale(scale);
+    canvas.drawRect(Rect.fromLTWH(0, 0, width, 540), _contrast);
     switch (theme) {
       case SongWorldTheme.firstLove:
         _rain(canvas, width, pan, 76);
@@ -248,13 +263,70 @@ class StreetWeather {
     final progress = 1 - math.pow(1 - t, 3).toDouble();
     final strength = math.sin(t * math.pi);
     for (final side in const [-1.0, 1.0]) {
-      for (var i = 0; i < 21; i++) {
-        final u = math.max(0.0, progress - i * .013);
-        final x = width * (.5 + side * (1 - u) * .54);
-        final y = 138 + (1 - u) * 87 + side * math.sin(u * math.pi * 2) * 46;
-        final radius = (1 - i / 21) * strength;
-        _light(c, Offset(x, y), radius * 3.8, side < 0 ? _amber : _blue);
+      final tint = side < 0 ? _amber : _blue;
+      final head = _trailPoint(width, side, progress);
+      final fade = math.min(progress, .26) * (1 - t);
+      _curve.reset();
+      _curve.moveTo(head.dx, head.dy);
+      for (var i = 1; i <= 18; i++) {
+        final p = _trailPoint(width, side, progress - fade * i / 18);
+        _curve.lineTo(p.dx, p.dy);
+      }
+      final tail = _trailPoint(width, side, progress - fade);
+      if (fade > .001) _ribbon(c, head, tail, strength, tint);
+      _light(c, head, strength * 2.8, tint);
+      for (var i = 0; i < 5; i++) {
+        final p = _trailPoint(width, side, progress - fade * i / 5);
+        final center = p.translate(0, math.sin(t * 18 + i * 11) * i * 3);
+        final r = (4 - i * .55) * strength;
+        _line
+          ..strokeWidth = 1
+          ..color = _white.withValues(alpha: strength * .95);
+        c.drawLine(center.translate(-r, 0), center.translate(r, 0), _line);
+        c.drawLine(
+          center.translate(0, -2 * r),
+          center.translate(0, 2 * r),
+          _line,
+        );
       }
     }
+  }
+
+  Offset _trailPoint(double width, double side, double u) {
+    final x = width * (.5 + side * (1 - u) * .54);
+    final y = 138 + (1 - u) * 87 + side * math.sin(u * math.pi * 2) * 46;
+    return Offset(x, y);
+  }
+
+  void _ribbon(
+    Canvas c,
+    Offset head,
+    Offset tail,
+    double strength,
+    Color tint,
+  ) {
+    final light = Gradient.linear(
+      tail,
+      head,
+      [
+        tint.withValues(alpha: 0),
+        tint.withValues(alpha: strength * .75),
+        _white.withValues(alpha: strength),
+      ],
+      const [0, .65, 1],
+    );
+    _line.shader = light;
+    for (final (width, opacity) in const [
+      (10.0, .13),
+      (4.0, .36),
+      (1.35, .95),
+    ]) {
+      _line
+        ..color = _white.withValues(alpha: opacity)
+        ..strokeWidth = width;
+      c.drawPath(_curve, _line);
+    }
+    _line.shader = null;
+    light.dispose();
   }
 }
