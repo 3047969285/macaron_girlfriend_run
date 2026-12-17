@@ -111,8 +111,8 @@ void _playbackTest(String name, WidgetTesterCallback exercise) {
       });
       await _frame(t);
       await t.pumpWidget(const SizedBox.shrink());
-      // 浏览器测试宿主不提供音效原片，推进至已有的预热超时。
-      await t.pump(const Duration(seconds: 4));
+      // 音效已关闭，两个道具主题依次解码，分别有四秒超时。
+      await t.pump(const Duration(seconds: 8));
     }
   });
 }

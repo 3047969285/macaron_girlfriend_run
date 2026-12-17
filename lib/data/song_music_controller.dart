@@ -23,6 +23,7 @@ class SongMusicController {
   final Future<void> Function(int song, Duration position) writePosition;
   final bool Function() enabled;
   Future<void> _pending = Future.value();
+  int _queued = 0;
   Future<void> _saving = Future.value();
   Object? _owner;
   int? _song;
@@ -43,20 +44,46 @@ class SongMusicController {
   bool get needsRetry =>
       _owner != null && _desiredPlaying && (!_loaded || _paused) && enabled();
 
-  Future<void> _enqueue(Future<void> Function() operation) {
-    final result = _pending.then((_) => operation());
+  Future<void> _enqueue(
+    Future<void> Function() operation, {
+    bool fromGesture = false,
+  }) {
+    // iOS 需要在触摸回调栈上调用 play()。已有切歌、暂停时仍按原顺序排队。
+    final direct = fromGesture && _queued == 0;
+    _queued++;
+    final task = direct ? operation() : _pending.then((_) => operation());
+    final result = task.whenComplete(() {
+      _queued--;
+    });
     _pending = result.then((_) {}, onError: (Object _, StackTrace __) {});
     return result;
   }
 
-  Future<void> start(int world, Object owner, {bool rememberPosition = true}) {
+  Future<void> start(
+    int world,
+    Object owner, {
+    bool rememberPosition = true,
+    bool fromGesture = false,
+  }) {
     _owner = owner;
     _desiredPlaying = true;
     final song = SongProfile.songIndexOf(world);
+    final direct = fromGesture && _queued == 0 && enabled();
     return _enqueue(() async {
       if (!identical(_owner, owner)) return;
       if (_song != song || _rememberPosition != rememberPosition) {
-        await _saveCurrent();
+        if (direct) {
+          // 网页播放器切换 src 时立即停止前曲。使用最近的 timeupdate 保存，
+          // 不等存档完成，以免丢掉本次点击授予的播放机会。
+          if (_loaded && _song != null && _position != null) {
+            unawaited(_persist(_song!, _position!));
+          }
+        } else {
+          await _saveCurrent();
+          try {
+            await player.stop();
+          } catch (_) {}
+        }
         _acceptPositions = false;
         _song = song;
         _loaded = false;
@@ -64,13 +91,10 @@ class SongMusicController {
         _lastSaved = null;
         _rememberPosition = rememberPosition;
         _position = rememberPosition ? readPosition(song) : null;
-        try {
-          await player.stop();
-        } catch (_) {}
       }
       if (!enabled()) return;
       await _resumeOrStart();
-    });
+    }, fromGesture: direct);
   }
 
   Future<void> _resumeOrStart() async {
@@ -125,9 +149,21 @@ class SongMusicController {
     await _saveCurrent();
   }
 
-  Future<void> resume() {
+  Future<void> resume({bool fromGesture = false}) {
     _desiredPlaying = true;
-    return _enqueue(_resumeOrStart);
+    return _enqueue(_resumeOrStart, fromGesture: fromGesture);
+  }
+
+  /// 发生媒体错误后，允许手势或网络恢复时从最近的位置重新加载。
+  void interrupted() {
+    _acceptPositions = false;
+    _loaded = false;
+    _paused = true;
+  }
+
+  Future<void> retry({bool fromGesture = false}) {
+    if (!needsRetry) return Future.value();
+    return _enqueue(_resumeOrStart, fromGesture: fromGesture);
   }
 
   Future<void> _saveCurrent() async {

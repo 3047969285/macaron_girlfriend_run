@@ -3,6 +3,8 @@
 <head>
   <base href="$FLUTTER_BASE_HREF">
   <meta charset="UTF-8">
+  <link rel="preload" as="script" href="flutter_bootstrap.js">
+  <!-- macaron-entry-preload -->
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="description" content="马卡龙 · 甜蜜平台跳跃">
@@ -55,6 +57,12 @@
       -webkit-touch-callout: none;
     }
     flutter-view img, flutter-view canvas { -webkit-user-drag: none; }
+    flutter-view input, flutter-view textarea,
+    flutter-view [contenteditable]:not([contenteditable="false"]) {
+      -webkit-user-select: text;
+      user-select: text;
+      -webkit-touch-callout: default;
+    }
     #boot {
       position: fixed;
       inset: 0;
@@ -119,19 +127,33 @@
     <div class="hint" role="status" aria-live="polite">正在加载游戏…</div>
     <button class="retry" type="button">重新加载</button>
   </div>
-  <script>
+  <script id="game-touch-guard">
     (function () {
-      // Keep touch/drag gestures available to Flutter; block only browser UI.
       function preventGameCallout(event) {
-        if (event.composedPath().some(function (node) {
-          return node instanceof Element &&
-            node.matches('input, textarea, [contenteditable]:not([contenteditable="false"])');
-        })) return;
+        if (!event.cancelable) return;
+        // Flutter 的画布在 Shadow DOM 里，触点也可能直接落在宿主上。
+        const path = event.composedPath();
+        let onGame = false;
+        for (const node of path) {
+          if (!(node instanceof Element)) continue;
+          if (node.isContentEditable || node.matches('input, textarea, select, button, a[href]')) return;
+          if (node.matches('flt-semantics-placeholder, flt-semantics-host')) return;
+          if (node.matches('flutter-view, flt-glass-pane')) onGame = true;
+        }
+        if (!onGame) return;
         event.preventDefault();
       }
-      ['contextmenu', 'selectstart', 'dragstart'].forEach(function (type) {
-        document.addEventListener(type, preventGameCallout, { capture: true });
-      });
+      // iOS 可能在 contextmenu 之前就弹出「搜一搜」。只取消触摸的原生默认动作，
+      // 让多指摇杆、跳跃的 PointerEvent 和用于解锁声音的 touchend 继续传播。
+      const events = ['contextmenu', 'selectstart', 'dragstart'];
+      if (window.PointerEvent) events.push('touchstart');
+      for (const type of events) {
+        document.addEventListener(type, preventGameCallout, { capture: true, passive: false });
+      }
+    })();
+  </script>
+  <script>
+    (function () {
       var boot = document.getElementById('boot');
       var hint = boot.querySelector('.hint');
       var retry = boot.querySelector('.retry');
@@ -142,14 +164,26 @@
       retry.addEventListener('click', function () {
         window.location.reload();
       });
-      setTimeout(function () {
-        if (!boot || boot.classList.contains('hidden')) return;
-        hint.textContent = '首次需下载约 10MB 引擎资源，之后会走缓存加速';
+      function showRetry(message) {
+        if (boot.classList.contains('hidden')) return;
+        hint.textContent = message;
         boot.classList.add('slow');
-      }, 20000);
+      }
+      const slow = setTimeout(function () {
+        showRetry('网络较慢，游戏还在加载。可以继续等，或检查网络后重试。');
+      }, 12000);
+      function failed() {
+        clearTimeout(slow);
+        showRetry('游戏资源下载中断，请检查网络后重试。');
+      }
+      window.addEventListener('macaron-boot-error', failed, { once: true });
+      window.addEventListener('flutter-first-frame', function () {
+        clearTimeout(slow);
+      }, { once: true });
       var bootstrap = document.createElement('script');
       bootstrap.src = 'flutter_bootstrap.js';
       bootstrap.async = true;
+      bootstrap.onerror = failed;
       document.body.appendChild(bootstrap);
     })();
   </script>

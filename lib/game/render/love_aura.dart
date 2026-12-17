@@ -4,10 +4,11 @@ import 'dart:ui';
 import 'package:flame/components.dart';
 import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle;
 import 'package:macaron_girlfriend_run/data/game_models.dart';
+import 'package:macaron_girlfriend_run/game/render/love_crescendo.dart';
 import 'package:macaron_girlfriend_run/game/render/love_power.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 
-/// 光迹沿实际飞行位置铺开。收翼后花瓣从心口散开，给独白留出空间。
+/// 光迹沿实际飞行位置铺开。收翼时两束烟火在镜头中合成心形。
 class LoveAura {
   LoveAura(this.power);
   final LovePower power;
@@ -69,28 +70,65 @@ class LoveAura {
     ..lineTo(-10, -2)
     ..lineTo(-3, -3)
     ..close();
-  static final _fold = Path()
-    ..lineTo(125, -67)
-    ..lineTo(84, -10)
-    ..lineTo(58, -16)
-    ..lineTo(43, 12)
+  static final _foil = Path()
+    ..lineTo(38, -25)
+    ..lineTo(157, -62)
+    ..lineTo(86, -6)
+    ..lineTo(78, -11)
+    ..lineTo(48, 11)
     ..close();
   static final _crease = Path()
-    ..moveTo(43, 12)
-    ..lineTo(125, -67)
-    ..lineTo(58, -16)
+    ..moveTo(19, 0)
+    ..lineTo(157, -62)
+    ..lineTo(78, -11)
+    ..lineTo(48, 11)
     ..close();
-  static final _bloom = Path()
-    ..moveTo(0, 0)
-    ..cubicTo(14, -22, 101, -77, 93, -40)
-    ..cubicTo(127, -34, 61, 10, 0, 0);
-
+  static final _fold = Path()
+    ..moveTo(48, 11)
+    ..lineTo(157, -62)
+    ..lineTo(63, -9)
+    ..lineTo(19, 0);
+  static final _blossom = Path()
+    ..cubicTo(18, -34, 70, -82, 120, -74)
+    ..cubicTo(137, -70, 143, -61, 132, -52)
+    ..cubicTo(154, -52, 147, -27, 119, -17)
+    ..cubicTo(90, -4, 72, 13, 0, 0);
+  static final _veins = Path()
+    ..moveTo(13, -3)
+    ..quadraticBezierTo(68, -9, 132, -52)
+    ..moveTo(44, -10)
+    ..quadraticBezierTo(68, -45, 105, -58)
+    ..moveTo(70, -22)
+    ..quadraticBezierTo(97, -17, 124, -33);
+  static final _plume = Path()
+    ..cubicTo(36, -56, 84, -16, 152, -63)
+    ..quadraticBezierTo(144, -27, 96, -14)
+    ..quadraticBezierTo(112, -16, 128, -24)
+    ..cubicTo(111, 3, 39, 22, 0, 0);
+  static final _filament = Path()
+    ..moveTo(11, -2)
+    ..cubicTo(47, -16, 97, -9, 144, -52)
+    ..moveTo(54, -13)
+    ..lineTo(68, -25)
+    ..moveTo(72, -18)
+    ..lineTo(98, -11);
+  static final _curl = Path()
+    ..moveTo(24, -4)
+    ..cubicTo(63, -3, 109, 47, 151, 19)
+    ..cubicTo(176, 1, 151, -15, 142, 1)
+    ..quadraticBezierTo(137, 10, 150, 9);
+  late final _shade = switch (_role) {
+    PlayerRole.boyfriend => const Color(0xff2c579d),
+    PlayerRole.girlfriend => const Color(0xffab225f),
+    PlayerRole.lumei => const Color(0xffed5579),
+  };
+  late final _crescendo = LoveCrescendo(_role);
   late final _wing = Paint()
     ..shader = Gradient.linear(
-      Offset.zero,
-      const Offset(105, -33),
-      [_tint.withValues(alpha: .38), _pearl, _tint, _pearl],
-      const [0, .55, .82, 1],
+      const Offset(12, 4),
+      const Offset(146, -40),
+      [_shade, _tint, _pearl, _tint, _pearl],
+      const [0, .26, .63, .89, 1],
     );
   late final _light = Paint()
     ..shader = Gradient.radial(
@@ -101,6 +139,7 @@ class LoveAura {
     );
 
   void dispose() {
+    _crescendo.dispose();
     _caption?.dispose();
     _wash.shader?.dispose();
     _wing.shader?.dispose();
@@ -125,6 +164,13 @@ class LoveAura {
     final t = power.age;
     if (stage == LoveStage.running && power.hearts == 0) return;
     if (!reduceMotion && _trail.length > 1) _ribbons(c);
+    if (stage == LoveStage.longing && !reduceMotion) {
+      final view = CameraComponent.currentCamera?.visibleWorldRect;
+      if (view != null && view.isFinite && !view.isEmpty) {
+        _crescendo.paintFinale(c, view, t);
+        return;
+      }
+    }
     c.save();
     c.translate(at.dx, at.dy);
     final h = _role == PlayerRole.lumei ? 104.0 : 133.0;
@@ -134,7 +180,10 @@ class LoveAura {
           _symbol(c, Offset(17.0 * (i - 1), -h), 0, .72, _heart, _tint);
         }
       case LoveStage.dance:
-        if (!reduceMotion) _orbit(c, t, 58, 10);
+        if (!reduceMotion) {
+          _crescendo.dance(c, t / _role.danceLength);
+          _orbit(c, t, 79, 10);
+        }
         _say(c, '爱的力量', -h - 28);
       case LoveStage.airborne:
         _spread(c, reduceMotion ? .52 : t, h);
@@ -142,31 +191,10 @@ class LoveAura {
       case LoveStage.landing:
         if (!reduceMotion && t < .48) _orbit(c, t, 75 + t * 100, 8);
       case LoveStage.longing:
-        final drift = reduceMotion ? 0.0 : math.min(1.0, t) * 12;
-        _symbol(c, Offset(0, -h - 44 + drift), 0, .75, _heart, _pearl);
-        if (!reduceMotion) _scatter(c, t, h);
-        _say(c, '恋语花散', -h - 12 + drift);
+        _symbol(c, Offset(0, -h - 44), 0, .75, _heart, _pearl);
+        _say(c, '恋语花散', -h - 12);
     }
     c.restore();
-  }
-
-  void _scatter(Canvas c, double t, double h) {
-    final fade = ((2.55 - t) / .7).clamp(0.0, 1.0);
-    for (var i = 0; i < 14; i++) {
-      final age = t - (i % 4) * .14;
-      if (age <= 0 || fade == 0) continue;
-      final direction = i.isEven ? -1 : 1;
-      final x = direction * (43 + i * 7) * (1 - math.exp(-age * 3));
-      final y = -h - 28 - 32 * math.sin(age * 2.7) + age * (26 + i * 1.6);
-      _symbol(
-        c,
-        Offset(x, y),
-        age * direction * 3 + i,
-        fade * (.42 + .24 * math.cos(age * 4 + i)),
-        _petal,
-        i % 3 == 0 ? _tint : const Color(0xffff9caf),
-      );
-    }
   }
 
   void _say(Canvas canvas, String words, double y) {
@@ -194,56 +222,137 @@ class LoveAura {
   }
 
   void _spread(Canvas c, double t, double h) {
-    final unfold = (.22 + math.min(.78, t * 5)) * math.min(1, (1.9 - t) * 4);
-    final flutter = math.sin(t * 11);
+    final opening = (t * 4.2).clamp(0.0, 1.0);
+    final unfold =
+        (1 - .76 * (1 - opening) * (1 - opening)) *
+        (1 - .65 * ((t - 1.56) / .24).clamp(0.0, 1.0));
+    final flutter = math.sin(t * 9);
     c.save();
-    c.translate(0, -h * .57);
-    c.scale(unfold);
-    for (final side in [-1.0, 1.0]) {
+    c.translate(0, -h * .56);
+    c.scale(unfold, .55 + unfold * .45);
+    for (final side in const [-1.0, 1.0]) {
       c.save();
       c.scale(side, 1);
-      c.rotate(flutter * .14);
+      c.rotate(-.04 + flutter * .12);
+      c.save();
+      c.translate(70, -22);
+      c.scale(117, 81);
+      c.drawCircle(Offset.zero, 1, _light);
+      c.restore();
       switch (_role) {
         case PlayerRole.boyfriend:
-          c.drawPath(_fold, _wing);
-          c.drawPath(_crease, _fill..color = const Color(0xcc4285be));
-          c.drawPath(
-            _fold,
-            _stroke
-              ..color = _pearl
-              ..strokeWidth = 1.6,
-          );
-          c.drawLine(const Offset(43, 12), const Offset(125, -67), _stroke);
+          _glider(c, flutter);
         case PlayerRole.girlfriend:
-          for (var k = -1; k < 2; k++) {
-            c.save();
-            c.rotate(k * .46);
-            c.drawPath(_bloom, _wing);
-            c.drawPath(
-              _bloom,
-              _stroke
-                ..color = _pearl
-                ..strokeWidth = 1.3,
-            );
-            c.restore();
-          }
+          _butterfly(c, flutter);
         case PlayerRole.lumei:
-          for (var k = 0; k < 4; k++) {
-            final at = Offset(31 + k * 18.0, -6 - k * k * 4.0 + flutter * 6);
-            _symbol(
-              c,
-              at,
-              flutter * .3,
-              1.85 - .22 * k,
-              _star,
-              k.isEven ? _gold : _tint,
-            );
-          }
+          _angel(c, flutter);
       }
+      if (!reduceMotion) _wingDust(c, t, side);
       c.restore();
     }
     c.restore();
-    if (!reduceMotion) _orbit(c, t, 103, 13);
+    if (!reduceMotion) _orbit(c, t, 117, 13);
+  }
+
+  /// 蓝色折翼以三道金色折痕分层，尖端有飞离羽翼的菱光。
+  void _glider(Canvas c, double flutter) {
+    for (var i = 2; i >= 0; i--) {
+      c.save();
+      c.rotate(-.24 + i * (.3 + .035 * flutter));
+      c.scale(1.14 - i * .19, 1.05 - i * .08);
+      _edge(c, _foil);
+      c.drawPath(_crease, _fill..color = const Color(0x8a277bc4));
+      _stroke.color = _gold;
+      c.drawPath(_fold, _stroke..strokeWidth = 1.65);
+      _crescendo.ink.spark(c, const Offset(148, -58), 10, 1, 0);
+      c.restore();
+    }
+  }
+
+  /// 外圈蝴蝶花瓣、内圈花蕊。花尖有缺口，转动时能看清前后两片。
+  void _butterfly(Canvas c, double flutter) {
+    for (var i = 2; i >= 0; i--) {
+      c.save();
+      c.rotate(-.29 + i * (.475 + .038 * flutter));
+      c.scale(1.05 - i * .12, 1.1 - i * .14);
+      _edge(c, _blossom);
+      _stroke.color = const Color(0xcaff5388);
+      c.drawPath(_veins, _stroke..strokeWidth = 1.75);
+      _crescendo.ink.spark(c, const Offset(105, -58), 9, 1, 0);
+      _crescendo.ink.spark(c, const Offset(124, -33), 6, 1, 0);
+      c.restore();
+    }
+    for (var i = 0; i < 5; i++) {
+      final angle = i * .42 - .94;
+      final petal = Offset.fromDirection(angle, 52 + 6 * math.cos(2 * i));
+      _symbol(c, petal, angle, 1.1, _petal, _gold);
+    }
+  }
+
+  /// 糖星的羽翼有两层，短羽上镶星，翼尖的卷丝在拍翅时跟着抬起。
+  void _angel(Canvas c, double flutter) {
+    for (var i = 4; i >= 0; i--) {
+      c.save();
+      c.rotate(-.38 + i * (.25 + .028 * flutter));
+      c.scale(1.04 - i * .105, 1.18 - i * .13);
+      _edge(c, _plume);
+      _stroke.color = const Color(0xcbff806a);
+      c.drawPath(_filament, _stroke..strokeWidth = 1.45);
+      c.restore();
+    }
+    for (var i = 0; i < 3; i++) {
+      c.save();
+      c.rotate(-.22 + i * .36);
+      c.scale(.54 - i * .08, .65);
+      _edge(c, _plume);
+      c.restore();
+    }
+    c.drawPath(
+      _curl,
+      _stroke
+        ..strokeWidth = 4.2
+        ..color = _shade,
+    );
+    c.drawPath(
+      _curl,
+      _stroke
+        ..strokeWidth = 2.3
+        ..color = _gold,
+    );
+    for (var i = 0; i < 3; i++) {
+      final point = Offset(50 + i * 29.0, -7 - i * i * 10.0);
+      final size = 1.56 - i * .28;
+      _symbol(c, point, -.26 + .11 * flutter, size, _star, _shade);
+      _crescendo.ink.spark(c, point, size * 6, 1, 0);
+    }
+  }
+
+  void _edge(Canvas c, Path shape) {
+    c.drawPath(
+      shape,
+      _stroke
+        ..strokeWidth = 4
+        ..color = _shade.withValues(alpha: .82),
+    );
+    c.drawPath(shape, _wing);
+    c.drawPath(
+      shape,
+      _stroke
+        ..strokeWidth = 1.55
+        ..color = _pearl,
+    );
+  }
+
+  void _wingDust(Canvas c, double t, double side) {
+    for (var i = 0; i < 10; i++) {
+      final drift = (t * 1.1 + i * .618 + side * .14) % 1;
+      final light = math.sin(math.pi * drift);
+      final point = Offset(
+        109 + 12 * math.sin(i * 7) + 81 * drift,
+        -65 + (i * 23 % 73) - 46 * drift + 20 * math.cos(i + t * 3),
+      );
+      _crescendo.ink.spark(c, point, (7 + 4 * (i % 3)) * light, light, 0);
+    }
   }
 
   void _ribbons(Canvas c) {

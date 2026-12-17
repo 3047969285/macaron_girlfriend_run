@@ -82,6 +82,7 @@ flutter:
     - assets/worlds/neighbors-2.webp
     - assets/worlds/streets-0.webp
     - assets/worlds/streets-1.webp
+    - assets/worlds/compact/
     - assets/worlds/firstLove.webp
     - assets/worlds/clearBay.webp
     - assets/worlds/together.webp

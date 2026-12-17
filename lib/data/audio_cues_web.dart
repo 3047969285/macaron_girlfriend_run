@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:macaron_girlfriend_run/data/audio_cues.dart';
+import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/data/synth_wav.dart';
 import 'package:web/web.dart' as web;
 
@@ -68,13 +69,36 @@ class _WebCues implements VoiceCueBank {
         };
         _cachePcm(context, cue, wav);
       }
-      // 不让慢请求或不支持的 MP4 编码阻塞拾取声。素材只替换还未触发的声音。
+      // 浏览器先准备当前跑者的独白。菜单空闲时不下载整组长音效。
+      if (offlineContext == null) {
+        _loadVoice(context);
+        return;
+      }
+      // 离线渲染需要提前解码全部声音。
       await Future.wait([
         for (final cue in AudioCue.values)
           if (cue.asset case final asset?) _decode(context, cue, asset),
       ]);
     } catch (_) {
       // 浏览器禁用声音时仍可游玩，歌曲由独立的 HTML 播放器接管。
+    }
+  }
+
+  final _voices = <AudioCue>{};
+  bool _queued = false;
+
+  void _loadVoice(web.BaseAudioContext context) {
+    if (_soundVolume <= 0) return;
+    final voice = AudioCue.voiceOf(SaveService.instance.playerRole);
+    if (_voices.add(voice)) unawaited(_decode(context, voice, voice.asset!));
+  }
+
+  Future<void> _loadClips(web.BaseAudioContext context) async {
+    // 逐个解码，给正在缓冲的歌曲留出网络连接。已触发的声音不补播。
+    for (final cue in AudioCue.values) {
+      if (cue.spoken || cue.asset == null) continue;
+      if ((cue.loop ? _musicVolume : _soundVolume) <= 0) continue;
+      await _decode(context, cue, cue.asset!);
     }
   }
 
@@ -108,7 +132,8 @@ class _WebCues implements VoiceCueBank {
         _buffers[cue] = (buffer: buffer, offset: offset);
       }
     } catch (_) {
-      // 解码超时或失败时保留已就绪的原创后备；不补响已过去的事件。
+      // 超时后保留合成后备，下次角色切换或手势允许重新加载独白。
+      if (cue.spoken) _voices.remove(cue);
     }
   }
 
@@ -127,7 +152,13 @@ class _WebCues implements VoiceCueBank {
     final context = _liveContext;
     final gesture = ++_gesture;
     _gestureWake = null;
-    if (context == null || context.state == 'running') return;
+    if (context == null) return;
+    _loadVoice(context);
+    if (!_queued && (_soundVolume > 0 || _musicVolume > 0)) {
+      _queued = true;
+      unawaited(_loadClips(context));
+    }
+    if (context.state == 'running') return;
     // 必须在原始触摸/键盘事件调用栈中唤醒，不能先等待 BGM。
     _gestureWake = context.resume().toDart.then<void>(
       (_) {},

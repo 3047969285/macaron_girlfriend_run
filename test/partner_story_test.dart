@@ -20,6 +20,10 @@ const _cast = {
 };
 
 void main() {
+  test('初遇阿蓝时称呼用小写 loopy', () {
+    final deck = RunStory(0, 0, role: PlayerRole.lumei);
+    expect(_cards(deck).map((c) => c.text).join(), contains('loopy，'));
+  });
   test('十八个路口各接两条有独立对白的路，依次覆盖六十关', _paths);
   test('第一次和最后一次决定合成四种尾声，旧存档保留自己的结局', _endings);
   test('旧存档只归当前角色，角色和篇章隔离，清除覆盖所有分支', _migration);

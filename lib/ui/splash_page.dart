@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
@@ -37,7 +38,10 @@ class _SplashPageState extends State<SplashPage> {
           warm(const AssetImage(BoyfriendArt.portrait)),
         if (SaveService.instance.playerRole == PlayerRole.girlfriend)
           warm(const AssetImage('assets/character/hero.webp')),
-      ]).timeout(const Duration(milliseconds: 1500), onTimeout: () => []);
+      ]).timeout(
+        const Duration(milliseconds: kIsWeb ? 420 : 1500),
+        onTimeout: () => [],
+      );
       if (!mounted) return;
       Navigator.pushReplacement(
         context,

@@ -65,9 +65,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _continue() async {
+    final pos = HomePage.playTarget;
+    AudioService.instance.prepareBgmFromGesture(pos.$1);
     await AudioService.instance.click();
     if (!mounted) return;
-    final pos = HomePage.playTarget;
     await Navigator.push(
       context,
       CupertinoPageRoute<void>(
@@ -377,6 +378,7 @@ class _WorldMapPageState extends State<WorldMapPage> {
           label: '开始',
           primary: true,
           onPressed: (ctx) {
+            AudioService.instance.prepareBgmFromGesture(selectedWorld);
             Navigator.pop(ctx);
             Navigator.push(
               context,
@@ -619,6 +621,7 @@ class _WorldMapPageState extends State<WorldMapPage> {
   }
 
   Future<void> _openDepth() async {
+    AudioService.instance.prepareBgmFromGesture(world);
     await Navigator.push(
       context,
       CupertinoPageRoute<void>(
@@ -849,7 +852,7 @@ class _TrackCover extends StatelessWidget {
         children: [
           ColoredBox(color: theme.dark),
           Image(
-            image: songLandscape(world),
+            image: songLandscape(world, compact: kIsWeb),
             filterQuality: FilterQuality.high,
             fit: BoxFit.cover,
             alignment: Alignment.center,
@@ -1411,279 +1414,22 @@ class _SettingsPageState extends State<SettingsPage> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
             _pageHeader(context, '设置'),
-            _section('音效与触感'),
-            ListTile(
-              title: const Text('音效音量'),
-              subtitle: Slider(
-                value: AudioSliderRules.display(
-                  enabled: sound,
-                  volume: soundVol,
-                ),
-                activeColor: MacaronColors.rose,
-                onChanged: (v) async {
-                  final r = AudioSliderRules.apply(v);
-                  setState(() {
-                    sound = r.enabled;
-                    soundVol = r.volume;
-                  });
-                  await SaveService.instance.setSoundEnabled(r.enabled);
-                  await SaveService.instance.setSoundVolume(r.volume);
-                  await AudioService.instance.applyVolumes();
-                },
-              ),
-            ),
-            ListTile(
-              title: const Text('音乐音量'),
-              subtitle: Slider(
-                value: AudioSliderRules.display(
-                  enabled: music,
-                  volume: musicVol,
-                ),
-                activeColor: MacaronColors.lilac,
-                onChanged: (v) async {
-                  final r = AudioSliderRules.apply(v);
-                  final wasAudible = music && musicVol > 0;
-                  setState(() {
-                    music = r.enabled;
-                    musicVol = r.volume;
-                  });
-                  await SaveService.instance.setMusicEnabled(r.enabled);
-                  await SaveService.instance.setMusicVolume(r.volume);
-                  await AudioService.instance.applyVolumes();
-                  if (wasAudible && !r.enabled) {
-                    // ignore: unawaited_futures
-                    AudioService.instance.stopBgm();
-                  } else if (!wasAudible && r.enabled) {
-                    // ignore: unawaited_futures
-                    AudioService.instance.resumeBgm();
-                  }
-                },
-              ),
-            ),
-            ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              leading: const Icon(CupertinoIcons.music_note_2),
-              title: const Text('音乐来源与授权'),
-              subtitle: const Text('Kevin MacLeod · CC BY 4.0'),
-              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              children: const [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Slow Jam — Kevin MacLeod\n'
-                    'https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600015',
-                  ),
-                ),
-                SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Smooth Lovin — Kevin MacLeod\n'
-                    'https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700077',
-                  ),
-                ),
-                SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Morning — Kevin MacLeod\n'
-                    'https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2300003',
-                  ),
-                ),
-                SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    '每个世界循环播放对应歌曲，进关后可在设置中调整音量。\n'
-                    '许可：Creative Commons Attribution 4.0 International\n'
-                    'https://creativecommons.org/licenses/by/4.0/',
-                  ),
-                ),
-              ],
-            ),
-            SwitchListTile(
-              title: const Text('震动反馈'),
-              value: haptic,
-              activeThumbColor: MacaronColors.rose,
-              onChanged: (v) async {
-                setState(() => haptic = v);
-                await SaveService.instance.setHapticEnabled(v);
-              },
-            ),
-            _section('触控'),
-            ListTile(
-              title: const Text('按钮大小'),
-              subtitle: Slider(
-                value: controlScale,
-                min: 0.85,
-                max: 1.25,
-                divisions: 8,
-                label: controlScale.toStringAsFixed(2),
-                activeColor: MacaronColors.mint,
-                onChanged: (v) async {
-                  setState(() => controlScale = v);
-                  await SaveService.instance.setControlScale(v);
-                },
-              ),
-            ),
-            if (kIsWeb) ...[
-              _section('画面刷新率'),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  for (final option in const [
-                    (0, '自动'),
-                    (120, '120 帧上限'),
-                    (60, '60 帧上限'),
-                    (30, '30 帧省电'),
-                  ])
-                    ChoiceChip(
-                      label: Text(option.$2),
-                      selected: webFrameLimit == option.$1,
-                      selectedColor: MacaronColors.blush,
-                      onSelected: (selected) async {
-                        if (!selected) return;
-                        setState(() => webFrameLimit = option.$1);
-                        await SaveService.instance.setWebFrameLimit(option.$1);
-                      },
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '设备和浏览器支持高刷新率时才可能达到 120 帧。上限只限制关卡画面重绘，不改变操作和游戏速度。',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 16),
-            ] else if (FpsBootstrap.isSupported) ...[
-              _section('帧率'),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final e in const [
-                    (0, '自动'),
-                    (1, '60'),
-                    (2, '90'),
-                    (3, '120'),
-                  ])
-                    ChoiceChip(
-                      label: Text(e.$2),
-                      selected: fpsMode == e.$1,
-                      selectedColor: MacaronColors.blush,
-                      onSelected: (_) async {
-                        setState(() => fpsMode = e.$1);
-                        await SaveService.instance.setFpsMode(e.$1);
-                        await FpsBootstrap.applyMode(e.$1);
-                      },
-                    ),
-                ],
-              ),
-              const SizedBox(height: 16),
-            ],
+            ..._volumeControls(),
+            _musicCredits(),
+            ..._inputControls(),
+            if (kIsWeb)
+              ..._webRefreshRates()
+            else if (FpsBootstrap.isSupported)
+              ..._nativeRefreshRates(),
             _section('角色外观'),
-            Wrap(
-              spacing: 8,
-              children: [
-                ChoiceChip(
-                  avatar: Image.asset(
-                    LumeiArt.asset,
-                    width: 24,
-                    height: 24,
-                    fit: BoxFit.contain,
-                    excludeFromSemantics: true,
-                    errorBuilder: (context, error, stackTrace) =>
-                        const Icon(Icons.favorite, size: 16),
-                  ),
-                  label: const Text('噜妹'),
-                  selected: role == PlayerRole.lumei,
-                  selectedColor: MacaronColors.blush,
-                  onSelected: (_) async {
-                    setState(() => role = PlayerRole.lumei);
-                    await SaveService.instance.setPlayerRole(PlayerRole.lumei);
-                  },
-                ),
-                ChoiceChip(
-                  label: const Text('女友'),
-                  selected: role == PlayerRole.girlfriend,
-                  selectedColor: MacaronColors.blush,
-                  onSelected: (_) async {
-                    setState(() => role = PlayerRole.girlfriend);
-                    await SaveService.instance.setPlayerRole(
-                      PlayerRole.girlfriend,
-                    );
-                  },
-                ),
-                ChoiceChip(
-                  label: const Text('男友'),
-                  selected: role == PlayerRole.boyfriend,
-                  selectedColor: MacaronColors.sky,
-                  onSelected: (_) async {
-                    setState(() => role = PlayerRole.boyfriend);
-                    await SaveService.instance.setPlayerRole(
-                      PlayerRole.boyfriend,
-                    );
-                  },
-                ),
-              ],
-            ),
+            _runnerPicker(),
             const SizedBox(height: 8),
             const Text(
               '更多装扮请去首页「糖果商店」',
               style: TextStyle(fontSize: 12, color: MacaronColors.cocoa),
             ),
             const SizedBox(height: 16),
-            _section('教程与存档'),
-            ListTile(
-              title: const Text('重看新手教程'),
-              subtitle: const Text('下次进关卡时再次显示'),
-              trailing: const Icon(CupertinoIcons.refresh),
-              onTap: () async {
-                await SaveService.instance.resetTutorial();
-                if (!context.mounted) {
-                  return;
-                }
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(const SnackBar(content: Text('已重置教程，下次进关会再出现')));
-              },
-            ),
-            ListTile(
-              title: const Text('清除游戏进度'),
-              subtitle: const Text('星级、解锁、钱包与外观购买会清空'),
-              trailing: const Icon(
-                CupertinoIcons.trash,
-                color: MacaronColors.rose,
-              ),
-              onTap: () async {
-                final ok = await showCupertinoDialog<bool>(
-                  context: context,
-                  builder: (ctx) => CupertinoAlertDialog(
-                    title: const Text('确认清档？'),
-                    content: const Text('此操作不可撤销，音量与帧率设置会保留'),
-                    actions: [
-                      CupertinoDialogAction(
-                        onPressed: () => Navigator.pop(ctx, false),
-                        child: const Text('取消'),
-                      ),
-                      CupertinoDialogAction(
-                        isDestructiveAction: true,
-                        onPressed: () => Navigator.pop(ctx, true),
-                        child: const Text('清除'),
-                      ),
-                    ],
-                  ),
-                );
-                if (ok == true) {
-                  await SaveService.instance.resetProgress();
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(
-                      context,
-                    ).showSnackBar(const SnackBar(content: Text('进度已清除')));
-                  }
-                }
-              },
-            ),
+            ..._progressControls(),
             ListTile(
               title: const Text('关于'),
               trailing: const Icon(CupertinoIcons.info),
@@ -1697,6 +1443,259 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     );
   }
+
+  List<Widget> _volumeControls() => [
+    _section('音效与触感'),
+    ListTile(
+      title: const Text('音效音量'),
+      subtitle: Slider(
+        value: AudioSliderRules.display(enabled: sound, volume: soundVol),
+        activeColor: MacaronColors.rose,
+        onChanged: (v) async {
+          final r = AudioSliderRules.apply(v);
+          setState(() {
+            sound = r.enabled;
+            soundVol = r.volume;
+          });
+          await SaveService.instance.setSoundEnabled(r.enabled);
+          await SaveService.instance.setSoundVolume(r.volume);
+          await AudioService.instance.applyVolumes();
+        },
+      ),
+    ),
+    ListTile(
+      title: const Text('音乐音量'),
+      subtitle: Slider(
+        value: AudioSliderRules.display(enabled: music, volume: musicVol),
+        activeColor: MacaronColors.lilac,
+        onChanged: (v) async {
+          final r = AudioSliderRules.apply(v);
+          final wasAudible = music && musicVol > 0;
+          setState(() {
+            music = r.enabled;
+            musicVol = r.volume;
+          });
+          await SaveService.instance.setMusicEnabled(r.enabled);
+          await SaveService.instance.setMusicVolume(r.volume);
+          await AudioService.instance.applyVolumes();
+          if (wasAudible && !r.enabled) {
+            // ignore: unawaited_futures
+            AudioService.instance.stopBgm();
+          } else if (!wasAudible && r.enabled) {
+            // ignore: unawaited_futures
+            AudioService.instance.resumeBgm();
+          }
+        },
+      ),
+    ),
+  ];
+
+  Widget _musicCredits() => ExpansionTile(
+    tilePadding: EdgeInsets.zero,
+    leading: const Icon(CupertinoIcons.music_note_2),
+    title: const Text('音乐来源与授权'),
+    subtitle: const Text('Kevin MacLeod · CC BY 4.0'),
+    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+    children: const [
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          'Slow Jam — Kevin MacLeod\n'
+          'https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600015',
+        ),
+      ),
+      SizedBox(height: 8),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          'Smooth Lovin — Kevin MacLeod\n'
+          'https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700077',
+        ),
+      ),
+      SizedBox(height: 8),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          'Morning — Kevin MacLeod\n'
+          'https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2300003',
+        ),
+      ),
+      SizedBox(height: 8),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          '每个世界循环播放对应歌曲，进关后可在设置中调整音量。\n'
+          '许可：Creative Commons Attribution 4.0 International\n'
+          'https://creativecommons.org/licenses/by/4.0/',
+        ),
+      ),
+    ],
+  );
+
+  List<Widget> _inputControls() => [
+    SwitchListTile(
+      title: const Text('震动反馈'),
+      value: haptic,
+      activeThumbColor: MacaronColors.rose,
+      onChanged: (v) async {
+        setState(() => haptic = v);
+        await SaveService.instance.setHapticEnabled(v);
+      },
+    ),
+    _section('触控'),
+    ListTile(
+      title: const Text('按钮大小'),
+      subtitle: Slider(
+        value: controlScale,
+        min: 0.85,
+        max: 1.25,
+        divisions: 8,
+        label: controlScale.toStringAsFixed(2),
+        activeColor: MacaronColors.mint,
+        onChanged: (v) async {
+          setState(() => controlScale = v);
+          await SaveService.instance.setControlScale(v);
+        },
+      ),
+    ),
+  ];
+
+  List<Widget> _webRefreshRates() => [
+    _section('画面刷新率'),
+    Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        for (final option in const [
+          (0, '自动'),
+          (120, '120 帧上限'),
+          (60, '60 帧上限'),
+          (30, '30 帧省电'),
+        ])
+          ChoiceChip(
+            label: Text(option.$2),
+            selected: webFrameLimit == option.$1,
+            selectedColor: MacaronColors.blush,
+            onSelected: (selected) async {
+              if (!selected) return;
+              setState(() => webFrameLimit = option.$1);
+              await SaveService.instance.setWebFrameLimit(option.$1);
+            },
+          ),
+      ],
+    ),
+    const SizedBox(height: 8),
+    Text(
+      '设备和浏览器支持高刷新率时才可能达到 120 帧。上限只限制关卡画面重绘，不改变操作和游戏速度。',
+      style: Theme.of(context).textTheme.bodySmall,
+    ),
+    const SizedBox(height: 16),
+  ];
+
+  List<Widget> _nativeRefreshRates() => [
+    _section('帧率'),
+    Wrap(
+      spacing: 8,
+      children: [
+        for (final e in const [(0, '自动'), (1, '60'), (2, '90'), (3, '120')])
+          ChoiceChip(
+            label: Text(e.$2),
+            selected: fpsMode == e.$1,
+            selectedColor: MacaronColors.blush,
+            onSelected: (_) async {
+              setState(() => fpsMode = e.$1);
+              await SaveService.instance.setFpsMode(e.$1);
+              await FpsBootstrap.applyMode(e.$1);
+            },
+          ),
+      ],
+    ),
+    const SizedBox(height: 16),
+  ];
+
+  List<Widget> _progressControls() => [
+    _section('教程与存档'),
+    ListTile(
+      title: const Text('重看新手教程'),
+      subtitle: const Text('下次进关卡时再次显示'),
+      trailing: const Icon(CupertinoIcons.refresh),
+      onTap: () async {
+        await SaveService.instance.resetTutorial();
+        if (!mounted) {
+          return;
+        }
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('已重置教程，下次进关会再出现')));
+      },
+    ),
+    ListTile(
+      title: const Text('清除游戏进度'),
+      subtitle: const Text('星级、解锁、钱包与外观购买会清空'),
+      trailing: const Icon(CupertinoIcons.trash, color: MacaronColors.rose),
+      onTap: () async {
+        final ok = await showCupertinoDialog<bool>(
+          context: context,
+          builder: (ctx) => CupertinoAlertDialog(
+            title: const Text('确认清档？'),
+            content: const Text('此操作不可撤销，音量与帧率设置会保留'),
+            actions: [
+              CupertinoDialogAction(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('取消'),
+              ),
+              CupertinoDialogAction(
+                isDestructiveAction: true,
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('清除'),
+              ),
+            ],
+          ),
+        );
+        if (ok == true) {
+          await SaveService.instance.resetProgress();
+          if (mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(const SnackBar(content: Text('进度已清除')));
+          }
+        }
+      },
+    ),
+  ];
+
+  Widget _runnerPicker() => Wrap(
+    spacing: 8,
+    children: [
+      for (final runner in const [
+        PlayerRole.lumei,
+        PlayerRole.girlfriend,
+        PlayerRole.boyfriend,
+      ])
+        ChoiceChip(
+          avatar: runner == PlayerRole.lumei
+              ? Image.asset(
+                  LumeiArt.asset,
+                  width: 24,
+                  height: 24,
+                  fit: BoxFit.contain,
+                  excludeFromSemantics: true,
+                  errorBuilder: (context, error, stackTrace) =>
+                      const Icon(Icons.favorite, size: 16),
+                )
+              : null,
+          label: Text(runner.runnerName),
+          selected: role == runner,
+          selectedColor: runner == PlayerRole.boyfriend
+              ? MacaronColors.sky
+              : MacaronColors.blush,
+          onSelected: (_) async {
+            setState(() => role = runner);
+            await SaveService.instance.setPlayerRole(runner);
+          },
+        ),
+    ],
+  );
 
   Widget _section(String t) => Padding(
     padding: const EdgeInsets.only(top: 8, bottom: 8),

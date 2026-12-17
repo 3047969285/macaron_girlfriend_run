@@ -1,3 +1,4 @@
+import 'package:macaron_girlfriend_run/theme/runner_names.dart';
 import 'package:macaron_girlfriend_run/ui/partner.dart';
 
 typedef _Route = ({String action, PartnerLines answer, PartnerLines trace});
@@ -437,7 +438,7 @@ class MemoryChoice {
           trace: (
             lady: '早班车驶过海边。你指着一扇宽宽的窗，认真地问我，最左边那格，给你的信够不够？',
             man: '早班车驶过海边。你指着一扇窗说，那边没有栏杆，练转身的时候不用收着胳膊。',
-            otter: '早班车经过海边，你指着一扇窗给我看。窗台上的花盆中间，刚好坐得下一只噜妹。',
+            otter: '早班车经过海边，你指着一扇窗给我看。窗台上的花盆中间，刚好坐得下一只小小的 ${RunnerName.loopy}。',
           ),
         ),
         (

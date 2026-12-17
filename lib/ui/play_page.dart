@@ -24,6 +24,7 @@ import 'package:macaron_girlfriend_run/game/render/level_viewfinder.dart';
 import 'package:macaron_girlfriend_run/game/render/love_motion.dart';
 import 'package:macaron_girlfriend_run/game/render/love_power.dart';
 import 'package:macaron_girlfriend_run/game/render/role_route.dart';
+import 'package:macaron_girlfriend_run/game/render/run_lights.dart';
 import 'package:macaron_girlfriend_run/game/render/story_trail.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
@@ -79,13 +80,18 @@ class PlayPage extends StatefulWidget {
 class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   late final MacaronGame game;
   late final _dance = HeartDance(game, storyDue: () => _canRead);
-  late final _motion = LetterMotion(game);
+  late final _lights = RunLights(game, _dance.power);
+  late final _motion = LetterMotion(game, onImpact: _lights.impact);
   late final _route = RoleRoute(game);
   late final _letter = LetterStory.forStage(
     widget.worldIndex,
     widget.levelIndex,
   );
-  late final _love = LoveMotion(game);
+  late final _love = LoveMotion(
+    game,
+    onLaunch: _lights.launch,
+    onLand: _lights.land,
+  );
   late final _deck = _makeStory();
   late final _trail = _letter == null
       ? null
@@ -132,10 +138,10 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
 
   void _mountWorldEffects() {
     if (!game.levelReady || _dance.parent != null) return;
-    if (_trail case final trail?) {
-      game.world.add(trail);
-      game.world.add(_love);
-    }
+    if (_trail case final trail?) game.world.add(trail);
+    game.world.add(_lights);
+    game.world.add(_lights.finale);
+    game.world.add(_love);
     game.world.add(_route);
     game.world.add(_motion);
     game.world.add(_dance);
@@ -223,12 +229,9 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _dance.reduceMotion = _route.reduceMotion = MediaQuery.disableAnimationsOf(
-      context,
-    );
-    if (_letter != null) {
-      _love.reduceMotion = MediaQuery.disableAnimationsOf(context);
-    }
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    _dance.reduceMotion = _route.reduceMotion = reduced;
+    _love.reduceMotion = _lights.reduceMotion = _motion.reduceMotion = reduced;
   }
 
   // 常规跑动时只有秒数会变。冷却进度只更新触控区。
@@ -303,8 +306,15 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     _showTutorial = false;
     SaveService.instance.setLastPlayed(widget.worldIndex, widget.levelIndex);
     if (kIsWeb) {
-      // ignore: unawaited_futures
-      HeroSprites.preload();
+      final role = SaveService.instance.playerRole;
+      final ridesHorse =
+          role == PlayerRole.lumei &&
+          widget.worldIndex == 1 &&
+          widget.levelIndex <= 1;
+      if (role == PlayerRole.girlfriend || ridesHorse) {
+        // ignore: unawaited_futures
+        HeroSprites.preload();
+      }
       // ignore: unawaited_futures
       WorldArt.preload();
     }
@@ -871,6 +881,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       onPressed: (ctx) {
         Navigator.pop(ctx);
         final next = SaveService.fromGlobal(global + 1);
+        AudioService.instance.prepareBgmFromGesture(next.$1);
         Navigator.pushReplacement(
           context,
           CupertinoPageRoute<void>(
@@ -917,6 +928,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
           label: '再来一局',
           primary: true,
           onPressed: (ctx) {
+            AudioService.instance.prepareBgmFromGesture(widget.worldIndex);
             Navigator.pop(ctx);
             Navigator.pushReplacement(
               context,
@@ -982,8 +994,10 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   }
 
   Future<void> _dismissTutorial() async {
+    // 手势内立刻解锁，歌曲缓冲时也能正常进关。
+    // ignore: unawaited_futures
+    AudioService.instance.unlockAudio();
     await SaveService.instance.setTutorialDone();
-    await AudioService.instance.unlockAudio();
     if (!mounted) {
       return;
     }
@@ -1136,9 +1150,9 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
           routeCue: _routeCue,
           lyrics: game.userPaused || _showTutorial ? null : _lyric,
           lyricFont: _hasLyricFont,
-          title: game.playerRoleLabel == null
-              ? levelTitle
-              : '${game.playerRoleLabel} · $levelTitle',
+          title: game.role == PlayerRole.lumei
+              ? '${game.role.runnerName} · $levelTitle'
+              : levelTitle,
           onMusic:
               AudioService.instance.musicNeedsTap &&
                   !game.userPaused &&
@@ -1220,6 +1234,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     onResume: _togglePause,
     onQuit: _confirmExit,
     onRetry: () {
+      AudioService.instance.prepareBgmFromGesture(widget.worldIndex);
       Navigator.pushReplacement(
         context,
         CupertinoPageRoute<void>(

@@ -1,7 +1,8 @@
 {{flutter_js}}
 {{flutter_build_config}}
 
-(async function () {
+{
+  const ENTRY_REVISION = null;
   const BUILD_KEY = 'macaron.build';
   const WARM_KEY = 'macaron.warm';
   const bootStartedAt = performance.now();
@@ -68,7 +69,7 @@
   // 在线使用来源的构建标识；离线使用上次完整缓存的版本。
   const resolveBuildId = async () => {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3000);
+    const timer = setTimeout(() => controller.abort(), 1500);
     try {
       const url = new URL('.last_build_id', document.baseURI);
       url.searchParams.set('check', String(Date.now())); // 查询串用于绕过 CDN 缓存
@@ -95,10 +96,12 @@
   // Flutter 3.47 启动时读取 AssetManifest.bin.json：内容是 StandardMessageCodec 二进制的 base64 字符串。
   // 旧版 Flutter 生成 AssetManifest.json（普通 JSON 对象），两种都支持。
   const loadAssetKeys = async () => {
-    const legacy = await fetch(new URL('assets/AssetManifest.json', document.baseURI));
-    if (legacy.ok) return Object.keys(await legacy.json());
     const response = await fetch(new URL('assets/AssetManifest.bin.json', document.baseURI));
-    if (!response.ok) throw new Error(`资源清单不可用（${response.status}）`);
+    if (!response.ok) {
+      const legacy = await fetch(new URL('assets/AssetManifest.json', document.baseURI));
+      if (legacy.ok) return Object.keys(await legacy.json());
+      throw new Error(`资源清单不可用（${response.status}）`);
+    }
     const bytes = Uint8Array.from(atob(await response.json()), (c) => c.charCodeAt(0));
     return decodeAssetKeys(bytes);
   };
@@ -182,9 +185,12 @@
       }
       urls.add(new URL(path, base).href);
     }
+    const smallScreen = Math.min(screen.width, screen.height) < 600;
     for (const key of await loadAssetKeys()) {
       // 歌曲体积最大（几十 MB），播放时由 Service Worker 按需缓存，不参与启动后预热。
       if (key.startsWith('assets/audio/')) continue;
+      // 手机上已显示的照片由前面的 loaded 保留，后台不再下载其余八张 4K 原图。
+      if (smallScreen && /^assets\/worlds\/(firstLove|clearBay|together|whiteHorse|reflection|quietLove|dawn|lost)\.webp$/.test(key)) continue;
       urls.add(new URL(`assets/${key}`, base).href);
     }
     return [...urls];
@@ -204,7 +210,8 @@
           continue;
         }
         const response = await fetch(url.href, {
-          cache: 'no-store',
+          cache: 'default',
+          priority: 'low',
           headers: { 'X-Macaron-Warm': '1' },
         });
         if (!response.ok) throw new Error(`预热失败：${response.status} ${response.url}`);
@@ -262,7 +269,7 @@
     const nextBundle = `${BUNDLE_PREFIX}${buildId}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     try {
       const cache = await caches.open(nextBundle);
-      await fetchAll(urls, 2, cache);
+      await fetchAll(urls, 1, cache);
       const latest = await fetch(new URL('.last_build_id', document.baseURI), {
         cache: 'no-store',
         headers: { 'X-Macaron-Warm': '1' },
@@ -297,36 +304,46 @@
     }
   };
 
-  registerOfflineWorker();
-  const buildId = await resolveBuildId();
-  await invalidateCaches(buildId);
-  // 记下已经看到过的版本；离线预热是否完整仍以 WARM_KEY 为准。
-  writeStored(BUILD_KEY, buildId);
-  for (const build of _flutter.buildConfig.builds) {
-    if (build.mainJsPath) {
-      const entrypoint = new URL(build.mainJsPath, document.baseURI);
-      entrypoint.searchParams.set('v', buildId);
-      build.mainJsPath = entrypoint.href;
+  async function startGame() {
+    registerOfflineWorker();
+    const version = resolveBuildId().then(async (id) => {
+      if (readStored(BUILD_KEY)) await invalidateCaches(id);
+      if (sourceAvailable) writeStored(BUILD_KEY, id);
+      return id;
+    });
+    // 首访没有旧版本要清理，直接加载引擎。重访保留版本校验，避免混用旧贴图。
+    const buildId = ENTRY_REVISION && !readStored(BUILD_KEY) ? null : await version;
+    for (const build of _flutter.buildConfig.builds) {
+      if (build.mainJsPath) {
+        const entrypoint = new URL(build.mainJsPath, document.baseURI);
+        entrypoint.searchParams.set('v', ENTRY_REVISION || buildId);
+        build.mainJsPath = entrypoint.href;
+      }
     }
+    window.addEventListener(
+      'flutter-first-frame',
+      () => {
+        const firstFrameMs = performance.now() - bootStartedAt;
+        // 首帧后先让菜单和第一关资源喘口气，再开始后台离线下载。
+        setTimeout(() => {
+          version.then((id) => warmUp(id, firstFrameMs)).catch((err) => {
+            showStatus('离线资源未准备完成，请保持联网并重新打开。', true);
+            console.warn('离线预热未完成，下次打开会重试', err);
+          });
+        }, 30000);
+      },
+      { once: true },
+    );
+    // 字体回退地址指向本站（web/fonts），不再访问 fonts.gstatic.com。
+    await _flutter.loader.load({
+      config: {
+        fontFallbackBaseUrl: new URL('fonts/', document.baseURI).href,
+      },
+    });
   }
-  window.addEventListener(
-    'flutter-first-frame',
-    () => {
-      const firstFrameMs = performance.now() - bootStartedAt;
-      // 首帧后先让菜单和第一关资源喘口气，再开始后台离线下载。
-      setTimeout(() => {
-        warmUp(buildId, firstFrameMs).catch((err) => {
-          showStatus('离线资源未准备完成，请保持联网并重新打开。', true);
-          console.warn('离线预热未完成，下次打开会重试', err);
-        });
-      }, 3000);
-    },
-    { once: true },
-  );
-  // 字体回退地址指向本站（web/fonts），不再访问 fonts.gstatic.com。
-  _flutter.loader.load({
-    config: {
-      fontFallbackBaseUrl: new URL('fonts/', document.baseURI).href,
-    },
+
+  startGame().catch((error) => {
+    console.warn('游戏启动未完成', error);
+    window.dispatchEvent(new Event('macaron-boot-error'));
   });
-})();
+}

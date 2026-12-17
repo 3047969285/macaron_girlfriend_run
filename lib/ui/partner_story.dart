@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/data/game_models.dart';
+import 'package:macaron_girlfriend_run/theme/runner_names.dart';
 import 'package:macaron_girlfriend_run/ui/partner.dart';
 import 'package:macaron_girlfriend_run/ui/partner_paths.dart';
 import 'package:macaron_girlfriend_run/ui/run_card.dart';
@@ -75,7 +76,7 @@ class PartnerStory {
   };
 
   String get _invitation => switch (who) {
-    Partner.otter => '噜妹，说好不偷看的。还有……能不能帮我拿一下信？我快把它捏成一颗糖了。',
+    Partner.otter => '${RunnerName.loopy}，说好不偷看的。还有……能不能帮我拿一下信？我快把它捏成一颗糖了。',
     Partner.man => '我也刚到。要不要跟我走一段？要是猜出我是谁，就来解开这条围巾。',
     Partner.lady => '先让我拍一张。猜到我是谁，才可以揭开面纱哦。来，看这里，一、二……',
   };
@@ -87,7 +88,7 @@ class PartnerStory {
   };
 
   String get _answer => switch (who) {
-    Partner.otter => '噜妹，你怎么连信封都留着呀？我还以为，一笑露出这颗牙，才会被你认出来。',
+    Partner.otter => '${RunnerName.loopy}，你怎么连信封都留着呀？我还以为，一笑露出这颗牙，才会被你认出来。',
     Partner.man => '嗯，是我。其实已经等了二十七分钟。我就是想早点儿见到你。',
     Partner.lady => '原来你也在看我呀。那天我连快门都忘了按，回家才发现相机里一张也没有。',
   };
@@ -103,7 +104,7 @@ class PartnerStory {
     (
       lady: '那天我把纸翼带回去，压在书里。你写的字隔了好几页，还有浅浅的印子。我舍不得用橡皮擦。',
       man: '你总问我怎么每次都刚到。花都快落光了，我想多看几眼你从树下跑过来的样子。',
-      otter: '噜妹，那半颗糖我收到啦。只剩手心一点点甜，我就这么举着爪子，一路舍不得放下。',
+      otter: '${RunnerName.loopy}，那半颗糖我收到啦。只剩手心一点点甜，我就这么举着爪子，一路舍不得放下。',
     ),
     (
       lady: '我把你画的两匹马寄回家了。我妈看了一眼就说，画这张画的人，一定常常看着你。',

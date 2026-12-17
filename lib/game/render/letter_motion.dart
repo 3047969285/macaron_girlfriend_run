@@ -11,11 +11,14 @@ import 'package:macaron_girlfriend_run/game/render/letter_wings.dart';
 
 /// 在玩家、怪物和拾取物背后绘制。只读游戏状态，不参与碰撞和计分。
 class LetterMotion extends Component {
-  LetterMotion(this.game) : super(priority: 38);
+  LetterMotion(this.game, {this.onImpact}) : super(priority: 38);
+
+  final void Function(Offset)? onImpact;
+  bool reduceMotion = false;
 
   final MacaronGame game;
   late final _wings = LetterWings(game.songTheme);
-  late final _silk = _Silk(game.songTheme);
+  late final _silk = _Silk(game.songTheme, game.role);
   final _flowers = <({Offset at, double birth})>[];
   static const _wingTime = .8;
   static const _flowerTime = .62;
@@ -54,7 +57,8 @@ class LetterMotion extends Component {
     _collected = game.collected;
 
     // 传送与重生两端不能连成横跨整屏的光线。
-    if (p.dead ||
+    if (reduceMotion ||
+        p.dead ||
         p.reachedGoal ||
         _last != null && (feet - _last!).distanceSquared > 96 * 96) {
       _silk.samples.clear();
@@ -87,14 +91,16 @@ class LetterMotion extends Component {
     for (final hit in game.world.children.query<EnemyDeathVisual>()) {
       if (hit.age != 0) continue;
       if (_flowers.length == 3) _flowers.removeAt(0);
-      _flowers.add((at: hit.position.toOffset(), birth: _clock));
+      final at = hit.position.toOffset();
+      onImpact?.call(at);
+      _flowers.add((at: at, birth: _clock));
     }
   }
 
   @override
   void render(Canvas canvas) {
     final p = game.player;
-    if (p.dead || p.reachedGoal) return;
+    if (reduceMotion || p.dead || p.reachedGoal) return;
     final charge = ((_chargedUntil - _clock) * 3).clamp(0.0, 1.0);
     _silk.paint(canvas, _clock, charge);
     for (final flower in _flowers) {
@@ -114,14 +120,22 @@ typedef _Knot = ({Offset at, double born});
 
 /// 沿真实轨迹取样。两缕绸带沿法线交织，尾端收尖，停步后从最早的点开始消退。
 class _Silk {
-  _Silk(SongWorldTheme theme)
-    : _rose = Color.lerp(theme.light, const Color(0xffff437d), .32)!,
-      _gold = Color.lerp(const Color(0xffffbe44), theme.light, .18)!;
+  _Silk(SongWorldTheme theme, PlayerRole role)
+    : _rose = Color.lerp(theme.light, switch (role) {
+        PlayerRole.boyfriend => const Color(0xff1c88fc),
+        PlayerRole.girlfriend => const Color(0xffff236c),
+        PlayerRole.lumei => const Color(0xfff23986),
+      }, .85)!,
+      _gold = switch (role) {
+        PlayerRole.boyfriend => const Color(0xff63f2ff),
+        PlayerRole.girlfriend => const Color(0xffce93ff),
+        PlayerRole.lumei => const Color(0xffffc134),
+      };
 
   final Color _rose;
   final Color _gold;
   static const _ivory = Color(0xfffff8da);
-  static const _life = .49;
+  static const _life = .68;
   final samples = <_Knot>[];
   final _body = Path();
   final _seam = Path();
@@ -146,7 +160,7 @@ class _Silk {
     if (samples.isNotEmpty) {
       final last = samples.last;
       if (now - last.born > .12) samples.clear();
-      if (now - last.born < .02 || (last.at - back).distanceSquared < 16) {
+      if (now - last.born < .027 || (last.at - back).distanceSquared < 16) {
         return;
       }
     }
@@ -162,7 +176,7 @@ class _Silk {
       _ribbon(now, side, charge);
       final tint = side < 0 ? _rose : _gold;
       _line
-        ..strokeWidth = (side < 0 ? 15 : 9) * (1 + charge * .35)
+        ..strokeWidth = (side < 0 ? 22 : 14) * (1 + charge * .35)
         ..color = tint.withValues(alpha: alpha * .2);
       c.drawPath(_seam, _line);
       c.drawPath(_body, _paint..color = tint.withValues(alpha: alpha * .86));
@@ -186,9 +200,9 @@ class _Silk {
       final normal = Offset(-d.dy, d.dx) / math.max(1, d.distance);
       final age = (now - sample.born) / _life;
       final wave = math.sin(10 * age + now * 5);
-      final sway = wave * (11 + 5 * charge) * side * math.min(1, age * 6);
+      final sway = wave * (15 + 8 * charge) * side * math.min(1, age * 6);
       final mid = sample.at + normal * sway;
-      final width = (side < 0 ? 5.4 : 3.2) * (1 - age) * (1 + charge * .46);
+      final width = (side < 0 ? 8.4 : 5.2) * (1 - age) * (1 + charge * .46);
       final outer = mid + normal * width;
       if (i == 0) {
         _body.moveTo(outer.dx, outer.dy);

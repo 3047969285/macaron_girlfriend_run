@@ -4,4 +4,6 @@ BrowserSongPlayer? createBrowserSongPlayer(
   List<String> assets,
   void Function(Duration) onPosition,
   void Function() onEnded,
+  void Function() onInterrupted,
+  void Function() onRetry,
 ) => null;

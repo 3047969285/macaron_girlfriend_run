@@ -1,25 +1,34 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/game/render/guardian_art.dart';
 import 'package:macaron_girlfriend_run/game/render/treat_art.dart';
 
 /// 与首页、选关页共用同一张原画，交给 Flutter 的 ImageCache 管理。
-AssetImage songLandscape(int world, {int? level}) {
+AssetImage songLandscape(int world, {int? level, bool compact = false}) {
   final scene = switch ((world, level)) {
     (0, 1 || 3 || 4 || 6) => 'clearBay',
     (0, 9 || 10) => 'together',
     _ => SongWorldTheme.forWorld(world).name,
   };
-  return AssetImage('assets/worlds/$scene.webp');
+  final directory = compact ? 'assets/worlds/compact' : 'assets/worlds';
+  return AssetImage('$directory/$scene.webp');
 }
 
 /// 小屏按实际像素解码，避免把完整的四千像素照片保留在手机显存里。
 ImageProvider playLandscape(int world, int level, Size physical) {
-  final source = songLandscape(world, level: level);
   final required = math.max(physical.longestSide, physical.shortestSide * 1.8);
+  // ResizeImage 只减少解码像素，网络仍会下载整张原图。小屏网页直接取匹配的文件。
+  if (kIsWeb &&
+      required > 0 &&
+      required <= 1920 &&
+      physical.shortestSide < 960) {
+    return songLandscape(world, level: level, compact: true);
+  }
+  final source = songLandscape(world, level: level);
   if (required <= 0 || required > 2400 || physical.shortestSide >= 960) {
     return source;
   }

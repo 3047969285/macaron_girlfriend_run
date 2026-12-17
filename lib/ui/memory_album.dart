@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart' show CupertinoButton;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:macaron_girlfriend_run/data/audio_service.dart';
 import 'package:macaron_girlfriend_run/data/lyric_world.dart';
@@ -85,7 +86,10 @@ class MemoryAlbum extends StatelessWidget {
         child: CustomPaint(
           foregroundPainter: _Reunion(completed),
           child: Image(
-            image: ResizeImage(songLandscape(0), width: 384),
+            // WebKit 上不同的解码尺寸会再次请求同一张图，封面与相册直接复用。
+            image: kIsWeb
+                ? songLandscape(0, compact: true)
+                : ResizeImage(songLandscape(0), width: 384),
             fit: BoxFit.cover,
             alignment: Alignment.centerLeft,
             errorBuilder: (_, _, _) =>
@@ -285,7 +289,7 @@ class _Snapshot extends StatelessWidget {
     }
     // 每一章取同一幅全景的不同叙事焦点。
     return Image(
-      image: ResizeImage(songLandscape(world), width: 960),
+      image: ResizeImage(songLandscape(world, compact: kIsWeb), width: 960),
       fit: BoxFit.cover,
       filterQuality: FilterQuality.high,
       alignment: Alignment((chapter - 1) * .98, 0),

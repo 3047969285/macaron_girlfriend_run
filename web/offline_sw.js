@@ -30,7 +30,7 @@ self.addEventListener('fetch', (event) => {
   }
   event.respondWith(
     request.headers.has('Range')
-      ? rangeFromCache(request)
+      ? rangeFromCache(event)
       : isImmutable(request.url)
         ? cacheFirst(event)
         : networkFirst(event),
@@ -128,9 +128,28 @@ async function networkFirst(event) {
 }
 
 // 缓存里有完整文件就切片返回 206；否则走网络（206 从不写入缓存）。
-async function rangeFromCache(request) {
+// 浏览器常用 bytes=0- 读取整首歌，服务器即使返回完整内容仍标记 206。
+// 只在范围覆盖完整文件时保存为 200，探测头两个字节和中途拖动的片段不能覆盖原曲。
+async function streamSong(event) {
+  const { request } = event;
+  const response = await fetch(request);
+  const match = /^bytes 0-(\d+)\/(\d+)$/i.exec(response.headers.get('Content-Range') || '');
+  const full = response.status === 206 && match && Number(match[1]) + 1 === Number(match[2]);
+  if (!full || !new URL(request.url).pathname.includes('/assets/assets/audio/')) return response;
+  const headers = new Headers(response.headers);
+  headers.delete('Content-Range');
+  headers.set('Content-Length', match[2]);
+  const whole = new Response(response.clone().body, { status: 200, headers });
+  event.waitUntil(
+    caches.open(CACHE).then((cache) => cache.put(cacheKey(request.url), whole)).catch(() => {}),
+  );
+  return response;
+}
+
+async function rangeFromCache(event) {
+  const { request } = event;
   const cached = await matchCache(request);
-  if (!cached || cached.status !== 200) return fetch(request);
+  if (!cached || cached.status !== 200) return streamSong(event);
   // 音频保留为 Blob；浏览器请求小段字节时，不必在 JS 中分配整首歌的 ArrayBuffer。
   const audio = await cached.blob();
   const range = parseRange(request.headers.get('Range'), audio.size);

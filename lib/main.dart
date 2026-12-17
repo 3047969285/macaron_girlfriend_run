@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:macaron_girlfriend_run/data/audio_service.dart';
+import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/game/player/hero_sprites.dart';
 import 'package:macaron_girlfriend_run/game/render/lumei_look.dart';
@@ -35,10 +36,15 @@ Future<void> main() async {
   runApp(const MacaronApp());
   // 音频播放器与合成音效放到首帧之后初始化，别和启动资源抢时间。
   WidgetsBinding.instance.addPostFrameCallback((_) {
-    // ignore: unawaited_futures
-    if (kIsWeb) HeroSprites.preload();
-    // ignore: unawaited_futures
-    LumeiLook.prepare();
+    final runner = SaveService.instance.playerRole;
+    if (kIsWeb && runner == PlayerRole.girlfriend) {
+      // ignore: unawaited_futures
+      HeroSprites.preload();
+    }
+    if (!kIsWeb || runner == PlayerRole.lumei) {
+      // ignore: unawaited_futures
+      LumeiLook.prepare();
+    }
     // ignore: unawaited_futures
     AudioService.instance.init().catchError((Object _) {});
   });

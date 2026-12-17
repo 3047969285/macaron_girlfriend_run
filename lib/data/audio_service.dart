@@ -42,6 +42,8 @@ class AudioService {
     songs.map((song) => song.asset).toList(growable: false),
     (position) => _music.onPosition(position),
     () => unawaited(_music.onComplete()),
+    () => _music.interrupted(),
+    () => unawaited(_music.retry()),
   );
   late final SongMusicController _music = SongMusicController(
     player: _browserSong ?? _AudioSongPlayer(_bgm, init),
@@ -136,15 +138,31 @@ class AudioService {
 
   Object? _owner;
 
+  /// 只在已确定进入关卡的原始手势里调用，随后由游戏页接管同一次播放。
+  void prepareBgmFromGesture(int worldIndex) {
+    if (!musicOn || _browserSong == null) return;
+    unawaited(_startSong(worldIndex, _defaultOwner, fromGesture: true));
+  }
+
   Future<void> startBgm({
     int worldIndex = 0,
     int levelIndex = 0,
     bool boss = false,
     Object? owner,
     bool rememberPosition = true,
+  }) => _startSong(
+    worldIndex,
+    owner ?? _defaultOwner,
+    rememberPosition: rememberPosition,
+  );
+
+  Future<void> _startSong(
+    int worldIndex,
+    Object nextOwner, {
+    bool rememberPosition = true,
+    bool fromGesture = false,
   }) {
     _unlockPending = true;
-    final nextOwner = owner ?? _defaultOwner;
     if (_music.currentSong != SongProfile.songIndexOf(worldIndex)) {
       _interruptSongStart();
     }
@@ -158,6 +176,7 @@ class AudioService {
       worldIndex,
       nextOwner,
       rememberPosition: rememberPosition,
+      fromGesture: fromGesture && _browserSong != null,
     );
   }
 
@@ -197,11 +216,7 @@ class AudioService {
 
   /// 收翼后由跑者自己说「恋语花散」，不抢道具主题或切换歌曲。
   void longing(PlayerRole role) {
-    _playFx(switch (role) {
-      PlayerRole.girlfriend => AudioCue.girlfriendVoice,
-      PlayerRole.boyfriend => AudioCue.boyfriendVoice,
-      PlayerRole.lumei => AudioCue.lumeiVoice,
-    });
+    _playFx(AudioCue.voiceOf(role));
   }
 
   void _stopVoice() {
@@ -237,7 +252,7 @@ class AudioService {
     return _music.pause();
   }
 
-  Future<void> resumeBgm() => _music.resume();
+  Future<void> resumeBgm() => _music.resume(fromGesture: _browserSong != null);
 
   /// 每首曲子开始后，等待第一次手势去解锁网页端的自动播放限制。
   bool _unlockPending = true;
@@ -252,13 +267,14 @@ class AudioService {
     _effects.unlock();
     final retryMusic = musicNeedsTap;
     if (!force && !_unlockPending && !retryMusic) return;
-    if (retryMusic) _browserSong?.playFromGesture();
+    if (retryMusic) unawaited(_music.retry(fromGesture: true));
     _unlockPending = false;
     await init();
-    if (musicOn &&
+    if (!retryMusic &&
+        musicOn &&
         _music.needsRetry &&
-        (retryMusic || _browserSong?.starting != true)) {
-      await _music.resume();
+        _browserSong?.starting != true) {
+      await _music.retry();
       _unlockPending = _music.needsRetry;
     }
   }

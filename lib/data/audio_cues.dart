@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/synth_wav.dart';
 
 /// 合成器只在预热时运行。长片段保留原素材、截取点和合成后备。
@@ -63,6 +64,12 @@ enum AudioCue {
 
   /// 首次加载慢或音频不支持时，仅在当前拍响一声低音，不延迟补播独白。
   static Uint8List _quietNote() => SynthWav.postcardNote(220);
+
+  static AudioCue voiceOf(PlayerRole role) => switch (role) {
+    PlayerRole.girlfriend => girlfriendVoice,
+    PlayerRole.boyfriend => boyfriendVoice,
+    PlayerRole.lumei => lumeiVoice,
+  };
 
   final bool spoken;
   final Uint8List Function()? _synthesize;

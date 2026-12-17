@@ -100,6 +100,23 @@ def prune_engine(build: Path) -> int:
     return removed
 
 
+def stamp_startup(build: Path) -> None:
+    """让游戏主脚本和引擎并行下载。脚本版本只随内容变化，普通 Flutter 构建仍可运行。"""
+    entry = hashlib.sha256((build / "main.dart.js").read_bytes()).hexdigest()
+    index = build / "index.html"
+    loader = build / "flutter_bootstrap.js"
+    html = index.read_text(encoding="utf-8")
+    script = loader.read_text(encoding="utf-8")
+    preload = '<link rel="preload" as="script" href="main.dart.js?v=' + entry + '">'
+    slot = "<!-- macaron-entry-preload -->"
+    key = "const ENTRY_REVISION = null"
+    if html.count(slot) != 1 or script.count(key) != 1:
+        raise RuntimeError("网页入口与构建脚本的版本标记不匹配")
+    index.write_text(html.replace(slot, preload), encoding="utf-8")
+    script = script.replace(key, f"const ENTRY_REVISION = '{entry}'")
+    loader.write_text(script, encoding="utf-8")
+
+
 def write_build_id() -> str:
     """构建标识覆盖代码和资源，避免只换图集时离线缓存不失效。"""
     digest = hashlib.sha256()
@@ -153,6 +170,7 @@ def main() -> None:
 
     run_flutter(find_flutter(), args.base_href, BUILD)
     removed = prune_engine(BUILD)
+    stamp_startup(BUILD)
     build_id = write_build_id()
     count, raw_total, gz_total = compress(BUILD)
 

@@ -5,16 +5,12 @@ import 'package:flame/components.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 
+export 'package:macaron_girlfriend_run/theme/runner_names.dart';
+
 enum LoveStage { running, dance, airborne, landing, longing }
 
 /// 同一个方向键和跳键，在三段旅程中各有一种用法。
 extension RunStyle on PlayerRole {
-  String get runnerName => switch (this) {
-    PlayerRole.boyfriend => '男友',
-    PlayerRole.girlfriend => '女友',
-    PlayerRole.lumei => '噜妹',
-  };
-
   String get moveName => switch (this) {
     PlayerRole.boyfriend => '追信滑翔',
     PlayerRole.girlfriend => '花间双跃',
@@ -68,9 +64,7 @@ class LovePower {
 
   bool get _busy {
     final p = game.player;
-    return p.dead ||
-        p.reachedGoal ||
-        p.bridgeHanging ||
+    return p.bridgeHanging ||
         p.pounding ||
         p.ducking ||
         p.isInvincible ||
@@ -105,11 +99,21 @@ class LovePower {
     final last = _last;
     _last = p.position.toOffset();
     _cooldown = math.max(0, _cooldown - dt);
-    if (_busy ||
-        manual ||
-        (last != null && (last - _last!).distanceSquared > 96 * 96)) {
+    final moved = last != null && (last - _last!).distanceSquared > 96 * 96;
+    if (p.dead || p.reachedGoal || moved) {
       _reset();
       return;
+    }
+    // 第八颗心会发护盾。交还飞行控制时仍要收翼，已经响起的独白也应画完。
+    if (stage != LoveStage.longing && (_busy || manual)) {
+      if (stage == LoveStage.airborne) {
+        _enter(LoveStage.landing);
+        return;
+      }
+      if (stage != LoveStage.landing) {
+        _reset();
+        return;
+      }
     }
     age += dt;
     switch (stage) {

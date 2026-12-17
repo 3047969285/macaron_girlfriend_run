@@ -25,6 +25,17 @@ void main() {
     await SaveService.instance.init();
   });
   testWidgets('小屏可循环切换三位跑者，选角会保存', _select);
+  testWidgets('设置里显示 loopy，切换后仍使用已有的角色存档', (t) async {
+    await t.pumpWidget(const MaterialApp(home: SettingsPage()));
+    await t.scrollUntilVisible(find.text('loopy'), 200);
+    await t.tap(find.text('女友'));
+    await t.pump();
+    expect(SaveService.instance.playerRole, PlayerRole.girlfriend);
+    await t.tap(find.text('loopy'));
+    await t.pump();
+    await SaveService.instance.init();
+    expect(SaveService.instance.playerRole, PlayerRole.lumei);
+  });
   for (final role in PlayerRole.values) {
     testWidgets(
       '${role.runnerName} 从主页进入自己的路线，借力不消耗二段跳',
@@ -59,6 +70,9 @@ Future<void> _select(WidgetTester t) async {
   ];
   for (final role in order) {
     expect(SaveService.instance.playerRole, role);
+    if (role == PlayerRole.lumei) {
+      expect(find.text('loopy · 糖星三连跳'), findsOneWidget);
+    }
     final button = find.textContaining(role.moveName).hitTestable();
     expect(button, findsOneWidget);
     if (role == PlayerRole.boyfriend) {
@@ -102,6 +116,10 @@ Future<void> _play(
       .widget<GameWidget<MacaronGame>>(find.byType(GameWidget<MacaronGame>))
       .game!;
   expect(g.player.role, role);
+  expect(
+    find.textContaining('loopy · '),
+    role == PlayerRole.lumei ? findsOneWidget : findsNothing,
+  );
   g.pauseEngine();
   for (var i = 0; i < 23; i++) {
     g.update(1 / 60);

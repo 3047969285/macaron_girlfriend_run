@@ -8,6 +8,7 @@ import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/audio_player_stub.dart';
 import 'support/detail_assets.dart';
 
 class _VoiceBank implements VoiceCueBank {
@@ -71,7 +72,7 @@ void main() {
     await SaveService.instance.setMusicEnabled(false);
     audio.longing(PlayerRole.lumei);
     expect(bank.played, [AudioCue.lumeiVoice]);
-    _stubPlatformPlayer();
+    stubPlatformPlayer();
     await audio.pauseBgm();
     expect(bank.stops, 1);
     await audio.stopBgm();
@@ -79,25 +80,6 @@ void main() {
   });
 
   test('角色独白都随包分发，PCM 有效、内容不同且保留余量', _checkClips);
-}
-
-// 暂停会惰性初始化原生歌曲播放器，VM 测试没有对应的系统插件。
-void _stubPlatformPlayer() {
-  final host =
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-  const channel = 'xyz.luan/audioplayers';
-  for (final route in [channel, '$channel.global', '$channel.global/events']) {
-    host.setMockMethodCallHandler(MethodChannel(route), (call) async {
-      if (call.method == 'create') {
-        final id = call.arguments['playerId'];
-        host.setMockMethodCallHandler(
-          MethodChannel('$channel/events/$id'),
-          (_) async => null,
-        );
-      }
-      return null;
-    });
-  }
 }
 
 Future<void> _checkClips() async {

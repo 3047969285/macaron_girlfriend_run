@@ -7,7 +7,9 @@ import 'package:macaron_girlfriend_run/game/render/love_effects.dart';
 
 /// 同一关复用四个短动画。锚点在世界里，不随手机转屏或镜头移动而跳变。
 class LoveMotion extends Component {
-  LoveMotion(this.game) : super(priority: 37);
+  LoveMotion(this.game, {this.onLaunch, this.onLand}) : super(priority: 37);
+
+  final void Function(Offset)? onLaunch, onLand;
 
   final MacaronGame game;
   late final _fx = LoveEffects(game.worldIndex);
@@ -50,12 +52,15 @@ class LoveMotion extends Component {
     _touch = _touch?.alive(_clock);
     _heart = _heart?.alive(_clock);
     _pair = _pair?.alive(_clock);
-    final grounded = p.onGround && !p.flying && !p.bridgeHanging;
+    // 地面碰撞有短暂的离地帧。用和脚底绘制一致的状态，避免此时按跳漏掉光圈。
+    final grounded = p.visuallyGrounded && !p.flying && !p.bridgeHanging;
     if (previous != null && !grounded && _grounded && p.velocity.y < -190) {
       _lift = _Pulse(previous, _clock, .62);
+      onLaunch?.call(previous);
     }
     if (grounded && !_grounded && _airtime > .16) {
       _touch = _Pulse(feet, _clock, .65);
+      onLand?.call(feet);
     }
     _airtime = grounded || p.flying || p.bridgeHanging ? 0 : _airtime + dt;
     _grounded = grounded;
