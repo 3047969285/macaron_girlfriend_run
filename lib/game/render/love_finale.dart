@@ -25,17 +25,19 @@ class LoveFinale extends Component {
   late final _ink = LightInk(power.game.role);
 
   bool get active =>
-      !reduceMotion &&
       power.stage == LoveStage.longing &&
       !power.game.player.dead &&
       !power.game.player.reachedGoal;
+
+  // 轻柔模式直接呈现题字完成后的构图，保持原有技能和配音时长。
+  double get _time => reduceMotion ? 1.61 : power.age;
 
   double _ease(double value) {
     final t = value.clamp(0.0, 1.0);
     return t * t * (3 - 2 * t);
   }
 
-  double get _light => _ease(power.age * 4) * _ease((2.57 - power.age) * 2);
+  double get _light => _ease(_time * 4) * _ease((2.57 - _time) * 2);
 
   void paintBackdrop(Canvas c, Rect view) {
     if (!active || view.isEmpty || !view.isFinite) return;
@@ -58,12 +60,13 @@ class LoveFinale extends Component {
       _wash..color = LightInk.ivory.withValues(alpha: _light),
     );
     c.restore();
+    if (reduceMotion) return;
     _sunburst(c, view);
-    if (power.age < .86) _summon(c, view);
+    if (_time < .86) _summon(c, view);
   }
 
   void _sunburst(Canvas c, Rect view) {
-    final t = power.age;
+    final t = _time;
     final flash = math.exp(-math.pow((t - 1.58) * 4, 2));
     final unit = math.min(view.height, view.width * .75);
     c.save();
@@ -94,7 +97,7 @@ class LoveFinale extends Component {
     final p = power.game.player;
     final start = p.position.toOffset().translate(0, -p.hitHeight * .68);
     final end = Offset(view.center.dx, view.top + view.height * .34);
-    final t = power.age;
+    final t = _time;
     final fade = _ease((.86 - t) * 4);
     for (final sign in const [-1.0, 1.0]) {
       final control = Offset(
@@ -179,10 +182,10 @@ class LoveFinale extends Component {
   }
 
   void _reveal(Canvas c, int i) {
-    final t = power.age - _beats[i];
+    final t = _time - _beats[i];
     if (t < 0) return;
     final appear = _ease(t * 5);
-    final alpha = appear * _ease((2.55 - power.age) * 2.5);
+    final alpha = appear * _ease((2.55 - _time) * 2.5);
     if (alpha < .005) return;
     final letter = _letters[i];
     c.save();
@@ -204,7 +207,7 @@ class LoveFinale extends Component {
   }
 
   void _underline(Canvas c) {
-    final f = _ease((power.age - .28) * .71);
+    final f = _ease((_time - .28) * .71);
     if (f <= 0) return;
     final tip = -185 + 370 * f;
     _line.reset();
@@ -216,13 +219,7 @@ class LoveFinale extends Component {
       54 + 30 * f * (1 - f),
     );
     _ink.thread(c, _line, LightInk.amber, 2, _light);
-    _ink.spark(
-      c,
-      Offset(tip, 54 + 30 * f * (1 - f)),
-      13,
-      _light,
-      power.age * 4,
-    );
+    _ink.spark(c, Offset(tip, 54 + 30 * f * (1 - f)), 13, _light, _time * 4);
     _ink.spark(c, const Offset(-185, 54), 8, _light, 0);
   }
 

@@ -107,7 +107,14 @@ Future<void> _flight() async {
     );
     appearances.add(Object.hashAll(wings));
     fx.reduceMotion = true;
+    final still = await draw(LoveStage.dance, .03);
+    expect(_area(still, size), greaterThan(1200));
+    expect(
+      Object.hashAll(await draw(LoveStage.dance, .8)),
+      Object.hashAll(still),
+    );
     final early = await draw(LoveStage.airborne, .12);
+    expect(_area(early, size), greaterThan(1200));
     final late = await draw(LoveStage.airborne, 1.54);
     expect(Object.hashAll(early), Object.hashAll(late));
     final words = await draw(LoveStage.longing, .8);

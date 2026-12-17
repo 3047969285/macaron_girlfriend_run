@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -100,21 +101,75 @@ def prune_engine(build: Path) -> int:
     return removed
 
 
+def startup_fonts(build: Path) -> list[str]:
+    """引擎启动时只预取 FontManifest 实际声明的首屏字体。"""
+    manifest = build / "assets" / "FontManifest.json"
+    if not manifest.exists():
+        return []
+    fonts = json.loads(manifest.read_text(encoding="utf-8"))
+    paths = ["assets/FontManifest.json"]
+    paths.extend("assets/" + item["asset"] for family in fonts for item in family["fonts"])
+    return list(dict.fromkeys(paths))
+
+
+def delivery_files(build: Path) -> dict:
+    """离线下载只使用实际发布的文件。静态资源按内容复用，入口和加载器单独更新。"""
+    result = {}
+    for path in sorted(build.rglob("*")):
+        rel = path.relative_to(build).as_posix()
+        if not path.is_file() or path.suffix == ".gz":
+            continue
+        if not rel.startswith(("assets/", "fonts/", "canvaskit/", "icons/")) and rel not in {
+            "main.dart.js", "manifest.json", "favicon.png", "index.html",
+        }:
+            continue
+        if path.name in {"NOTICES", "AssetManifest.bin"} or path.suffix == ".txt":
+            continue
+        data = path.read_bytes()
+        result[rel] = [len(data), hashlib.sha256(data).hexdigest()]
+    return result
+
+
 def stamp_startup(build: Path) -> None:
-    """让游戏主脚本和引擎并行下载。脚本版本只随内容变化，普通 Flutter 构建仍可运行。"""
+    """让主程序与引擎并行下载。内嵌目录版本，不依赖额外的版本查询请求。"""
     entry = hashlib.sha256((build / "main.dart.js").read_bytes()).hexdigest()
     index = build / "index.html"
     loader = build / "flutter_bootstrap.js"
-    html = index.read_text(encoding="utf-8")
+    worker = build / "offline_sw.js"
+    page = index.read_text(encoding="utf-8")
     script = loader.read_text(encoding="utf-8")
-    preload = '<link rel="preload" as="script" href="main.dart.js?v=' + entry + '">'
+    preload = f'<link rel="preload" as="script" href="main.dart.js?v={entry}">'
     slot = "<!-- macaron-entry-preload -->"
     key = "const ENTRY_REVISION = null"
-    if html.count(slot) != 1 or script.count(key) != 1:
+    version_key = "const DELIVERY_REVISION = null"
+    if page.count(slot) != 1 or script.count(key) != 1 or script.count(version_key) != 1:
         raise RuntimeError("网页入口与构建脚本的版本标记不匹配")
-    index.write_text(html.replace(slot, preload), encoding="utf-8")
+    page = page.replace(slot, preload)
+    fonts = json.dumps(startup_fonts(build))
+    script = script.replace("const STARTUP_FONTS = []", f"const STARTUP_FONTS = {fonts}")
     script = script.replace(key, f"const ENTRY_REVISION = '{entry}'")
-    loader.write_text(script, encoding="utf-8")
+    files = delivery_files(build)
+    manifest = json.dumps(files, separators=(",", ":"))
+    revision = hashlib.sha256((manifest + script + page).encode()).hexdigest()
+    version = f"const DELIVERY_REVISION = '{revision}'"
+    loader.write_text(script.replace(version_key, version), encoding="utf-8")
+    # 旧浏览器可能只刷新 HTML，预载与实际执行必须一起切到新引导脚本。
+    data = loader.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    if page.count(loader.name) != 2:
+        raise RuntimeError("引导脚本的预载和执行地址不一致")
+    index.write_text(page.replace(loader.name, f"{loader.name}?v={digest}"), encoding="utf-8")
+    if worker.exists():
+        sw = worker.read_text(encoding="utf-8")
+        file_key = "const DELIVERY_FILES = {}"
+        if sw.count(file_key) != 1 or sw.count(version_key) != 1:
+            raise RuntimeError("离线下载清单版本标记不匹配")
+        files[loader.name] = [len(data), digest]
+        data = index.read_bytes()
+        files[index.name] = [len(data), hashlib.sha256(data).hexdigest()]
+        table = json.dumps(files, separators=(",", ":"))
+        sw = sw.replace(version_key, version).replace(file_key, f"const DELIVERY_FILES = {table}")
+        worker.write_text(sw, encoding="utf-8")
 
 
 def write_build_id() -> str:

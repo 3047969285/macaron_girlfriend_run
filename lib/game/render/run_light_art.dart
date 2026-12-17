@@ -12,6 +12,31 @@ class RunLightArt {
 
   double _fade(double t) => math.min(1, math.min(t * 10, (1 - t) * 2.5));
 
+  /// 轻柔模式只切换姿态，不按时间旋转或闪烁。腾空时展开双翼，拾取后点亮上方徽章。
+  void steady(Canvas c, {required bool airborne, required bool charged}) {
+    final tip = airborne ? const Offset(83, -55) : const Offset(66, -21);
+    for (final side in const [-1.0, 1.0]) {
+      c.save();
+      c.scale(side, 1);
+      _path.reset();
+      _path.moveTo(7, -6);
+      _path.quadraticBezierTo(57, -7, tip.dx, tip.dy);
+      ink.thread(c, _path, ink.color, 3.3, .94);
+      _path.reset();
+      _path.moveTo(17, -11);
+      _path.quadraticBezierTo(40, -17, tip.dx - 4, tip.dy - 5);
+      ink.thread(c, _path, LightInk.amber, 1.6, .94);
+      ink.seal(c, tip, 13, -.25, 1);
+      ink.spark(c, tip.translate(16, -8), 8, 1, 0);
+      if (charged) {
+        ink.seal(c, const Offset(49, -88), 15, .25, 1);
+        ink.spark(c, const Offset(70, -100), 13, 1, 0);
+        ink.spark(c, const Offset(37, -109), 7, 1, .3);
+      }
+      c.restore();
+    }
+  }
+
   void footstep(Canvas c, double t) {
     final a = _fade(t);
     final r = t * (2 - t);

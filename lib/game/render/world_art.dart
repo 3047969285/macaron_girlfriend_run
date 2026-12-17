@@ -18,14 +18,22 @@ AssetImage songLandscape(int world, {int? level, bool compact = false}) {
   return AssetImage('$directory/$scene.webp');
 }
 
+double _landscapeWidth(Size physical) =>
+    math.max(physical.longestSide, physical.shortestSide * 1.8);
+
 /// 小屏按实际像素解码，避免把完整的四千像素照片保留在手机显存里。
-ImageProvider playLandscape(int world, int level, Size physical) {
-  final required = math.max(physical.longestSide, physical.shortestSide * 1.8);
-  // ResizeImage 只减少解码像素，网络仍会下载整张原图。小屏网页直接取匹配的文件。
-  if (kIsWeb &&
+bool useCompactLandscape(Size physical) {
+  final required = _landscapeWidth(physical);
+  return kIsWeb &&
       required > 0 &&
       required <= 1920 &&
-      physical.shortestSide < 960) {
+      physical.shortestSide < 960;
+}
+
+ImageProvider playLandscape(int world, int level, Size physical) {
+  final required = _landscapeWidth(physical);
+  // ResizeImage 只减少解码像素，网络仍会下载整张原图。小屏网页直接取匹配的文件。
+  if (useCompactLandscape(physical)) {
     return songLandscape(world, level: level, compact: true);
   }
   final source = songLandscape(world, level: level);

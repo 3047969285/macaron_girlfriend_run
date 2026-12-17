@@ -124,3 +124,11 @@ abstract interface class CueBank {
 abstract interface class VoiceCueBank implements CueBank {
   void stopVoice();
 }
+
+/// 网络原曲尚未出声时，由同一个音频上下文接续伴奏。与短音和道具主题分开停止。
+abstract interface class InterludeCueBank implements CueBank {
+  bool get contextReady;
+  bool get interludePlaying;
+  void startInterlude();
+  void stopInterlude({bool fade = false});
+}

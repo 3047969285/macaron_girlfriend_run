@@ -164,10 +164,14 @@ class LoveAura {
     final t = power.age;
     if (stage == LoveStage.running && power.hearts == 0) return;
     if (!reduceMotion && _trail.length > 1) _ribbons(c);
-    if (stage == LoveStage.longing && !reduceMotion) {
-      final view = CameraComponent.currentCamera?.visibleWorldRect;
+    if (stage == LoveStage.longing) {
+      final camera =
+          CameraComponent.currentCamera ??
+          (power.game.levelReady ? power.game.camera : null);
+      final view = camera?.visibleWorldRect;
       if (view != null && view.isFinite && !view.isEmpty) {
-        _crescendo.paintFinale(c, view, t);
+        // 心形已闭合、花瓣尚未飞散，轻柔模式下镜头移动也不改变形状。
+        _crescendo.paintFinale(c, view, reduceMotion ? 1.12 : t);
         return;
       }
     }
@@ -180,10 +184,8 @@ class LoveAura {
           _symbol(c, Offset(17.0 * (i - 1), -h), 0, .72, _heart, _tint);
         }
       case LoveStage.dance:
-        if (!reduceMotion) {
-          _crescendo.dance(c, t / _role.danceLength);
-          _orbit(c, t, 79, 10);
-        }
+        _crescendo.dance(c, reduceMotion ? .52 : t / _role.danceLength);
+        if (!reduceMotion) _orbit(c, t, 79, 10);
         _say(c, '爱的力量', -h - 28);
       case LoveStage.airborne:
         _spread(c, reduceMotion ? .52 : t, h);

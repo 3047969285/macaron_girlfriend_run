@@ -16,6 +16,8 @@ import 'package:macaron_girlfriend_run/game/render/lumei_look.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 import 'package:macaron_girlfriend_run/ui/controls.dart';
+import 'package:macaron_girlfriend_run/ui/download_settings.dart'
+    if (dart.library.js_interop) 'package:macaron_girlfriend_run/ui/download_settings_web.dart';
 import 'package:macaron_girlfriend_run/ui/input_mode.dart';
 import 'package:macaron_girlfriend_run/ui/home_cover.dart';
 import 'package:macaron_girlfriend_run/ui/macaron_dialogs.dart';
@@ -1383,6 +1385,7 @@ class AudioSliderRules {
 class _SettingsPageState extends State<SettingsPage> {
   late int fpsMode;
   late int webFrameLimit;
+  late RunEffects effects;
   late PlayerRole role;
   late bool sound;
   late bool music;
@@ -1396,6 +1399,7 @@ class _SettingsPageState extends State<SettingsPage> {
     super.initState();
     fpsMode = SaveService.instance.fpsMode;
     webFrameLimit = SaveService.instance.webFrameLimit;
+    effects = SaveService.instance.runEffects;
     role = SaveService.instance.playerRole;
     sound = SaveService.instance.soundEnabled;
     music = SaveService.instance.musicEnabled;
@@ -1414,6 +1418,8 @@ class _SettingsPageState extends State<SettingsPage> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
             _pageHeader(context, '设置'),
+            if (kIsWeb) downloadSettings(),
+            _runEffects(),
             ..._volumeControls(),
             _musicCredits(),
             ..._inputControls(),
@@ -1443,6 +1449,31 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     );
   }
+
+  Widget _runEffects() => ListTile(
+    title: const Text('跑酷特效'),
+    subtitle: Text(switch (effects) {
+      RunEffects.full => '星光、心形光翼和花雨',
+      RunEffects.gentle => '保留光翼和爱心，减少闪动',
+      RunEffects.system =>
+        MediaQuery.disableAnimationsOf(context)
+            ? '系统已减少动态效果，使用轻柔模式'
+            : '当前使用完整特效',
+    }, style: const TextStyle(fontSize: 12)),
+    trailing: DropdownButton<RunEffects>(
+      value: effects,
+      underline: const SizedBox.shrink(),
+      items: [
+        for (final mode in RunEffects.values)
+          DropdownMenuItem(value: mode, child: Text(mode.label)),
+      ],
+      onChanged: (mode) async {
+        if (mode == null) return;
+        setState(() => effects = mode);
+        await SaveService.instance.setRunEffects(mode);
+      },
+    ),
+  );
 
   List<Widget> _volumeControls() => [
     _section('音效与触感'),

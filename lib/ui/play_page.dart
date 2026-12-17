@@ -30,6 +30,8 @@ import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 import 'package:macaron_girlfriend_run/ui/run_card.dart';
 import 'package:macaron_girlfriend_run/ui/controls.dart';
+import 'package:macaron_girlfriend_run/ui/download_settings.dart'
+    if (dart.library.js_interop) 'package:macaron_girlfriend_run/ui/download_settings_web.dart';
 import 'package:macaron_girlfriend_run/ui/dance_button.dart';
 import 'package:macaron_girlfriend_run/ui/game_viewport.dart';
 import 'package:macaron_girlfriend_run/ui/home_page.dart';
@@ -229,7 +231,10 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final reduced = MediaQuery.disableAnimationsOf(context);
+    final reduced = SaveService.instance.runEffects.reduced(
+      MediaQuery.disableAnimationsOf(context),
+    );
+    prioritizeWorld(widget.worldIndex, View.of(context).physicalSize);
     _dance.reduceMotion = _route.reduceMotion = reduced;
     _love.reduceMotion = _lights.reduceMotion = _motion.reduceMotion = reduced;
   }
@@ -270,7 +275,12 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       game.comboCount,
       game.poweredUpVisible,
       _routeCue,
-      audio.musicNeedsTap,
+      (
+        audio.musicNeedsTap,
+        audio.musicMuted,
+        audio.musicBuffering,
+        audio.localMusicPlaying,
+      ),
       game.gunTimer.ceil(),
       game.superTimer.ceil(),
       game.planeTimer.ceil(),
@@ -546,6 +556,17 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       // ignore: unawaited_futures
       audio.collectNote(note);
     }
+  }
+
+  Future<void> _toggleMusic() async {
+    if (_busy || game.userPaused || _showTutorial) return;
+    final audio = AudioService.instance;
+    if (audio.musicMuted || audio.musicNeedsTap) {
+      await audio.enableMusicFromGesture();
+    } else {
+      await audio.muteMusic();
+    }
+    if (mounted) _refreshHud();
   }
 
   void _onControlInteract() {
@@ -1153,11 +1174,8 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
           title: game.role == PlayerRole.lumei
               ? '${game.role.runnerName} · $levelTitle'
               : levelTitle,
-          onMusic:
-              AudioService.instance.musicNeedsTap &&
-                  !game.userPaused &&
-                  !_showTutorial
-              ? _onControlInteract
+          onMusic: kIsWeb && !game.userPaused && !_showTutorial && !_busy
+              ? _toggleMusic
               : null,
           onPause: (_showTutorial || _busy) ? null : _togglePause,
         ),
@@ -1586,6 +1604,29 @@ class _GameHudHeader extends StatelessWidget {
     ),
   );
 
+  Widget _musicButton(Color accent) {
+    final audio = AudioService.instance;
+    final (tooltip, icon) = switch (audio) {
+      _ when audio.musicMuted => ('开启音乐', Icons.volume_off_rounded),
+      _ when audio.musicNeedsTap => ('恢复音乐', Icons.play_circle_fill_rounded),
+      _ when audio.localMusicPlaying => ('伴奏中，点按静音', Icons.piano_rounded),
+      _ when audio.musicBuffering => (
+        '歌曲加载中，点按静音',
+        Icons.cloud_download_outlined,
+      ),
+      _ => ('音乐静音', Icons.volume_up_rounded),
+    };
+    return SizedBox.square(
+      dimension: 44,
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onMusic,
+        iconSize: 20,
+        icon: Icon(icon, color: audio.musicMuted ? Colors.white70 : accent),
+      ),
+    );
+  }
+
   Widget _lifeAndPause(Color accent) => DecoratedBox(
     decoration: _plumPanel(accent),
     child: Row(
@@ -1610,17 +1651,7 @@ class _GameHudHeader extends StatelessWidget {
             style: TextStyle(color: accent, fontSize: 11),
           ),
         ],
-        if (onMusic != null)
-          SizedBox(
-            width: 44,
-            height: 44,
-            child: IconButton(
-              tooltip: '播放音乐',
-              onPressed: onMusic,
-              iconSize: 17,
-              icon: Icon(Icons.music_note_rounded, color: accent),
-            ),
-          ),
+        if (onMusic != null) _musicButton(accent),
         SizedBox(
           width: 44,
           height: 44,

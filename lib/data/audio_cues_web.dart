@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:macaron_girlfriend_run/data/audio_cues.dart';
+import 'package:macaron_girlfriend_run/data/browser_song_interlude.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/data/synth_wav.dart';
 import 'package:web/web.dart' as web;
@@ -24,7 +25,7 @@ CueBank createOfflineCueBank(
 );
 
 /// 手机浏览器只用一个音效上下文，避免各播放器分别解锁、换源和等待 loadeddata。
-class _WebCues implements VoiceCueBank {
+class _WebCues implements VoiceCueBank, InterludeCueBank {
   _WebCues({
     this.offlineContext,
     Future<ByteData> Function(String)? loadAsset,
@@ -41,6 +42,10 @@ class _WebCues implements VoiceCueBank {
   late final web.GainNode _music;
   final _buffers = <AudioCue, ({web.AudioBuffer buffer, double offset})>{};
   web.AudioBufferSourceNode? _theme, _spoken;
+  web.AudioBuffer? _waltz;
+  web.AudioBufferSourceNode? _interlude;
+  web.GainNode? _fader;
+  double _startTime = 0;
   Future<void>? _gestureWake;
   int _gesture = 0;
   double _soundVolume = 1, _musicVolume = 1;
@@ -140,6 +145,7 @@ class _WebCues implements VoiceCueBank {
   @override
   void setVolumes(double sound, double music) {
     if (sound <= 0) stopVoice();
+    if (music <= 0) stopInterlude();
     _soundVolume = sound;
     _musicVolume = music;
     if (_context == null) return;
@@ -153,12 +159,15 @@ class _WebCues implements VoiceCueBank {
     final gesture = ++_gesture;
     _gestureWake = null;
     if (context == null) return;
+    if (context.state != 'running') _resume(context, gesture);
     _loadVoice(context);
     if (!_queued && (_soundVolume > 0 || _musicVolume > 0)) {
       _queued = true;
       unawaited(_loadClips(context));
     }
-    if (context.state == 'running') return;
+  }
+
+  void _resume(web.AudioContext context, int gesture) {
     // 必须在原始触摸/键盘事件调用栈中唤醒，不能先等待 BGM。
     _gestureWake = context.resume().toDart.then<void>(
       (_) {},
@@ -168,6 +177,66 @@ class _WebCues implements VoiceCueBank {
     scheduleMicrotask(() {
       if (_gesture == gesture) _gestureWake = null;
     });
+  }
+
+  @override
+  bool get contextReady =>
+      offlineContext != null || _liveContext?.state == 'running';
+
+  @override
+  bool get interludePlaying =>
+      _interlude != null && contextReady && _context!.currentTime >= _startTime;
+
+  web.AudioBuffer _piano(web.BaseAudioContext context) {
+    final track = SongInterlude.render();
+    final buffer = context.createBuffer(
+      1,
+      track.length,
+      SongInterlude.sampleRate,
+    );
+    buffer.copyToChannel(track.toJS, 0);
+    return buffer;
+  }
+
+  @override
+  void startInterlude() {
+    final context = _context;
+    if (_interlude != null || context == null || _musicVolume <= 0) return;
+    // 短缓冲不必抢进第一拍。用音频时钟排程，标签页降帧也不会把旋律切碎。
+    final node = context.createBufferSource()
+      ..buffer = _waltz ??= _piano(context)
+      ..loop = true;
+    final fade = context.createGain()..connect(_music);
+    _startTime = context.currentTime + .25;
+    fade.gain
+      ..setValueAtTime(0, _startTime)
+      ..linearRampToValueAtTime(1, _startTime + .15);
+    node.connect(fade);
+    node.start(_startTime);
+    _interlude = node;
+    _fader = fade;
+  }
+
+  @override
+  void stopInterlude({bool fade = false}) {
+    final node = _interlude;
+    if (node == null) return;
+    final fader = _fader!;
+    final now = _context!.currentTime;
+    if (fade && interludePlaying) {
+      final gain = fader.gain.value;
+      fader.gain
+        ..cancelScheduledValues(now)
+        ..setValueAtTime(gain, now)
+        ..linearRampToValueAtTime(0, now + .2);
+      node.stop(now + .2);
+    } else {
+      node.stop();
+      node.disconnect();
+      fader.disconnect();
+    }
+    _interlude = null;
+    _fader = null;
   }
 
   @override

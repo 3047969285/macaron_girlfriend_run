@@ -3,342 +3,265 @@
 
 {
   const ENTRY_REVISION = null;
+  const STARTUP_FONTS = [];
+  const DELIVERY_REVISION = null;
   const BUILD_KEY = 'macaron.build';
   const WARM_KEY = 'macaron.warm';
-  const bootStartedAt = performance.now();
-  const META_CACHE = 'macaron-offline-meta-v1';
-  const BUNDLE_PREFIX = 'macaron-offline-bundle-';
-  const ACTIVE_URL = new URL('__offline_active__', document.baseURI).href;
-  let sourceAvailable = false;
-  const status = document.getElementById('offline-status');
-  const showStatus = (message, autoHide = false) => {
-    if (!status) return;
-    status.textContent = message;
-    status.hidden = false;
-    if (autoHide) setTimeout(() => { status.hidden = true; }, 6000);
-  };
+  const sw = navigator.serviceWorker;
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-  // 隐私窗口或禁用存储时 localStorage 会抛错：读不到当作没有存档，写失败只影响离线兜底。
-  const readStored = (key) => {
-    try {
-      return localStorage.getItem(key);
-    } catch (_) {
-      return null;
-    }
-  };
-  const writeStored = (key, value) => {
+  function store(key, value) {
     try {
       localStorage.setItem(key, value);
     } catch (_) {
-      // 无法存档时照常启动
+      // 隐私模式中存档不可用，网页仍可正常启动。
     }
-  };
+  }
 
-  // 慢网不自动预热：后台把 1Mbps 带宽吃满会让游戏一直卡。
-  // Safari 没有 Network Information API，所以再用首帧耗时兜底判断。
-  const isSlowNetwork = (firstFrameMs) => {
-    const connection = navigator.connection;
-    if (connection) {
-      if (connection.saveData) return true;
-      if (connection.effectiveType === 'slow-2g' || connection.effectiveType === '2g' || connection.effectiveType === '3g') {
-        return true;
-      }
-      if (typeof connection.downlink === 'number' && connection.downlink > 0 && connection.downlink < 2) {
-        return true;
-      }
-    }
-    return firstFrameMs > 12000;
-  };
-
-  // 离线 Service Worker 在启动前注册；不等待结果，挂起或失败都不阻塞游戏。
-  // HTTP 页面无法注册（要求 https 或 localhost），此时直接跳过离线预热。
-  let offlineReady = false;
-  const registerOfflineWorker = async () => {
-    if (!window.isSecureContext || !('serviceWorker' in navigator)) {
-      console.warn('当前页面不是安全上下文（需要 https 或 localhost），不启用离线缓存');
-      return;
-    }
+  async function developmentBuildId() {
     try {
-      await navigator.serviceWorker.register('offline_sw.js', { scope: './' });
-      offlineReady = true;
-    } catch (err) {
-      console.warn('离线缓存注册失败，游戏照常运行', err);
-    }
-  };
-
-  // 在线使用来源的构建标识；离线使用上次完整缓存的版本。
-  const resolveBuildId = async () => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 1500);
+      const response = await fetch('.last_build_id', { cache: 'no-store' });
+      const value = (await response.text()).trim();
+      if (response.ok && /^[a-zA-Z0-9_-]{8,128}$/.test(value)) return value;
+    } catch (_) {}
     try {
-      const url = new URL('.last_build_id', document.baseURI);
-      url.searchParams.set('check', String(Date.now())); // 查询串用于绕过 CDN 缓存
-      const response = await fetch(url, {
-        cache: 'no-store',
-        signal: controller.signal,
-        headers: { 'X-Macaron-Warm': '1' },
-      });
-      if (response.ok) {
-        const buildId = (await response.text()).trim();
-        if (/^[a-zA-Z0-9_-]{8,128}$/.test(buildId)) {
-          sourceAvailable = true;
-          return buildId;
-        }
-      }
-    } catch (err) {
-      console.warn('构建标识不可用，改用本地存档', err);
-    } finally {
-      clearTimeout(timer);
+      return localStorage.getItem(BUILD_KEY) || String(Date.now());
+    } catch (_) {
+      return String(Date.now());
     }
-    return readStored(BUILD_KEY) || String(Date.now());
-  };
+  }
 
-  // Flutter 3.47 启动时读取 AssetManifest.bin.json：内容是 StandardMessageCodec 二进制的 base64 字符串。
-  // 旧版 Flutter 生成 AssetManifest.json（普通 JSON 对象），两种都支持。
-  const loadAssetKeys = async () => {
-    const response = await fetch(new URL('assets/AssetManifest.bin.json', document.baseURI));
-    if (!response.ok) {
-      const legacy = await fetch(new URL('assets/AssetManifest.json', document.baseURI));
-      if (legacy.ok) return Object.keys(await legacy.json());
-      throw new Error(`资源清单不可用（${response.status}）`);
-    }
-    const bytes = Uint8Array.from(atob(await response.json()), (c) => c.charCodeAt(0));
-    return decodeAssetKeys(bytes);
-  };
-
-  // 解码 StandardMessageCodec 的 map<String, …>，只支持清单用到的类型，返回顶层资源键。
-  const decodeAssetKeys = (bytes) => {
-    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    const text = new TextDecoder();
-    let pos = 0;
-    const readSize = () => {
-      const first = bytes[pos++];
-      if (first < 254) return first;
-      const size = first === 254 ? view.getUint16(pos, true) : view.getUint32(pos, true);
-      pos += first === 254 ? 2 : 4;
-      return size;
-    };
-    const readValue = () => {
-      const tag = bytes[pos++];
-      if (tag === 0) return null;
-      if (tag === 1) return true;
-      if (tag === 2) return false;
-      if (tag === 7) {
-        const size = readSize();
-        const value = text.decode(bytes.subarray(pos, pos + size));
-        pos += size;
-        return value;
+  function requestWorker(file, reload = false, complete = false) {
+    return new Promise((resolve) => {
+      const channel = new MessageChannel();
+      const finish = (result) => {
+        clearTimeout(timer);
+        channel.port1.close();
+        resolve(result);
+      };
+      const timer = setTimeout(() => finish(null), file ? 120000 : 5000);
+      channel.port1.onmessage = (event) => finish(event.data);
+      try {
+        sw.controller.postMessage({
+          type: 'macaron-download', revision: DELIVERY_REVISION, file, reload, complete,
+        }, [channel.port2]);
+      } catch (_) {
+        finish(null);
       }
-      if (tag === 12) return Array.from({ length: readSize() }, () => readValue());
-      if (tag === 13) {
-        const map = new Map();
-        for (let count = readSize(); count > 0; count--) map.set(readValue(), readValue());
-        return map;
-      }
-      throw new Error(`资源清单含不支持的类型 ${tag}`);
-    };
-    const manifest = readValue();
-    if (!(manifest instanceof Map)) throw new Error('资源清单格式不对');
-    return [...manifest.keys()];
-  };
-
-  // 预热范围：启动用到的核心文件 + 本页已加载的同源资源（含 canvaskit 实际用到的那一套）+ 清单里的全部资源。
-  const warmUpUrls = async () => {
-    const base = document.baseURI;
-    const audioPrefix = new URL('assets/assets/audio/', base).pathname;
-    const isForegroundAudio = (url) => url.pathname.startsWith(audioPrefix);
-    const core = [
-      base,
-      new URL('index.html', base).href,
-      new URL('.last_build_id', base).href,
-      new URL('flutter.js', base).href,
-      new URL('flutter_bootstrap.js', base).href,
-      new URL('manifest.json', base).href,
-      new URL('offline_fonts.json', base).href,
-      new URL('assets/FontManifest.json', base).href,
-      new URL('assets/AssetManifest.bin.json', base).href,
-      new URL('assets/AssetManifest.bin', base).href,
-      new URL('icons/Icon-192.png', base).href,
-      new URL('icons/Icon-512.png', base).href,
-      new URL('icons/Icon-maskable-192.png', base).href,
-      new URL('icons/Icon-maskable-512.png', base).href,
-      ..._flutter.buildConfig.builds.map((build) => build.mainJsPath).filter(Boolean),
-    ];
-    // 必须先于清单请求取快照，否则 AssetManifest.json 的探测请求（可能 404）会混进来。
-    const loaded = performance
-      .getEntriesByType('resource')
-      .filter((entry) => {
-        const url = new URL(entry.name);
-        return url.origin === location.origin &&
-          !isForegroundAudio(url) && !(entry.responseStatus >= 400);
-      })
-      .map((entry) => entry.name);
-    const urls = new Set([...core, ...loaded]);
-    const fonts = await fetch(new URL('offline_fonts.json', base), {
-      cache: 'no-store',
-      headers: { 'X-Macaron-Warm': '1' },
     });
-    if (!fonts.ok) throw new Error(`离线字体清单不可用（${fonts.status}）`);
-    for (const path of await fonts.json()) {
-      if (typeof path !== 'string' || !/^fonts\/[a-zA-Z0-9_./-]+\.woff2$/.test(path) || path.includes('..')) {
-        throw new Error('离线字体清单格式不对');
-      }
-      urls.add(new URL(path, base).href);
-    }
-    const smallScreen = Math.min(screen.width, screen.height) < 600;
-    for (const key of await loadAssetKeys()) {
-      // 歌曲体积最大（几十 MB），播放时由 Service Worker 按需缓存，不参与启动后预热。
-      if (key.startsWith('assets/audio/')) continue;
-      // 手机上已显示的照片由前面的 loaded 保留，后台不再下载其余八张 4K 原图。
-      if (smallScreen && /^assets\/worlds\/(firstLove|clearBay|together|whiteHorse|reflection|quietLove|dawn|lost)\.webp$/.test(key)) continue;
-      urls.add(new URL(`assets/${key}`, base).href);
-    }
-    return [...urls];
+  }
+
+  const aac = !!document.createElement('audio').canPlayType('audio/mp4; codecs="mp4a.40.2"');
+  let compact = Math.min(innerWidth, innerHeight) < 600;
+  let song = 'bgm_suyan';
+  let jobs = [];
+  let started = false;
+  let storageUnavailable = false;
+  let restart = false;
+  let running = false;
+  let paused = !!navigator.connection?.saveData;
+  let manual = false;
+  const downloads = window.macaronDownloads = {
+    phase: 'waiting', loaded: 0, total: 0,
+    get accelerated() { return manual; },
+    prioritize(asset, small) {
+      song = asset.split('/').pop().replace(/\.mp3$/, '');
+      compact = small;
+    },
+    pause() {
+      paused = true;
+      update('paused');
+    },
+    resume() {
+      paused = false;
+      manual = true;
+      if (running) update('loading');
+      else startDownloads();
+    },
   };
 
-  // 读完整个响应，确保 Service Worker 把它写进缓存；任一失败就停止其余请求。
-  const fetchAll = async (urls, concurrency, cache) => {
-    let next = 0;
-    let failed = false;
-    const worker = async () => {
-      while (!failed && next < urls.length) {
-        const url = new URL(urls[next++], document.baseURI);
-        // 已经在浏览器缓存里的文件直接复制进新离线包，不再重新下载一遍。
-        const existing = await caches.match(url.href, { ignoreSearch: true });
-        if (existing) {
-          await cache.put(url.href, existing.clone());
-          continue;
-        }
-        const response = await fetch(url.href, {
-          cache: 'default',
-          priority: 'low',
-          headers: { 'X-Macaron-Warm': '1' },
-        });
-        if (!response.ok) throw new Error(`预热失败：${response.status} ${response.url}`);
-        url.search = '';
-        await cache.put(url.href, response);
-      }
-    };
-    try {
-      await Promise.all(Array.from({ length: concurrency }, worker));
-    } catch (err) {
-      failed = true;
-      throw err;
-    }
-  };
+  function update(phase) {
+    downloads.phase = phase;
+    downloads.loaded = jobs.reduce((sum, job) => sum + (job.ready ? job.size : 0), 0);
+    downloads.total = jobs.reduce((sum, job) => sum + job.size, 0);
+    window.dispatchEvent(new Event('macaron-progress'));
+  }
 
-  // 首帧后在后台预热：在线、没开省流量、本版本还没预热过才做；全部成功才记下版本键。
-  const warmUp = async (buildId, firstFrameMs) => {
-    // HTTP 地址或注册失败时没有离线缓存能力，静默跳过，不打扰玩家。
-    if (!offlineReady) return;
-    if (!sourceAvailable) {
-      if (readStored(WARM_KEY) !== buildId) {
-        showStatus('离线资源尚未完整准备，请联网后重新打开。', true);
+  // 只取浏览器正在使用的引擎、歌曲格式和屏幕尺寸，避免同一内容下载两份。
+  function selectFiles(plan) {
+    const slim = performance.getEntriesByType('resource')
+      .some((entry) => entry.name.includes('/canvaskit/chromium/'));
+    const photos = new Set(plan.filter(({ file }) => file.includes('/worlds/compact/'))
+      .map(({ file }) => file.replace('/compact/', '/')));
+    const saved = new Set(plan.filter((entry) => entry.ready).map((entry) => entry.file));
+    return plan.filter(({ file, ready }) => {
+      if (file.startsWith('canvaskit/webparagraph/')) return false;
+      if (file.startsWith('canvaskit/')) return file.includes('/chromium/') === slim;
+      if (file.includes('/worlds/compact/')) return compact;
+      if (photos.has(file)) return !compact;
+      if (file.endsWith('.mp3')) {
+        if (!file.includes('/bgm_')) return false;
+        if (!aac) return true;
+        const stream = file.replace('/audio/', '/audio/stream/').replace('.mp3', '.m4a');
+        return ready && !saved.has(stream);
       }
+      if (file.endsWith('.m4a')) {
+        return aac && (ready || !saved.has(originalSong(file)));
+      }
+      return true;
+    });
+  }
+
+  function priority(file) {
+    if (file.includes('/' + song + '.')) return 0;
+    if (!file.startsWith('assets/assets/') && !file.startsWith('fonts/')) return 1;
+    if (/\/(treats|song-guardians|streets-0|neighbors-0)\.webp$/.test(file)) return 2;
+    if (file.includes('/audio/') && !file.includes('/bgm_')) return 3;
+    if (file.includes('/worlds/') || file.includes('/character/')) return 4;
+    if (file.includes('/bgm_')) return 5;
+    return 6;
+  }
+
+  function parallelism() {
+    const net = navigator.connection;
+    if (constrained || (net && (/2g|3g/.test(net.effectiveType) || (net.downlink > 0 && net.downlink < 2)))) {
+      const playing = jobs.find((job) => priority(job.file) === 0);
+      return manual || playing?.ready ? 2 : 1;
+    }
+    return manual ? 6 : 3;
+  }
+
+  function originalSong(file) {
+    return file.replace('/stream/', '/').replace('.m4a', '.mp3');
+  }
+
+  // 单项失败不拦队列。若轻量音源持续不可达，离线包也与播放器一样切回原曲。
+  async function download(job, attempt) {
+    job.ready = await requestWorker(job.file, attempt > 0) === true;
+    if (!job.ready && attempt === 1 && job.file.endsWith('.m4a')) {
+      const original = originalSong(job.file);
+      const fallback = inventory.find((entry) => entry.file === original);
+      if (fallback) Object.assign(job, fallback);
+    }
+    update(paused ? 'paused' : 'loading');
+  }
+
+  async function fillMissing(attempt) {
+    const queue = jobs.filter((job) => !job.ready);
+    let sortedFor;
+    const pending = new Set();
+    while (queue.length && !paused && navigator.onLine) {
+      if (pending.size >= parallelism()) {
+        await Promise.race(pending);
+        continue;
+      }
+      if (sortedFor !== song) {
+        queue.sort((a, b) => priority(a.file) - priority(b.file));
+        sortedFor = song;
+      }
+      const task = download(queue.shift(), attempt).finally(() => pending.delete(task));
+      pending.add(task);
+    }
+    await Promise.all(pending);
+  }
+
+  let inventory = [];
+  async function cachePlan(plan) {
+    inventory = plan;
+    jobs = selectFiles(plan).map((job) => ({ ...job }));
+    if (jobs.some((job) => !job.ready)) store(WARM_KEY, '');
+    update('loading');
+    for (let attempt = 0; attempt < 3 && jobs.some((job) => !job.ready); attempt++) {
+      if (paused || !navigator.onLine) break;
+      if (attempt) await wait(800 * attempt);
+      await fillMissing(attempt);
+    }
+    if (jobs.every((job) => job.ready)) {
+      store(WARM_KEY, DELIVERY_REVISION);
+      requestWorker(null, false, true);
+      update('complete');
+    } else {
+      update(paused ? 'paused' : navigator.onLine ? 'retry' : 'offline');
+    }
+  }
+
+  async function startDownloads() {
+    if (!started) return;
+    if (running) {
+      restart = true;
       return;
     }
-    // Background-only state: do not lay a banner over lyrics or controls.
-    if (isSlowNetwork(firstFrameMs)) return;
-    const sw = navigator.serviceWorker;
-    if (!sw.controller) {
-      // 首次访问时 Service Worker 可能刚接管页面；等它接管，否则请求不会进入缓存。
-      await new Promise((resolve) => {
-        const timer = setTimeout(resolve, 15000);
-        sw.addEventListener(
-          'controllerchange',
-          () => {
-            clearTimeout(timer);
-            resolve();
-          },
-          { once: true },
-        );
-      });
-      if (!sw.controller) throw new Error('离线服务未接管页面');
+    if (storageUnavailable || !sw || !window.isSecureContext || !DELIVERY_REVISION) {
+      return update('unavailable');
     }
-    const urls = await warmUpUrls();
-    const meta = await caches.open(META_CACHE);
-    const active = await meta.match(ACTIVE_URL);
-    const currentBundle = active ? await active.text() : null;
-    if (readStored(WARM_KEY) === buildId) {
-      if (currentBundle?.startsWith(BUNDLE_PREFIX) && (await caches.keys()).includes(currentBundle)) {
-        const cache = await caches.open(currentBundle);
-        const entries = await Promise.all(urls.map((url) => cache.match(url, { ignoreSearch: true })));
-        if (entries.every(Boolean)) return;
-      }
-    }
-    const nextBundle = `${BUNDLE_PREFIX}${buildId}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    if (!sw.controller) return update(navigator.onLine ? 'waiting' : 'offline');
+    running = true;
     try {
-      const cache = await caches.open(nextBundle);
-      await fetchAll(urls, 1, cache);
-      const latest = await fetch(new URL('.last_build_id', document.baseURI), {
-        cache: 'no-store',
-        headers: { 'X-Macaron-Warm': '1' },
-      });
-      if (!latest.ok || (await latest.text()).trim() !== buildId) {
-        throw new Error('缓存过程中版本发生变化');
+      const plan = await requestWorker(null);
+      if (!plan?.length) return update('retry');
+      await cachePlan(plan);
+    } catch (_) {
+      update('retry');
+    } finally {
+      running = false;
+      if (restart) {
+        restart = false;
+        startDownloads();
       }
-      await meta.put(ACTIVE_URL, new Response(nextBundle));
-      writeStored(BUILD_KEY, buildId);
-      writeStored(WARM_KEY, buildId);
-    } catch (err) {
-      await caches.delete(nextBundle);
-      throw err;
     }
-    if (currentBundle && currentBundle !== nextBundle) {
-      await caches.delete(currentBundle).catch(() => {});
-    }
-  };
+  }
 
-  // 新构建上线后旧缓存里的字体和图片都是过期文件，Service Worker 却会优先返回它们。
-  // 所以在加载游戏资源前先清掉全部离线缓存；本次访问会在后台重新准备。
-  const invalidateCaches = async (buildId) => {
-    if (!sourceAvailable || readStored(BUILD_KEY) === buildId) return;
-    if (!('caches' in window)) return;
-    try {
-      const keys = await caches.keys();
-      await Promise.all(
-        keys.filter((key) => key.startsWith('macaron-offline')).map((key) => caches.delete(key)),
-      );
-    } catch (err) {
-      console.warn('旧离线缓存清理失败，本次仍会加载新版本资源', err);
+  let firstFrame = false;
+  let constrained = false;
+  function prepareFonts() {
+    if (firstFrame || !sw?.controller) return;
+    for (const file of STARTUP_FONTS) requestWorker(file);
+  }
+
+  function registerDownloads() {
+    if (sw && window.isSecureContext) {
+      sw.addEventListener('controllerchange', () => {
+        setTimeout(prepareFonts, 50);
+        startDownloads();
+      });
+      setTimeout(prepareFonts, 0);
+      window.macaronWorker?.then((registration) => {
+        storageUnavailable = !registration && !sw.controller;
+        if (storageUnavailable) update('unavailable');
+      });
     }
-  };
+    window.addEventListener('online', startDownloads);
+    window.addEventListener('flutter-first-frame', () => {
+      firstFrame = true;
+      constrained = performance.now() > 4500;
+      // 首屏照片先拿到带宽，再让音乐和关卡资源开始下载。
+      setTimeout(() => {
+        started = true;
+        startDownloads();
+      }, 650);
+    }, { once: true });
+  }
 
   async function startGame() {
-    registerOfflineWorker();
-    const version = resolveBuildId().then(async (id) => {
-      if (readStored(BUILD_KEY)) await invalidateCaches(id);
-      if (sourceAvailable) writeStored(BUILD_KEY, id);
-      return id;
-    });
-    // 首访没有旧版本要清理，直接加载引擎。重访保留版本校验，避免混用旧贴图。
-    const buildId = ENTRY_REVISION && !readStored(BUILD_KEY) ? null : await version;
+    registerDownloads();
+    const version = ENTRY_REVISION || await developmentBuildId();
+    store(BUILD_KEY, DELIVERY_REVISION || version);
     for (const build of _flutter.buildConfig.builds) {
-      if (build.mainJsPath) {
-        const entrypoint = new URL(build.mainJsPath, document.baseURI);
-        entrypoint.searchParams.set('v', ENTRY_REVISION || buildId);
-        build.mainJsPath = entrypoint.href;
-      }
+      if (!build.mainJsPath) continue;
+      const entry = new URL(build.mainJsPath, document.baseURI);
+      entry.searchParams.set('v', version);
+      build.mainJsPath = entry.href;
     }
-    window.addEventListener(
-      'flutter-first-frame',
-      () => {
-        const firstFrameMs = performance.now() - bootStartedAt;
-        // 首帧后先让菜单和第一关资源喘口气，再开始后台离线下载。
-        setTimeout(() => {
-          version.then((id) => warmUp(id, firstFrameMs)).catch((err) => {
-            showStatus('离线资源未准备完成，请保持联网并重新打开。', true);
-            console.warn('离线预热未完成，下次打开会重试', err);
-          });
-        }, 30000);
-      },
-      { once: true },
-    );
-    // 字体回退地址指向本站（web/fonts），不再访问 fonts.gstatic.com。
+    // WebKit 的页面和离线服务使用分开的 HTTP 缓存。首访让已并行启动的注册
+    // 短暂接管，避免再次请求整个引擎。注册失败或迟到照常启动。
+    if (sw && !sw.controller && navigator.vendor === 'Apple Computer, Inc.') {
+      await Promise.race([
+        new Promise((resolve) => sw.addEventListener('controllerchange', resolve, { once: true })),
+        wait(350),
+      ]);
+    }
     await _flutter.loader.load({
-      config: {
-        fontFallbackBaseUrl: new URL('fonts/', document.baseURI).href,
-      },
+      config: { fontFallbackBaseUrl: new URL('fonts/', document.baseURI).href },
     });
   }
 

@@ -5,5 +5,6 @@ BrowserSongPlayer? createBrowserSongPlayer(
   void Function(Duration) onPosition,
   void Function() onEnded,
   void Function() onInterrupted,
-  void Function() onRetry,
-) => null;
+  void Function() onRetry, {
+  void Function(bool)? onBuffering,
+}) => null;

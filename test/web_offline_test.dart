@@ -23,7 +23,7 @@ void main() {
   test('O3 注册 Service Worker，且策略正确', () {
     final boot = _read('web/flutter_bootstrap.js');
     expect(boot, contains('serviceWorker'));
-    expect(boot, contains('offline_sw.js'));
+    expect(_read('web/index.html'), contains("register('offline_sw.js'"));
     final sw = _read('web/offline_sw.js');
     expect(sw, contains('macaron-offline-v2'));
     expect(sw, contains('ignoreSearch: true'));
@@ -37,11 +37,18 @@ void main() {
   test('O4 首帧后预热资源', () {
     final boot = _read('web/flutter_bootstrap.js');
     expect(boot, contains('macaron.warm'));
-    expect(boot, contains('AssetManifest.json'));
+    expect(boot, contains('selectFiles(plan)'));
+    expect(boot, contains('sw.controller.postMessage'));
+    expect(_read('web/offline_sw.js'), contains('DELIVERY_FILES'));
     expect(boot, contains('flutter-first-frame'));
     expect(boot, contains('saveData'));
   });
 
+  _localAssets();
+  _localServer();
+}
+
+void _localAssets() {
   test('离线字体清单覆盖所有本地回退字体', () {
     final expected = Directory('web/fonts')
         .listSync(recursive: true)
@@ -74,7 +81,9 @@ void main() {
       }
     }
   });
+}
 
+void _localServer() {
   test('O6 局域网脚本存在、可执行、命令完整', () {
     final file = File('scripts/serve_lan.sh');
     expect(file.existsSync(), isTrue);
@@ -83,12 +92,16 @@ void main() {
       expect(mode & 0x40, isNot(0), reason: '需要可执行权限');
     }
     final text = file.readAsStringSync();
-    expect(
-      text,
-      contains(
-        'flutter build web --release --no-web-resources-cdn --no-wasm-dry-run',
-      ),
-    );
+    expect(text, contains('python3 -B scripts/build_web_release.py'));
+    final build = _read('scripts/build_web_release.py');
+    for (final flag in [
+      '--release',
+      '--no-web-resources-cdn',
+      '--no-wasm-dry-run',
+    ]) {
+      expect(build, contains(flag));
+    }
+    expect(build, contains('stamp_startup(BUILD)'));
     expect(text, contains('--no-build'));
     expect(text, contains('python3 scripts/serve_lan.py'));
     final server = _read('scripts/serve_lan.py');
@@ -97,13 +110,17 @@ void main() {
     expect(server, contains('添加到主屏幕'));
   });
 
-  test('局域网证书可验证并且私钥不放在网页目录', () async {
-    if (Platform.isWindows) {
-      markTestSkipped('Windows 环境缺少 python3/openssl，改在 Linux/macOS 验证');
-      return;
-    }
-    final temp = await Directory.systemTemp.createTemp('macaron-cert-test-');    try {
-      final code = '''
+  test('局域网证书可验证并且私钥不放在网页目录', _verifyCertificate);
+}
+
+Future<void> _verifyCertificate() async {
+  if (Platform.isWindows) {
+    markTestSkipped('Windows 环境缺少 python3/openssl，改在 Linux/macOS 验证');
+    return;
+  }
+  final temp = await Directory.systemTemp.createTemp('macaron-cert-test-');
+  try {
+    final code = '''
 import scripts.serve_lan as lan
 import subprocess
 ca, cert, key = lan.certificates(['127.0.0.2'])
@@ -115,14 +132,13 @@ first = (lan.CERT_DIR / 'ca.pem').read_bytes()
 lan.certificates(['127.0.0.3'])
 assert (lan.CERT_DIR / 'ca.pem').read_bytes() == first
 ''';
-      final result = await Process.run(
-        'python3',
-        ['-c', code],
-        environment: {...Platform.environment, 'HOME': temp.path},
-      );
-      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
-    } finally {
-      await temp.delete(recursive: true);
-    }
-  });
+    final result = await Process.run(
+      'python3',
+      ['-c', code],
+      environment: {...Platform.environment, 'HOME': temp.path},
+    );
+    expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+  } finally {
+    await temp.delete(recursive: true);
+  }
 }

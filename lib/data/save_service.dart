@@ -13,6 +13,21 @@ enum SaveSlot {
   final String prefix;
 }
 
+enum RunEffects {
+  system('跟随系统'),
+  full('完整'),
+  gentle('轻柔');
+
+  const RunEffects(this.label);
+  final String label;
+
+  bool reduced(bool systemReduced) => switch (this) {
+    system => systemReduced,
+    full => false,
+    gentle => true,
+  };
+}
+
 /// 本地进度与设置存档
 class SaveService {
   SaveService._();
@@ -28,6 +43,7 @@ class SaveService {
   static const _keyRole = 'player_role_v2';
   static const _keySound = 'sound_on';
   static const _keyMusic = 'music_on';
+  static const _keyEffects = 'run_effects';
   static const _keyHaptic = 'haptic_on';
   String get _keyTutorial => _progress('tutorial_done');
   String get _keyTotalCoins => _progress('total_coins');
@@ -159,6 +175,18 @@ class SaveService {
 
   Future<void> setSoundEnabled(bool v) async {
     await _prefs?.setBool(_keySound, v);
+  }
+
+  RunEffects get runEffects {
+    final name = _prefs?.getString(_keyEffects);
+    return RunEffects.values.firstWhere(
+      (mode) => mode.name == name,
+      orElse: () => RunEffects.system,
+    );
+  }
+
+  Future<void> setRunEffects(RunEffects mode) async {
+    await _prefs?.setString(_keyEffects, mode.name);
   }
 
   bool get musicEnabled => _prefs?.getBool(_keyMusic) ?? true;

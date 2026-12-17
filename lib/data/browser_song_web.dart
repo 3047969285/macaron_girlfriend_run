@@ -10,6 +10,7 @@ BrowserSongPlayer createBrowserSongPlayer(
   void Function() onEnded,
   void Function() onInterrupted,
   void Function() onRetry, {
+  void Function(bool)? onBuffering,
   web.HTMLAudioElement? element,
   Duration timeout = const Duration(seconds: 8),
 }) => _HtmlSongPlayer(
@@ -18,6 +19,7 @@ BrowserSongPlayer createBrowserSongPlayer(
   onEnded,
   onInterrupted,
   onRetry,
+  onBuffering,
   element ?? web.HTMLAudioElement(),
   timeout,
 );
@@ -29,6 +31,7 @@ class _HtmlSongPlayer implements BrowserSongPlayer {
     void Function() onEnded,
     this._onInterrupted,
     this._onRetry,
+    this._onBuffering,
     this._audio,
     this._timeout,
   ) {
@@ -37,7 +40,10 @@ class _HtmlSongPlayer implements BrowserSongPlayer {
       'timeupdate',
       ((web.Event _) {
         final time = _audio.currentTime;
-        if (time.isFinite && _pendingStart == null && _playing) {
+        if (!_playing || !time.isFinite) return;
+        if (time > _lastTime) _playingAgain();
+        _lastTime = time;
+        if (_pendingStart == null) {
           onPosition(Duration(milliseconds: (time * 1000).round()));
         }
       }).toJS,
@@ -54,20 +60,46 @@ class _HtmlSongPlayer implements BrowserSongPlayer {
         if (!_playing) return;
         _playing = false;
         _cancelTimer();
+        _setBuffering(false);
         onEnded();
       }).toJS,
     );
-    _audio.addEventListener('error', ((web.Event _) => _failed()).toJS);
+    _listenForInterruptions();
+  }
+
+  void _listenForInterruptions() {
+    // 切换 src 会清空 error，旧来源排队的事件不能把新歌判成加载失败。
     _audio.addEventListener(
-      'waiting',
+      'error',
       ((web.Event _) {
-        if (_playing) _timer ??= Timer(_timeout, _failed);
+        if (_audio.error != null) _failed();
       }).toJS,
     );
+    for (final event in ['waiting', 'stalled']) {
+      _audio.addEventListener(
+        event,
+        ((web.Event _) {
+          if (!_playing || _audio.readyState >= 3) return;
+          _setBuffering(true);
+          _timer ??= Timer(_timeout, _failed);
+        }).toJS,
+      );
+    }
     _audio.addEventListener(
       'playing',
       ((web.Event _) {
-        if (_playing) _cancelTimer();
+        if (_playing) _playingAgain();
+      }).toJS,
+    );
+    _audio.addEventListener(
+      'pause',
+      ((web.Event _) {
+        // 电话、蓝牙切换等系统中断也会暂停媒体。主动暂停先清掉了 _playing。
+        if (!_playing || !_audio.paused || _audio.ended) return;
+        _playing = false;
+        _cancelTimer();
+        _onInterrupted();
+        _setBuffering(true);
       }).toJS,
     );
   }
@@ -76,6 +108,27 @@ class _HtmlSongPlayer implements BrowserSongPlayer {
   final web.HTMLAudioElement _audio;
   final Duration _timeout;
   final void Function() _onInterrupted, _onRetry;
+  final void Function(bool)? _onBuffering;
+  double _lastTime = 0;
+  double _requestedTime = 0;
+  int _retries = 0;
+  bool _buffering = false;
+
+  @override
+  bool get buffering => _buffering;
+
+  void _setBuffering(bool value) {
+    if (_buffering == value) return;
+    _buffering = value;
+    _onBuffering?.call(value);
+  }
+
+  void _playingAgain() {
+    _cancelTimer();
+    _retries = 0;
+    _setBuffering(false);
+  }
+
   late final _online = ((web.Event _) {
     _cancelRecovery();
     _onRetry();
@@ -129,6 +182,7 @@ class _HtmlSongPlayer implements BrowserSongPlayer {
     final original = assets[_current!];
     final file = original.split('/').last.replaceFirst('.mp3', '.m4a');
     final path = _compact ? 'audio/stream/$file' : original;
+    _lastTime = 0;
     _reload = false;
     _audio.src = 'assets/assets/$path';
   }
@@ -147,19 +201,27 @@ class _HtmlSongPlayer implements BrowserSongPlayer {
             _playing = true;
             _request!.complete();
             _request = null;
+            _setBuffering(false);
           },
           onError: (Object error) {
             if (_attempt != attempt) return;
-            // 手势不足不会因换成大文件而改善。只在媒体本身出错时切源。
-            if (_audio.error != null) {
-              _failed();
-            } else {
-              _reject(error);
-            }
+            _playFailed(error);
           },
         ),
       );
     } catch (error) {
+      _playFailed(error);
+    }
+  }
+
+  void _playFailed(Object error) {
+    // 有的浏览器先拒绝 Promise，稍后才设置 error。权限拒绝不切大文件。
+    final name = error.toString();
+    if (_audio.error != null ||
+        name.contains('NotSupportedError') ||
+        name.contains('NetworkError')) {
+      _failed();
+    } else {
       _reject(error);
     }
   }
@@ -179,6 +241,7 @@ class _HtmlSongPlayer implements BrowserSongPlayer {
     _compact = false;
     _reload = true;
     if (starting && fallback) {
+      _pendingStart = _requestedTime > 0 ? _requestedTime : null;
       _changeSource();
       _attemptPlay();
       return;
@@ -187,10 +250,19 @@ class _HtmlSongPlayer implements BrowserSongPlayer {
     _reject(StateError('音乐暂时无法载入'));
     _audio.pause();
     _onInterrupted();
+    _setBuffering(true);
     if (fallback) {
       _onRetry();
     } else {
       web.window.addEventListener('online', _online);
+      // 抖动的移动网络可能没有 offline/online 事件。有限次退避，避免无限下载。
+      const delays = [3, 12, 30];
+      if (_retries < delays.length) {
+        _timer = Timer(Duration(seconds: delays[_retries++]), () {
+          _cancelRecovery();
+          _onRetry();
+        });
+      }
     }
   }
 
@@ -201,6 +273,7 @@ class _HtmlSongPlayer implements BrowserSongPlayer {
     final request = _request = Completer<void>();
     if (_reload || _audio.error != null) _changeSource();
     _attemptPlay();
+    _setBuffering(true);
     return request.future;
   }
 
@@ -209,6 +282,7 @@ class _HtmlSongPlayer implements BrowserSongPlayer {
     final pending = _request;
     if (_current == song && pending != null) return pending.future;
     if (_current != song) {
+      _retries = 0;
       _reject(StateError('已切换歌曲'));
       _playing = false;
       _current = song;
@@ -216,6 +290,7 @@ class _HtmlSongPlayer implements BrowserSongPlayer {
       _changeSource();
     }
     final time = position.inMilliseconds / 1000;
+    _requestedTime = time;
     _pendingStart = time > 0 ? time : null;
     if (!_reload && _audio.error == null) {
       if (time == 0 && _audio.readyState > 0) _seek(0);
@@ -225,12 +300,16 @@ class _HtmlSongPlayer implements BrowserSongPlayer {
   }
 
   @override
-  Future<void> resume() => _start();
+  Future<void> resume() {
+    _requestedTime = _pendingStart ?? _lastTime;
+    return _start();
+  }
 
   @override
   Future<void> pause() async {
     _playing = false;
     _cancelRecovery();
+    _setBuffering(false);
     _reject(StateError('播放已暂停'));
     _audio.pause();
   }
@@ -251,6 +330,9 @@ class _HtmlSongPlayer implements BrowserSongPlayer {
   @override
   void setVolume(double volume) {
     _audio.muted = volume <= 0;
-    _audio.volume = volume.clamp(0.0, 1.0);
+    // 部分移动浏览器只允许硬件音量调节，仍应继续调用 play()。
+    try {
+      _audio.volume = volume.clamp(0.0, 1.0);
+    } catch (_) {}
   }
 }

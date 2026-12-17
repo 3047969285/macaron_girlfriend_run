@@ -11,6 +11,7 @@ import 'package:macaron_girlfriend_run/game/render/heart_dance.dart';
 import 'package:macaron_girlfriend_run/game/render/love_motion.dart';
 import 'package:macaron_girlfriend_run/game/render/love_power.dart';
 import 'package:macaron_girlfriend_run/game/render/run_lights.dart';
+import 'package:macaron_girlfriend_run/ui/controls.dart';
 import 'package:macaron_girlfriend_run/ui/play_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -32,15 +33,28 @@ void main() {
   for (final hz in [30, 60, 120]) {
     testWidgets('实跑触发脚步、三糖烟火、起舞与收翼，暂停及重绘不改落点 $hz Hz', (t) => _play(t, hz));
   }
+  testWidgets('手机实际起跑时补发礼花，跑跳和拾糖都能看到光效', _phoneFull);
+  testWidgets('手机跟随系统减弱动态，整屏爱心、题字与起跑光饰仍可见且稳定', _phoneStill);
+  testWidgets('轻柔模式拾取后点亮徽章，三拍心形、伴飞和花朵不再闪动', _quietRewards);
   testWidgets('八颗糖、存档旗和技能触发后衰减，连发有上限', _events);
   testWidgets('减少动画、传送、死亡、重新进入不会重放旧烟火', _clear);
   testWidgets('起跳和落地分别只触发一次，在地面回弹的帧也能触发', _jump);
   testWidgets('飞行中获得护盾仍然收翼，字幕已出现时下蹲和暂停不截断题字', _shield);
 }
 
-Future<RunLights> _open(WidgetTester t) async {
+Future<RunLights> _open(
+  WidgetTester t, {
+  bool reduced = false,
+  bool phone = false,
+}) async {
+  if (phone) {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(844, 390);
+    addTearDown(t.view.resetDevicePixelRatio);
+    addTearDown(t.view.resetPhysicalSize);
+  }
   t.platformDispatcher.accessibilityFeaturesTestValue =
-      const FakeAccessibilityFeatures(disableAnimations: false);
+      FakeAccessibilityFeatures(disableAnimations: reduced);
   addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
   await t.pumpWidget(
     const MaterialApp(home: PlayPage(worldIndex: 0, levelIndex: 0)),
@@ -49,6 +63,11 @@ Future<RunLights> _open(WidgetTester t) async {
   final g = t
       .widget<GameWidget<MacaronGame>>(find.byType(GameWidget<MacaronGame>))
       .game!;
+  if (phone && find.byKey(moveWheelKey).hitTestable().evaluate().isEmpty) {
+    await t.tapAt(const Offset(420, 180));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 180));
+  }
   g.pauseEngine();
   for (var i = 0; i < 16; i++) {
     g.update(1 / 60);
@@ -92,16 +111,21 @@ Future<void> _play(WidgetTester t, int hz) async {
   final before = (g.player.position.clone(), g.score, g.collected, power.age);
   g.userPaused = true;
   g.update(.45);
-  final on = await t.runAsync(() => _pixels(lights));
-  expect(on, greaterThan(1000));
+  final on = await t.runAsync(() => _pixels(lights, lights.finale.render));
+  expect(on!.count, greaterThan(1000));
   lights.reduceMotion = true;
-  expect(await t.runAsync(() => _pixels(lights)), 0);
+  final quiet = await t.runAsync(() => _pixels(lights, lights.finale.render));
+  expect(quiet!.count, greaterThan(1000));
+  expect(lights.activeCount, 0);
   expect((g.player.position, g.score, g.collected, power.age), before);
   g.userPaused = false;
   await _close(t);
 }
 
-Future<int> _pixels(RunLights lights) async {
+Future<({int count, int hash})> _pixels(
+  RunLights lights,
+  void Function(Canvas) draw,
+) async {
   final view = lights.game.camera.visibleWorldRect;
   final recorder = PictureRecorder();
   final c = Canvas(recorder)
@@ -109,7 +133,7 @@ Future<int> _pixels(RunLights lights) async {
     ..translate(-view.left, -view.top);
   final saves = c.getSaveCount();
   final transform = c.getTransform();
-  lights.finale.render(c);
+  draw(c);
   expect(c.getSaveCount(), saves);
   expect(c.getTransform(), orderedEquals(transform));
   final picture = recorder.endRecording();
@@ -121,7 +145,128 @@ Future<int> _pixels(RunLights lights) async {
   for (var i = 3; i < bytes.length; i += 4) {
     if (bytes[i] > 96) count++;
   }
-  return count;
+  return (count: count, hash: Object.hashAll(bytes));
+}
+
+Future<void> _phoneFull(WidgetTester t) async {
+  final fx = await _open(t, phone: true);
+  final g = fx.game;
+  expect(fx.reduceMotion, isFalse);
+  expect(fx.salutes, 1);
+  final start = await t.runAsync(() => _pixels(fx, fx.render));
+  expect(start!.count, greaterThan(800));
+  // 模拟读完开场提示才开始跑。
+  for (var i = 0; i < 120; i++) {
+    g.update(1 / 60);
+  }
+  expect(fx.activeCount, 0);
+  final jump = await t.startGesture(t.getCenter(find.text('跳')));
+  for (var i = 0; i < 8; i++) {
+    g.update(1 / 60);
+  }
+  expect(g.player.velocity.y, isNegative);
+  expect(fx.activeCount, greaterThan(0));
+  await jump.up();
+  for (var i = 0; i < 90; i++) {
+    g.update(1 / 60);
+  }
+  final wheel = await t.startGesture(t.getCenter(find.byKey(moveWheelKey)));
+  await wheel.moveBy(const Offset(18, 0));
+  var steps = false;
+  for (var i = 0; i < 90 && g.collected == 0; i++) {
+    g.update(1 / 60);
+    steps |= fx.footsteps > 0;
+  }
+  expect(g.collected, greaterThan(0));
+  g.update(1 / 60);
+  expect(fx.energy, greaterThan(0));
+  expect(fx.salutes, 1);
+  expect(steps, isTrue);
+  await wheel.up();
+  await _close(t);
+}
+
+Future<void> _phoneStill(WidgetTester t) async {
+  final fx = await _open(t, phone: true, reduced: true);
+  final g = fx.game;
+  final dance = g.world.children.whereType<HeartDance>().single;
+  expect(fx.reduceMotion, isTrue);
+  final idle = await t.runAsync(() => _pixels(fx, fx.render));
+  expect(idle!.count, greaterThan(800));
+  fx.update(.03);
+  expect(await t.runAsync(() => _pixels(fx, fx.render)), idle);
+  final wheel = await t.startGesture(t.getCenter(find.byKey(moveWheelKey)));
+  await wheel.moveBy(const Offset(18, 0));
+  for (var i = 0; i < 300 && dance.power.stage != LoveStage.airborne; i++) {
+    g.update(1 / 60);
+  }
+  expect(dance.power.stage, LoveStage.airborne);
+  expect(g.collected, greaterThanOrEqualTo(3));
+  expect(fx.activeCount, 0);
+  await wheel.up();
+  for (var i = 0; i < 240 && !fx.finale.active; i++) {
+    g.update(1 / 60);
+  }
+  expect(fx.finale.active, isTrue);
+  final heart = await t.runAsync(() => _pixels(fx, dance.render));
+  final words = await t.runAsync(() => _pixels(fx, fx.finale.render));
+  expect(heart!.count, greaterThan(8000));
+  expect(words!.count, greaterThan(1000));
+  for (var i = 0; i < 90; i++) {
+    g.update(1 / 60);
+  }
+  expect(await t.runAsync(() => _pixels(fx, dance.render)), heart);
+  expect(await t.runAsync(() => _pixels(fx, fx.finale.render)), words);
+  for (var i = 0; i < 90; i++) {
+    g.update(1 / 60);
+  }
+  expect(fx.finale.active, isFalse);
+  expect(g.userPaused, isFalse);
+  await _close(t);
+}
+
+Future<void> _quietRewards(WidgetTester t) async {
+  final fx = await _open(t, phone: true, reduced: true);
+  final g = fx.game;
+  final dance = g.world.children.whereType<HeartDance>().single;
+  final idle = await t.runAsync(() => _pixels(fx, fx.render));
+  g.collected++;
+  fx.update(1 / 60);
+  final pickup = await t.runAsync(() => _pixels(fx, fx.render));
+  expect(pickup!.count, greaterThan(idle!.count + 90));
+  for (var i = 0; i < 12; i++) {
+    fx.update(1 / 60);
+  }
+  expect(await t.runAsync(() => _pixels(fx, fx.render)), pickup);
+  for (var i = 0; i < 45; i++) {
+    fx.update(1 / 60);
+  }
+  expect(await t.runAsync(() => _pixels(fx, fx.render)), idle);
+  expect(fx.activeCount, 0);
+  for (var beat = 0; beat < 3; beat++) {
+    expect(dance.tap(), isNotNull);
+    final effect = await t.runAsync(() => _pixels(fx, dance.render));
+    expect(effect!.count, greaterThan(100));
+    for (var i = 0; i < 32; i++) {
+      dance.update(1 / 60);
+    }
+    expect(await t.runAsync(() => _pixels(fx, dance.render)), effect);
+  }
+  // 先等最后一拍的心形退场，再单独比对追糖成功后的花朵。
+  for (var i = 0; i < 60; i++) {
+    dance.update(1 / 60);
+  }
+  expect(dance.cue, DanceCue.collect);
+  g.collected += 3;
+  dance.update(1 / 60);
+  expect(dance.cue, DanceCue.rain);
+  final flowers = await t.runAsync(() => _pixels(fx, dance.render));
+  expect(flowers!.count, greaterThan(180));
+  for (var i = 0; i < 30; i++) {
+    dance.update(1 / 60);
+  }
+  expect(await t.runAsync(() => _pixels(fx, dance.render)), flowers);
+  await _close(t);
 }
 
 Future<void> _events(WidgetTester t) async {

@@ -85,23 +85,30 @@ class PetalLights {
     }
   }
 
-  void paint(Canvas c, Offset feet, bool right) {
+  void paint(Canvas c, Offset feet, bool right, {bool still = false}) {
+    if (!still) _pickupPetals(c);
+    if (_sinceStep < 1.36) {
+      c.save();
+      c.translate(_stage.dx, _stage.dy);
+      _ribbons(c, still);
+      if (!still && _beat == 3) {
+        _shower(c, const Offset(0, -116), _sinceStep / 1.36, 34, 147);
+      }
+      c.restore();
+    }
+    // 三拍和追糖仍按游戏时间结算，轻柔模式只保留各阶段的静态构图。
+    if (inBloom) {
+      _flowerRain(c, feet, still || right, still ? 1.26 : _sinceRain);
+    }
+    if (flightLeft > 0) _butterflies(c, feet, right, still ? .7 : _sinceWin);
+  }
+
+  void _pickupPetals(Canvas c) {
     for (final bloom in _blooms) {
       final t = (_clock - bloom.born) / .8;
       final center = bloom.origin + Offset(34 * t * bloom.wind, -27 * t);
       _shower(c, center, t, 7, 39);
     }
-    if (_sinceStep < 1.36) {
-      c.save();
-      c.translate(_stage.dx, _stage.dy);
-      _ribbons(c);
-      if (_beat == 3) {
-        _shower(c, const Offset(0, -116), _sinceStep / 1.36, 34, 147);
-      }
-      c.restore();
-    }
-    if (inBloom) _flowerRain(c, feet, right);
-    if (flightLeft > 0) _butterflies(c, feet, right);
   }
 
   void _shower(Canvas c, Offset center, double t, int count, double radius) {
@@ -133,9 +140,10 @@ class PetalLights {
     }
   }
 
-  void _ribbons(Canvas c) {
-    final t = (_sinceStep / .46).clamp(0.0, 1.0);
-    final intensity = (1.36 - _sinceStep).clamp(0.0, .6) / .6;
+  void _ribbons(Canvas c, bool still) {
+    final t = still ? 1.0 : (_sinceStep / .46).clamp(0.0, 1.0);
+    final intensity = still ? 1.0 : (1.36 - _sinceStep).clamp(0.0, .6) / .6;
+    final phase = still ? 0.0 : _clock * 10;
     final start = const [0.0, .36, .75][_beat - 1];
     final end = const [.36, .75, 1.0][_beat - 1];
     final progress = start + (end - start) * (1 - (1 - t) * (1 - t));
@@ -157,7 +165,7 @@ class PetalLights {
       }
       for (var j = 10.0; j < length; j += 23) {
         final p = _halfHeart.getTangentForOffset(j)!.position;
-        _spark(c, p, 4 + 3 * math.sin(j + _clock * 10), intensity);
+        _spark(c, p, 4 + 3 * math.sin(j + phase), intensity);
       }
       if (tip != null) _spark(c, tip, 11, intensity);
       c.restore();
@@ -178,9 +186,9 @@ class PetalLights {
   }
 
   // 花朵交错飘向身后。靠近脚下的落点留空，最后一朵在计时结束前淡出。
-  void _flowerRain(Canvas c, Offset feet, bool right) {
+  void _flowerRain(Canvas c, Offset feet, bool right, double age) {
     for (var i = 0; i < 16; i++) {
-      final t = (_sinceRain - i * .09) / 1.45;
+      final t = (age - i * .09) / 1.45;
       if (t <= 0 || t >= 1) continue;
       final lift = math.sin(math.pi * t);
       final drift = 170 * t + (i * 61 % 158) - 94;
@@ -208,8 +216,7 @@ class PetalLights {
     }
   }
 
-  void _butterflies(Canvas c, Offset feet, bool right) {
-    final age = _sinceWin;
+  void _butterflies(Canvas c, Offset feet, bool right, double age) {
     final fade = math.min(1.0, math.min(age * 5, (_flight - age) * 2));
     final trail = (age - .8).clamp(0.0, 1.0);
     for (final side in [-1.0, 1.0]) {

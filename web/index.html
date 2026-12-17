@@ -4,7 +4,36 @@
   <base href="$FLUTTER_BASE_HREF">
   <meta charset="UTF-8">
   <link rel="preload" as="script" href="flutter_bootstrap.js">
-  <!-- macaron-entry-preload -->
+  <script>
+    // 在入口下载的同时注册离线服务，尽早接住首访的引擎、字体和歌曲。
+    if (window.isSecureContext && 'serviceWorker' in navigator) {
+      window.macaronWorker = navigator.serviceWorker
+        .register('offline_sw.js', { scope: './', updateViaCache: 'none' })
+        .catch(function () { return null; });
+    }
+  </script>
+  <template id="entry-preload"><!-- macaron-entry-preload --></template>
+  <script>
+    // 与本地 Flutter 引擎的选择条件一致，只预取当前浏览器用到的一套。
+    (function () {
+      // WebKit 首访在接管前预取脚本，接管后会再次下载同一份主程序。
+      if (navigator.vendor !== 'Apple Computer, Inc.') {
+        var entry = document.getElementById('entry-preload');
+        document.head.appendChild(entry.content.cloneNode(true));
+      }
+      var blink = navigator.vendor === 'Google Inc.' || navigator.userAgent.includes('Edg/');
+      var slim = blink && typeof ImageDecoder !== 'undefined' &&
+        typeof Intl.v8BreakIterator !== 'undefined' && typeof Intl.Segmenter !== 'undefined';
+      // 部分 WebKit 会给 fetch 预载与引擎本身各发一次请求。
+      if (!slim) return;
+      var link = document.createElement('link');
+      link.rel = 'preload';
+      link.as = 'fetch';
+      link.crossOrigin = 'anonymous';
+      link.href = 'canvaskit/chromium/canvaskit.wasm';
+      document.head.appendChild(link);
+    })();
+  </script>
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="description" content="马卡龙 · 甜蜜平台跳跃">

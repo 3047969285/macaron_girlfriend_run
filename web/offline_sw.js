@@ -1,148 +1,233 @@
-// 马卡龙离线缓存。网络优先：4 秒内拿到 200 就返回并写入缓存，否则用缓存；
-// 带 Range 的请求（音频）从完整缓存里切出字节范围，返回 206。
+// 同一文件在多个版本之间复用。只有完整响应通过内容校验后才计入下载进度。
 const CACHE = 'macaron-offline-v2';
-const META_CACHE = 'macaron-offline-meta-v1';
-const BUNDLE_PREFIX = 'macaron-offline-bundle-';
-const ACTIVE_URL = new URL('__offline_active__', self.registration.scope).href;
-const NETWORK_TIMEOUT_MS = 4000;
+const DELIVERY_REVISION = null;
+const DELIVERY_FILES = {};
+const BASE = self.registration.scope;
+const transfers = new Map();
 
 self.addEventListener('install', (event) => event.waitUntil(self.skipWaiting()));
-
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
-          keys.filter((key) => /^macaron-offline-v\d+$/.test(key) && key !== CACHE).map((key) => caches.delete(key)),
-        ),
-      )
-      .then(() => self.clients.claim()),
-  );
+  event.waitUntil(self.clients.claim());
 });
 
-self.addEventListener('fetch', (event) => {
-  const { request } = event;
-  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
-  if (request.headers.get('X-Macaron-Warm') === '1') {
-    event.respondWith(fetch(request));
-    return;
-  }
-  event.respondWith(
-    request.headers.has('Range')
-      ? rangeFromCache(event)
-      : isImmutable(request.url)
-        ? cacheFirst(event)
-        : networkFirst(event),
-  );
-});
-
-// 图集、字体、音频等文件在同一个构建里不会变：有缓存就直接返回，
-// 不再为每个文件等 4 秒网络超时。页面、清单和 main.dart.js 仍走网络优先。
-function isImmutable(url) {
-  const { pathname } = new URL(url);
-  return pathname.includes('/canvaskit/') ||
-    pathname.includes('/assets/assets/') ||
-    pathname.includes('/fonts/') ||
-    pathname.includes('/icons/');
+function fileOf(url) {
+  const parsed = new URL(url);
+  parsed.search = '';
+  if (!parsed.href.startsWith(BASE)) return null;
+  return parsed.href.slice(BASE.length) || 'index.html';
 }
 
-async function cacheFirst(event) {
-  const { request } = event;
-  const cached = await matchCache(request);
-  if (cached) return cached;
-  const response = await fetch(request);
-  if (response.status === 200) {
-    const cache = await caches.open(CACHE).catch((err) => {
-      console.warn('[offline] 缓存不可用，直接走网络', err);
-      return null;
-    });
-    if (cache) {
-      // 写缓存失败只影响下次离线，不影响本次响应。
-      event.waitUntil(
-        cache.put(cacheKey(request.url), response.clone()).catch((err) => {
-          console.warn('[offline] 缓存写入失败', err);
-        }),
-      );
-    }
-  }
-  return response;
-}
-
-// 缓存键去掉查询串，同一文件的新旧版本只保留一份。
-function cacheKey(url) {
-  const key = new URL(url);
-  key.search = '';
+function fileKey(file) {
+  const key = new URL(file, BASE);
+  const version = DELIVERY_FILES[file]?.[1];
+  if (version) key.searchParams.set('v', version);
   return key.href;
 }
 
-// 缓存不可用（存储被禁用等）时当作没有缓存，页面照常走网络。
+function cacheKey(url) {
+  const file = fileOf(url);
+  // 新网页可能先由上个版本的 worker 接管，主程序必须与网页所指定的版本相符。
+  const requested = new URL(url).searchParams.get('v');
+  if (file === 'main.dart.js' && requested) {
+    return new URL('main.dart.js?v=' + encodeURIComponent(requested), BASE).href;
+  }
+  return fileKey(file);
+}
+
 async function matchCache(request) {
   try {
-    const meta = await caches.open(META_CACHE);
-    const marker = await meta.match(ACTIVE_URL);
-    const bundle = marker && await marker.text();
-    if (bundle?.startsWith(BUNDLE_PREFIX)) {
-      const stored = await (await caches.open(bundle)).match(request, { ignoreSearch: true });
-      if (stored) return stored;
-    }
-    return await (await caches.open(CACHE)).match(request, { ignoreSearch: true });
-  } catch (err) {
-    console.warn('[offline] 读取缓存失败', err);
+    const cache = await caches.open(CACHE);
+    return await cache.match(cacheKey(request.url));
+  } catch (_) {
     return undefined;
   }
 }
 
-async function networkFirst(event) {
-  const { request } = event;
-  const network = fetch(request);
-  const cache = await caches.open(CACHE).catch((err) => {
-    console.warn('[offline] 缓存不可用，直接走网络', err);
-    return null;
-  });
-  if (cache) {
-    // 完整的 200 写入缓存；写入失败只影响下次离线，不影响本次响应。
-    event.waitUntil(
-      network.then(
-        (response) => {
-          if (response.status === 200) {
-            return cache
-              .put(cacheKey(request.url), response.clone())
-              .catch((err) => console.warn('[offline] 缓存写入失败', err));
-          }
-        },
-        () => {}, // 网络错误由下面的回退处理
-      ),
-    );
-  }
-  // 超时只决定先用谁：网络请求仍在后台完成，结果照常写入缓存。
-  const timeout = new Promise((resolve) => setTimeout(resolve, NETWORK_TIMEOUT_MS));
-  let response = null;
-  try {
-    response = await Promise.race([network, timeout]);
-  } catch (_) {
-    // 网络失败：优先用缓存；没有缓存时下面会把网络错误交给浏览器。
-  }
-  if (response?.ok) return response;
-  return (await matchCache(request)) || network;
+async function digest(response) {
+  const hash = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());
+  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-// 缓存里有完整文件就切片返回 206；否则走网络（206 从不写入缓存）。
-// 浏览器常用 bytes=0- 读取整首歌，服务器即使返回完整内容仍标记 206。
-// 只在范围覆盖完整文件时保存为 200，探测头两个字节和中途拖动的片段不能覆盖原曲。
+async function saveFile(file, response) {
+  if (response.status !== 200 || response.redirected) return false;
+  const entry = DELIVERY_FILES[file];
+  if (entry && (await digest(response.clone())) !== entry[1]) return false;
+  await (await caches.open(CACHE)).put(fileKey(file), response);
+  return true;
+}
+
+// 前台加载、后台下载和多个标签页共用请求。响应头到达就可以交给游戏，写盘不挡首帧。
+function transfer(file, request) {
+  const active = transfers.get(file);
+  if (active) return active;
+  const response = fetch(request);
+  const saved = response.then((res) => saveFile(file, res.clone()))
+    .catch(() => false)
+    .finally(() => transfers.delete(file));
+  const task = { response, saved };
+  transfers.set(file, task);
+  return task;
+}
+
+async function cacheFirst(event, file) {
+  const cached = await matchCache(event.request);
+  if (cached) return cached;
+  const task = transfer(file, event.request);
+  event.waitUntil(task.saved);
+  return (await task.response).clone();
+}
+
+// 仅网页入口和未加版本的配置走网络优先。后台完成更新，断网时使用本轮已校验的副本。
+async function networkFirst(event, file) {
+  const response = fetch(event.request, { cache: 'no-cache' });
+  event.waitUntil(response.then((res) => saveFile(file, res.clone())).catch(() => {}));
+  const timeout = new Promise((resolve) => setTimeout(resolve, 2500));
+  const result = await Promise.race([response, timeout]).catch(() => null);
+  if (result?.ok) return result;
+  const cached = await matchCache(event.request);
+  if (cached) return cached;
+  // 老版缓存没有内容指纹，仅允许在入口断网时找回它。
+  if (file === 'index.html' || file === 'flutter_bootstrap.js') {
+    const legacy = await caches.open(CACHE)
+      .then((cache) => cache.match(event.request, { ignoreSearch: true })).catch(() => null);
+    if (legacy) return legacy;
+  }
+  return response;
+}
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  const file = fileOf(request.url);
+  if (!file || request.headers.has('X-Macaron-Warm')) return;
+  if (file === 'main.dart.js' && cacheKey(request.url) !== fileKey(file)) return;
+  if (request.headers.has('Range')) {
+    event.respondWith(rangeFromCache(event));
+  } else if (file === 'index.html' || file === 'flutter_bootstrap.js') {
+    event.respondWith(networkFirst(event, file));
+  } else if (Object.hasOwn(DELIVERY_FILES, file) || /^(assets|fonts|icons|canvaskit)\//.test(file)) {
+    event.respondWith(cacheFirst(event, file));
+  }
+});
+
+// 仅接受当前版本目录中的本站文件。消息来源不能传入任意 URL 或缓存键。
+async function downloadFile(file, reload) {
+  if (!Object.hasOwn(DELIVERY_FILES, file)) return false;
+  const cache = await caches.open(CACHE);
+  if (await cache.match(fileKey(file))) return true;
+  // 从旧版迁移时，先校验没有版本号的缓存，匹配就复用，省下再次联网下载。
+  if (!reload) {
+    const previous = await cache.match(new URL(file, BASE).href);
+    if (previous && await saveFile(file, previous)) return true;
+  }
+  const script = file === 'main.dart.js' || file === 'flutter_bootstrap.js';
+  const url = script || reload ? fileKey(file) : new URL(file, BASE);
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 110000);
+  try {
+    const request = new Request(url, {
+      cache: reload ? 'reload' : 'force-cache', priority: 'low', signal: abort.signal,
+    });
+    return await transfer(file, request).saved;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// 新包完整后再移除被替换的旧指纹，只处理本作用域、本清单内的文件。
+async function pruneReplacedFiles() {
+  const cache = await caches.open(CACHE);
+  const entries = await cache.keys();
+  const saved = new Set(entries.map((entry) => entry.url));
+  const replaced = entries.filter(({ url }) => {
+    const file = fileOf(url);
+    if (!file || !Object.hasOwn(DELIVERY_FILES, file)) return false;
+    return url !== fileKey(file) && saved.has(fileKey(file));
+  });
+  await Promise.all(replaced.map((entry) => cache.delete(entry)));
+  return true;
+}
+
+async function downloadPlan() {
+  const cache = await caches.open(CACHE);
+  const saved = new Set((await cache.keys()).map((entry) => entry.url));
+  const plan = [];
+  for (const [file, [size]] of Object.entries(DELIVERY_FILES)) {
+    plan.push({ file, size, ready: saved.has(fileKey(file)) });
+  }
+  return plan;
+}
+
+self.addEventListener('message', (event) => {
+  const data = event.data;
+  const port = event.ports[0];
+  if (!port || data?.type !== 'macaron-download') return;
+  if (data.revision !== DELIVERY_REVISION) {
+    port.postMessage(null);
+    return;
+  }
+  const task = data.complete ? pruneReplacedFiles() :
+    data.file ? downloadFile(data.file, data.reload) : downloadPlan();
+  event.waitUntil(task.catch(() => null).then((result) => port.postMessage(result)));
+});
+
+// WebKit 先探测 0-1，再按多个偏移读取。把正在下载的完整响应切给播放器，
+// 每段只读到请求的末尾，不为每次探测和跳转另开整首歌的网络请求。
+function sliceStream(input, start, end) {
+  const reader = input.getReader();
+  let position = 0;
+  return new ReadableStream({
+    async pull(controller) {
+      while (position <= end) {
+        const { done, value } = await reader.read();
+        if (done) throw new Error('歌曲下载中断');
+        const offset = position;
+        position += value.byteLength;
+        if (position <= start) continue;
+        controller.enqueue(value.subarray(Math.max(0, start - offset), end + 1 - offset));
+        if (position > end) {
+          controller.close();
+          reader.cancel().catch(() => {});
+        }
+        return;
+      }
+    },
+    cancel() {
+      reader.cancel().catch(() => {});
+    },
+  });
+}
+
+// 浏览器通常请求 bytes=0-。若歌曲正在下载，直接分出一条流，免等整首写完再起播。
 async function streamSong(event) {
   const { request } = event;
+  const file = fileOf(request.url);
+  const task = transfers.get(file);
+  const size = DELIVERY_FILES[file]?.[0];
+  const range = size && parseRange(request.headers.get('Range'), size);
+  if (task && range) {
+    const full = await task.response.catch(() => null);
+    if (full?.status === 200 && !full.headers.has('Content-Encoding')) {
+      const headers = new Headers(full.headers);
+      headers.set('Content-Range', 'bytes ' + range.start + '-' + range.end + '/' + size);
+      headers.set('Accept-Ranges', 'bytes');
+      headers.set('Content-Length', String(range.end - range.start + 1));
+      const slice = sliceStream(full.clone().body, range.start, range.end);
+      return new Response(slice, { status: 206, headers });
+    }
+  }
   const response = await fetch(request);
   const match = /^bytes 0-(\d+)\/(\d+)$/i.exec(response.headers.get('Content-Range') || '');
   const full = response.status === 206 && match && Number(match[1]) + 1 === Number(match[2]);
-  if (!full || !new URL(request.url).pathname.includes('/assets/assets/audio/')) return response;
+  if (!full || !file.startsWith('assets/assets/audio/') || transfers.has(file)) return response;
   const headers = new Headers(response.headers);
   headers.delete('Content-Range');
   headers.set('Content-Length', match[2]);
   const whole = new Response(response.clone().body, { status: 200, headers });
-  event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.put(cacheKey(request.url), whole)).catch(() => {}),
-  );
+  const saved = saveFile(file, whole.clone()).catch(() => false)
+    .finally(() => transfers.delete(file));
+  transfers.set(file, { response: Promise.resolve(whole), saved });
+  event.waitUntil(saved);
   return response;
 }
 

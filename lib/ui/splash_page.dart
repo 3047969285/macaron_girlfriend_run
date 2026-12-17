@@ -7,6 +7,8 @@ import 'package:macaron_girlfriend_run/game/player/lumei_art.dart';
 import 'package:macaron_girlfriend_run/game/render/boyfriend_art.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
+import 'package:macaron_girlfriend_run/ui/download_settings.dart'
+    if (dart.library.js_interop) 'package:macaron_girlfriend_run/ui/download_settings_web.dart';
 import 'package:macaron_girlfriend_run/ui/home_page.dart';
 
 /// 开屏页
@@ -25,6 +27,7 @@ class _SplashPageState extends State<SplashPage> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
+      prioritizeWorld(_target.$1, View.of(context).physicalSize);
       // 只预载即将显示的画面。慢网和资源错误由首页的占位背景接手。
       Future<void> warm(ImageProvider image) =>
           precacheImage(image, context, onError: (_, _) {});

@@ -41,6 +41,7 @@ class RunLights extends Component {
   double _clock = 0;
   double _energy = 0;
   double _stride = 0;
+  bool _firstStride = true;
   double _nextBurst = 0;
   int _collected = 0;
   int _skills = 0;
@@ -48,8 +49,10 @@ class RunLights extends Component {
   Offset? _flag;
   bool get reduceMotion => finale.reduceMotion;
   set reduceMotion(bool value) {
-    if (value) _reset();
+    if (reduceMotion == value) return;
+    _reset();
     finale.reduceMotion = value;
+    if (isMounted) _sync(game.player.position.toOffset());
   }
 
   int get activeCount => _pulses.length;
@@ -65,8 +68,19 @@ class RunLights extends Component {
       _energy = 1;
       final feet = _last!;
       _emit(_Cue.landing, feet);
-      _emit(_Cue.salute, feet.translate(80, -192), delay: .18);
+      _welcome(feet, 80, .18);
     }
+  }
+
+  // 近景横屏的天空很矮，礼花中心要留在歌词栏之下。
+  void _welcome(Offset feet, double lead, double delay) {
+    final view = game.camera.visibleWorldRect;
+    if (view.isEmpty || !view.isFinite) return;
+    final x = feet.dx + lead * (game.player.facingRight ? 1 : -1);
+    final y = math.max(feet.dy - 192, view.top + view.height * .29);
+    final edge = view.width * .15;
+    final center = Offset(x.clamp(view.left + edge, view.right - edge), y);
+    _emit(_Cue.salute, center, delay: delay);
   }
 
   void _sync(Offset feet) {
@@ -112,7 +126,7 @@ class RunLights extends Component {
 
   @override
   void update(double dt) {
-    if (game.userPaused || reduceMotion || dt <= 0 || !dt.isFinite) return;
+    if (game.userPaused || dt <= 0 || !dt.isFinite) return;
     final p = game.player;
     final feet = p.position.toOffset();
     if (p.dead || p.reachedGoal || !feet.isFinite) {
@@ -154,6 +168,12 @@ class RunLights extends Component {
       _stride = 0;
       return;
     }
+    // 加载遮罩或剧情可能挡住进场礼花，把第二束留给玩家第一次起跑。
+    if (_firstStride && distance > 0) {
+      _firstStride = false;
+      if (!reduceMotion) _welcome(feet, 156, 0);
+    }
+    if (reduceMotion) return;
     _stride += distance;
     const length = 62;
     if (_stride < length) return;
@@ -186,11 +206,15 @@ class RunLights extends Component {
   @override
   void render(Canvas canvas) {
     final p = game.player;
-    if (reduceMotion || p.dead || p.reachedGoal || _last == null) return;
+    if (p.dead || p.reachedGoal || _last == null) return;
     final view = game.camera.visibleWorldRect;
     if (!view.isFinite || view.isEmpty) return;
     final stage = finale.power.stage;
     final lit = stage == LoveStage.airborne || stage == LoveStage.dance;
+    if (reduceMotion) {
+      _stillScene(canvas, view, lit);
+      return;
+    }
     _sky.paint(canvas, view, _clock, lit ? 1 : _energy);
     if (finale.active) {
       finale.paintBackdrop(canvas, view);
@@ -205,7 +229,7 @@ class RunLights extends Component {
     final speed = (p.velocity.x.abs() / GameConstants.runSpeed).clamp(0.0, 1.0);
     canvas.save();
     canvas.translate(p.x, p.y + p.visualLift);
-    canvas.scale(p.facingRight ? 1 : -1, 1);
+    canvas.scale(p.facingRight ? _scale : -_scale, _scale);
     if (!lit && !p.ducking && !finale.active) {
       _art.satellites(canvas, _clock, speed, .75 + .25 * _energy);
     }
@@ -215,11 +239,38 @@ class RunLights extends Component {
     canvas.restore();
   }
 
+  // 广角手机下世界坐标会缩到 56%，只补偿装饰线和徽章，保留原碰撞尺寸。
+  double get _scale => (.82 / game.camera.viewfinder.zoom).clamp(1.0, 1.32);
+
+  void _stillScene(Canvas canvas, Rect view, bool lit) {
+    // 天幕固定在视口，镜头左右滚动也不会带动它漂移。
+    canvas.save();
+    canvas.translate(view.left, view.top);
+    _sky.paint(canvas, Offset.zero & view.size, 1.2, .45);
+    canvas.restore();
+    if (finale.active) {
+      finale.paintBackdrop(canvas, view);
+      return;
+    }
+    final p = game.player;
+    if (lit || p.ducking || p.bridgeHanging) return;
+    canvas.save();
+    canvas.translate(p.x, p.y + p.visualLift);
+    canvas.scale(_scale);
+    _art.steady(
+      canvas,
+      airborne: !p.visuallyGrounded || p.flying,
+      charged: _energy > 0,
+    );
+    canvas.restore();
+  }
+
   void _drawPulse(Canvas c, _Pulse item) {
     final t = (_clock - item.born) / item.cue.duration;
     c.save();
     c.translate(item.at.dx, item.at.dy);
-    c.scale(item.facing, 1);
+    final scale = item.cue == _Cue.salute ? 1.0 : _scale;
+    c.scale(item.facing * scale, scale);
     switch (item.cue) {
       case _Cue.foot:
         _art.footstep(c, t);

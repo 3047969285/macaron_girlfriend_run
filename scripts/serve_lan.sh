@@ -15,6 +15,6 @@ if ! command -v flutter >/dev/null 2>&1; then
   export PATH="${FLUTTER_ROOT:-$HOME/development/flutter}/bin:$PATH"
 fi
 if [ "$build" -eq 1 ]; then
-  flutter build web --release --no-web-resources-cdn --no-wasm-dry-run
+  python3 -B scripts/build_web_release.py
 fi
 exec python3 scripts/serve_lan.py

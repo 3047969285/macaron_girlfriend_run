@@ -180,7 +180,9 @@ class HeartDance extends Component {
       return;
     }
     if (game.collected > _collected) {
-      _lights.pickup(p.position.toOffset(), p.facingRight);
+      if (!_aura.reduceMotion) {
+        _lights.pickup(p.position.toOffset(), p.facingRight);
+      }
       if (_lights.flightLeft > 0 && _found < 3) {
         _found = math.min(3, _found + game.collected - _collected);
         if (_found == 3) _lights.blossom();
@@ -212,7 +214,12 @@ class HeartDance extends Component {
   void render(Canvas canvas) {
     final p = game.player;
     if (p.dead) return;
-    _lights.paint(canvas, p.position.toOffset(), p.facingRight);
+    _lights.paint(
+      canvas,
+      p.position.toOffset(),
+      p.facingRight,
+      still: _aura.reduceMotion,
+    );
     _aura.paint(canvas, p.position.toOffset());
   }
 }

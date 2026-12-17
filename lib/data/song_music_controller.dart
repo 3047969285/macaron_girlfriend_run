@@ -41,8 +41,8 @@ class SongMusicController {
   int? get currentSong => _song;
   Duration? get currentPosition =>
       _loaded && !_paused && _desiredPlaying ? _position : null;
-  bool get needsRetry =>
-      _owner != null && _desiredPlaying && (!_loaded || _paused) && enabled();
+  bool get wantsPlayback => _owner != null && _desiredPlaying;
+  bool get needsRetry => wantsPlayback && (!_loaded || _paused) && enabled();
 
   Future<void> _enqueue(
     Future<void> Function() operation, {
@@ -141,6 +141,9 @@ class SongMusicController {
     _desiredPlaying = false;
     return _enqueue(_pauseAndSave);
   }
+
+  /// 关闭音乐只暂停声道并保存位置，是否允许恢复由关卡的暂停状态决定。
+  Future<void> silence() => _enqueue(_pauseAndSave);
 
   Future<void> _pauseAndSave() async {
     if (!_loaded || _paused) return;

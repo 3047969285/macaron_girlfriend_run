@@ -17,6 +17,8 @@ web.OfflineAudioContext graph() => web.OfflineAudioContext(1.toJS, 4096, hz);
 void main() {
   group('低延迟', _startup);
   group('加载与解码', _decoding);
+  test('伴奏独立于音效，缓冲超过四分之一秒后发声并跨小节循环，交接后淡出', _interlude);
+  test('主动静音会取消尚未发声的伴奏', _silence);
 }
 
 void _startup() {
@@ -97,4 +99,48 @@ void _decoding() {
       isTrue,
     );
   });
+}
+
+Future<InterludeCueBank> _makeMusic(web.OfflineAudioContext context) async {
+  final bank =
+      createOfflineCueBank(
+            context,
+            loadAsset: (_) async => throw StateError('offline'),
+          )
+          as InterludeCueBank;
+  bank.setVolumes(0, .65);
+  await bank.warm();
+  bank.startInterlude();
+  return bank;
+}
+
+Future<void> _interlude() async {
+  final context = web.OfflineAudioContext(1.toJS, 18 * hz, hz);
+  final bank = await _makeMusic(context);
+  final point = context.suspend(17).toDart;
+  final result = context.startRendering().toDart;
+  await point;
+  expect(bank.interludePlaying, isTrue);
+  bank.stopInterlude(fade: true);
+  await context.resume().toDart;
+  final samples = (await result).getChannelData(0).toDart;
+  expect(samples.take(hz ~/ 5).every((x) => x == 0), isTrue);
+  expect(samples.skip(hz ~/ 2).take(hz).any((x) => x.abs() > .02), isTrue);
+  expect(
+    samples.skip(hz * 16 + hz ~/ 2).take(hz ~/ 3).any((x) => x.abs() > .02),
+    isTrue,
+  );
+  expect(samples.skip(hz * 17 + hz ~/ 2).every((x) => x == 0), isTrue);
+  expect(bank.interludePlaying, isFalse);
+}
+
+Future<void> _silence() async {
+  final context = web.OfflineAudioContext(1.toJS, hz, hz);
+  final bank = await _makeMusic(context);
+  bank.setVolumes(.6, 0);
+  final samples = (await context.startRendering().toDart)
+      .getChannelData(0)
+      .toDart;
+  expect(samples.every((x) => x == 0), isTrue);
+  expect(bank.interludePlaying, isFalse);
 }

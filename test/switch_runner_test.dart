@@ -27,11 +27,14 @@ void main() {
   testWidgets('小屏可循环切换三位跑者，选角会保存', _select);
   testWidgets('设置里显示 loopy，切换后仍使用已有的角色存档', (t) async {
     await t.pumpWidget(const MaterialApp(home: SettingsPage()));
-    await t.scrollUntilVisible(find.text('loopy'), 200);
-    await t.tap(find.text('女友'));
+    // 网页设置还包括资源和刷新率。列表会预构建屏外选项，滚到按钮真正可点。
+    await t.scrollUntilVisible(find.text('女友').hitTestable(), 200);
+    await t.pumpAndSettle();
+    expect(find.text('loopy').hitTestable(), findsOneWidget);
+    await t.tap(find.text('女友').hitTestable());
     await t.pump();
     expect(SaveService.instance.playerRole, PlayerRole.girlfriend);
-    await t.tap(find.text('loopy'));
+    await t.tap(find.text('loopy').hitTestable());
     await t.pump();
     await SaveService.instance.init();
     expect(SaveService.instance.playerRole, PlayerRole.lumei);

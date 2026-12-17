@@ -44,26 +44,49 @@ class AudioService {
     () => unawaited(_music.onComplete()),
     () => _music.interrupted(),
     () => unawaited(_music.retry()),
+    onBuffering: (waiting) => _syncInterlude(fade: !waiting),
   );
   late final SongMusicController _music = SongMusicController(
     player: _browserSong ?? _AudioSongPlayer(_bgm, init),
     readPosition: SaveService.instance.songPosition,
     writePosition: SaveService.instance.setSongPosition,
-    enabled: () => musicOn,
+    enabled: () => !musicMuted,
   );
   final CueBank _effects;
   bool _effectsStarted = false;
   bool _ready = false;
   Future<void>? _initTask;
-  double? _appliedBgmVolume;
+  double? _nativeBgmVolume;
 
   bool get soundOn => SaveService.instance.soundEnabled;
   bool get musicOn => SaveService.instance.musicEnabled;
-  bool get musicNeedsTap =>
-      _browserSong?.starting == false &&
-      musicOn &&
-      !marchPlaying &&
-      _music.needsRetry;
+  bool get musicMuted => !musicOn || SaveService.instance.musicVolume <= 0;
+  bool get _wantsSong => !musicMuted && !marchPlaying && _music.wantsPlayback;
+  bool get musicBuffering => _browserSong?.buffering == true && _wantsSong;
+  bool get localMusicPlaying => _interlude?.interludePlaying == true;
+  bool get musicNeedsTap {
+    final player = _browserSong;
+    if (player == null || !_wantsSong) return false;
+    return (!player.starting && _music.needsRetry) ||
+        (player.buffering && _interlude?.contextReady == false);
+  }
+
+  InterludeCueBank? get _interlude => switch (_effects) {
+    final InterludeCueBank bank => bank,
+    _ => null,
+  };
+
+  void _syncInterlude({bool fade = false}) {
+    final bank = _interlude;
+    if (bank == null) return;
+    if (!musicBuffering) {
+      bank.stopInterlude(fade: fade);
+      return;
+    }
+    _warmEffects();
+    bank.startInterlude();
+  }
+
   bool get hapticOn => SaveService.instance.hapticEnabled;
 
   /// 初始化合成音频缓存与音效池
@@ -124,24 +147,50 @@ class AudioService {
   /// 按存档音量刷新播放器
   Future<void> applyVolumes() async {
     _syncEffectVolumes();
-    final bgmVolume = SaveService.instance.musicVolume;
-    if (_appliedBgmVolume != bgmVolume) {
-      final browser = _browserSong;
-      if (browser == null) {
-        await _bgm.setVolume(bgmVolume);
-      } else {
-        browser.setVolume(bgmVolume);
-      }
-      _appliedBgmVolume = bgmVolume;
+    final bgmVolume = musicOn ? SaveService.instance.musicVolume : 0.0;
+    final browser = _browserSong;
+    if (browser != null) {
+      // 浏览器可因媒体中断自行改变状态，每次显式恢复都重新同步 muted 和音量。
+      browser.setVolume(bgmVolume);
+    } else if (_nativeBgmVolume != bgmVolume) {
+      await _bgm.setVolume(bgmVolume);
+      _nativeBgmVolume = bgmVolume;
     }
+    _syncInterlude();
   }
 
   Object? _owner;
 
   /// 只在已确定进入关卡的原始手势里调用，随后由游戏页接管同一次播放。
   void prepareBgmFromGesture(int worldIndex) {
-    if (!musicOn || _browserSong == null) return;
+    if (musicMuted || _browserSong == null) return;
+    _warmEffects();
+    _effects.unlock();
     unawaited(_startSong(worldIndex, _defaultOwner, fromGesture: true));
+  }
+
+  /// 保留音量、关卡归属与进度，静音不清空正在玩的歌曲。
+  Future<void> muteMusic() async {
+    final save = SaveService.instance.setMusicEnabled(false);
+    _interruptSongStart();
+    await Future.wait([save, applyVolumes(), stopTheme(), _music.silence()]);
+  }
+
+  /// 仅供用户主动点击「开启音乐」调用，普通游戏操作不能更改静音偏好。
+  Future<void> enableMusicFromGesture() async {
+    final save = SaveService.instance;
+    final updates = [
+      if (!save.musicEnabled) save.setMusicEnabled(true),
+      if (save.musicVolume <= 0) save.setMusicVolume(.42),
+    ];
+    _warmEffects();
+    _effects.unlock();
+    // 首次 await 前恢复音量并派发播放，慢存储、弱网都不占用这次点击。
+    updates.add(applyVolumes());
+    if (_browserSong?.starting != true) {
+      unawaited(_music.retry(fromGesture: _browserSong != null));
+    }
+    await Future.wait(updates);
   }
 
   Future<void> startBgm({
@@ -171,7 +220,7 @@ class AudioService {
       unawaited(stopTheme());
     }
     _owner = nextOwner;
-    _browserSong?.setVolume(SaveService.instance.musicVolume);
+    _browserSong?.setVolume(musicOn ? SaveService.instance.musicVolume : 0);
     return _music.start(
       worldIndex,
       nextOwner,
@@ -205,6 +254,7 @@ class AudioService {
     _warmEffects();
     if (_effects.play(kind == 'gum' ? AudioCue.gum : AudioCue.march)) {
       _theme = kind;
+      _syncInterlude();
     }
   }
 
@@ -212,6 +262,7 @@ class AudioService {
     if (_theme == null || (kind != null && kind != _theme)) return;
     _theme = null;
     _effects.stopTheme();
+    _syncInterlude();
   }
 
   /// 收翼后由跑者自己说「恋语花散」，不抢道具主题或切换歌曲。
@@ -242,7 +293,9 @@ class AudioService {
   // 已起播的歌曲仍由控制器按顺序暂停和保存进度。
   void _interruptSongStart() {
     final browser = _browserSong;
-    if (browser != null && browser.starting) unawaited(browser.pause());
+    if (browser == null) return;
+    _interlude?.stopInterlude();
+    if (browser.starting || browser.buffering) unawaited(browser.pause());
   }
 
   Future<void> pauseBgm() {
@@ -265,7 +318,8 @@ class AudioService {
   Future<void> unlockAudio({bool force = false}) async {
     _warmEffects();
     _effects.unlock();
-    final retryMusic = musicNeedsTap;
+    _syncInterlude();
+    final retryMusic = musicNeedsTap && _browserSong?.starting != true;
     if (!force && !_unlockPending && !retryMusic) return;
     if (retryMusic) unawaited(_music.retry(fromGesture: true));
     _unlockPending = false;
