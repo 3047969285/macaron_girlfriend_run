@@ -5,6 +5,10 @@ import 'package:macaron_girlfriend_run/data/audio_cues.dart';
 
 CueBank createCueBank() => _NativeCues();
 
+// iOS 上 audioplayers 把字节写入无扩展名的缓存文件，AVPlayer 需要明确的格式。
+BytesSource _wavSource(AudioCue cue) =>
+    BytesSource(cue.synthesize!(), mimeType: 'audio/wav');
+
 /// 每种音效有自己的固定声道。连吃糖果不会挤掉下一次载具/强化的声音。
 class _NativeCues implements VoiceCueBank {
   final _voices = <AudioCue, List<_Voice>>{};
@@ -17,7 +21,7 @@ class _NativeCues implements VoiceCueBank {
     final jobs = <Future<void>>[];
     for (final cue in AudioCue.values) {
       final source = cue.asset == null
-          ? BytesSource(cue.synthesize!())
+          ? _wavSource(cue)
           : AssetSource(cue.asset!);
       final voices = _voices[cue] = [];
       for (var i = 0; i < cue.voices; i++) {
@@ -101,7 +105,7 @@ class _Voice {
         _offset = cue.offset;
       } catch (_) {
         if (cue.asset == null || cue.synthesize == null) rethrow;
-        await _player.setSource(BytesSource(cue.synthesize!()));
+        await _player.setSource(_wavSource(cue));
       }
       if (_offset != Duration.zero) await _player.seek(_offset);
       await _player.setVolume(_volume);

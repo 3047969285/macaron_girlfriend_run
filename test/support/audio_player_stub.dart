@@ -2,12 +2,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // 暂停会惰性初始化原生歌曲播放器，VM 测试没有对应的系统插件。
-void stubPlatformPlayer() {
+void stubPlatformPlayer({void Function(MethodCall call)? onCall}) {
   final host =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   const channel = 'xyz.luan/audioplayers';
   for (final route in [channel, '$channel.global', '$channel.global/events']) {
     host.setMockMethodCallHandler(MethodChannel(route), (call) async {
+      onCall?.call(call);
       if (call.method == 'create') {
         final id = call.arguments['playerId'];
         host.setMockMethodCallHandler(
