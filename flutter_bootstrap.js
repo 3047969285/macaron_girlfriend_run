@@ -42,9 +42,9 @@ _flutter.buildConfig = {"engineRevision":"deb287481e3ce9468f3434937ced4240a70539
 
 
 {
-  const ENTRY_REVISION = 'd3097786cc3245f4b080501970c6ffba13ca2680c2caa99b41e43d6adee6025f';
+  const ENTRY_REVISION = 'd108eaebfc4e47d7f3e7b9c8c3d3654ab34ab1799a32b3a5230e816c66f0d8d7';
   const STARTUP_FONTS = ["assets/FontManifest.json", "assets/fonts/MaterialIcons-Regular.otf", "assets/assets/fonts/LetterSerif.ttf", "assets/assets/fonts/NotoSansSC-Regular.ttf", "assets/assets/fonts/NotoSansSC-Bold.ttf", "assets/assets/fonts/Roboto-Regular.ttf", "assets/assets/fonts/NotoColorEmoji-Subset.ttf", "assets/packages/cupertino_icons/assets/CupertinoIcons.ttf"];
-  const DELIVERY_REVISION = '8cb2e88dd3a7d7259e4f49bd6c03b1429e8ef1a6150d8b2907503699fece4306';
+  const DELIVERY_REVISION = '0abc5cecf3c8a77a55d607813465154ee48f9578e4eae2d01d59938fb5ec63db';
   const BUILD_KEY = 'macaron.build';
   const WARM_KEY = 'macaron.warm';
   const sw = navigator.serviceWorker;
