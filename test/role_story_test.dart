@@ -57,7 +57,12 @@ void _decisions() {
         final story = RunStory(world, fork, role: role, recognized: true);
         _read(story);
         final card = _read(story).last;
-        expect(card.portrait!.who, Partner.of(role));
+        expect(
+          card.portrait?.who,
+          (world == 0 && fork == 0) || (world == 5 && fork < 8)
+              ? null
+              : Partner.of(role),
+        );
         for (final branch in [false, true]) {
           final path = card.choice!.pick(branch);
           expect(replies.add(path.answer), isTrue, reason: path.answer);
@@ -140,8 +145,10 @@ void _chapters() {
       final first = _read(RunStory(w, 0, role: role, recognized: true));
       expect(first.take(3).map((card) => card.text), chapter.pages);
       for (final page in chapter.pages) {
-        expect(page.runes.length, inInclusiveRange(35, 58), reason: page);
-        expect(written.add(page), isTrue, reason: page);
+        expect(page.runes.length, inInclusiveRange(12, 55), reason: page);
+        if (w > 0 || page == chapter.pages.last) {
+          expect(written.add(page), isTrue, reason: page);
+        }
       }
       final last = RunStory(
         w,
@@ -153,9 +160,13 @@ void _chapters() {
       final letter = last.take(won: true, caught: false)!.cards;
       final reply = letter.where((c) => c.speaker == '你的回信');
       expect(reply.map((c) => c.text).join(), chapter.reply);
-      expect(chapter.reply.runes.length, inInclusiveRange(60, 88));
+      expect(chapter.replyPages, hasLength(2));
+      for (final page in chapter.replyPages) {
+        expect(page.runes.length, inInclusiveRange(8, 55), reason: page);
+      }
       expect(written.add(chapter.reply), isTrue, reason: chapter.reply);
     }
   }
-  expect(written, hasLength(72));
+  // 取照片的前两幕相同。从主角的第三页起，三段感情各有下文。
+  expect(written, hasLength(66));
 }

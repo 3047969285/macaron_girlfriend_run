@@ -5,6 +5,7 @@ import 'package:macaron_girlfriend_run/data/level_names.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
+import 'package:macaron_girlfriend_run/theme/keepsake.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 import 'package:macaron_girlfriend_run/ui/game_viewport.dart';
 import 'package:macaron_girlfriend_run/ui/letter_story.dart';
@@ -52,9 +53,9 @@ class LevelPostcard extends StatelessWidget {
               width: width,
               height: height,
               child: Material(
-                color: const Color(0xfffff8f3),
+                color: Keepsake.page,
                 elevation: 0,
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(14),
                 clipBehavior: Clip.antiAlias,
                 child: Row(
                   children: [
@@ -143,17 +144,12 @@ class LevelPostcard extends StatelessWidget {
   List<Widget> _letterLines(bool compact, {required bool onPhoto}) {
     final style = TextStyle(
       fontFamily: 'LetterSerif',
-      fontFamilyFallback: const [
-        MacaronColors.fontFamily,
-        ...MacaronColors.fontFallback,
-      ],
+      fontFamilyFallback: const [MacaronColors.fontFamily, ...MacaronColors.fontFallback],
       color: onPhoto ? const Color(0xfffffaef) : MacaronColors.cocoa,
       fontWeight: FontWeight.w800,
       fontSize: compact ? 13 : 16,
       height: 1.35,
-      shadows: onPhoto
-          ? const [Shadow(blurRadius: 5, color: Color(0xff29152a))]
-          : null,
+      shadows: onPhoto ? const [Shadow(blurRadius: 5, color: Color(0xff29152a))] : null,
     );
     return [
       if (_ending case final text?) Text(text, style: style),
@@ -188,10 +184,7 @@ class LevelPostcard extends StatelessWidget {
   Widget _summary(BuildContext context, bool compact, bool narrow) {
     final gap = compact ? 6.0 : 12.0;
     return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: compact ? 14 : 22,
-        vertical: compact ? 10 : 18,
-      ),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 22, vertical: compact ? 10 : 18),
       child: Column(
         children: [
           Expanded(
@@ -217,10 +210,7 @@ class LevelPostcard extends StatelessWidget {
                     Text(
                       starTips,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xff705666),
-                      ),
+                      style: const TextStyle(fontSize: 11, color: Color(0xff705666)),
                     ),
                   ],
                 ],
@@ -248,10 +238,7 @@ class LevelPostcard extends StatelessWidget {
           fit: BoxFit.scaleDown,
           child: Text(
             title,
-            style: TextStyle(
-              fontSize: compact ? 19 : 24,
-              fontWeight: FontWeight.w900,
-            ),
+            style: TextStyle(fontSize: compact ? 19 : 24, fontWeight: FontWeight.w900),
           ),
         ),
       ),
@@ -266,17 +253,10 @@ class LevelPostcard extends StatelessWidget {
                 for (int i = 0; i < 3; i++)
                   Icon(
                     Icons.star_rounded,
-                    color: i < result.stars
-                        ? const Color(0xfff7ad37)
-                        : const Color(0xffe9dad3),
+                    color: i < result.stars ? const Color(0xfff7ad37) : const Color(0xffe9dad3),
                     size: (compact ? 30 : 38) + (i == 1 ? 6.0 : 0.0),
                     shadows: i < result.stars
-                        ? const [
-                            Shadow(
-                              color: Color(0xffb25a24),
-                              offset: Offset(0, 1.6),
-                            ),
-                          ]
+                        ? const [Shadow(color: Color(0xffb25a24), offset: Offset(0, 1.6))]
                         : null,
                   ),
               ],
@@ -297,9 +277,7 @@ class LevelPostcard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 9),
       decoration: const BoxDecoration(
-        border: Border.symmetric(
-          horizontal: BorderSide(color: Color(0xffecdcd7)),
-        ),
+        border: Border.symmetric(horizontal: BorderSide(color: Color(0xffecdcd7))),
       ),
       child: Row(
         children: [
@@ -309,13 +287,7 @@ class LevelPostcard extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: Column(
                   children: [
-                    Text(
-                      label,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xff775769),
-                      ),
-                    ),
+                    Text(label, style: const TextStyle(fontSize: 11, color: Color(0xff775769))),
                     Text(
                       value,
                       style: const TextStyle(
@@ -339,13 +311,9 @@ class LevelPostcard extends StatelessWidget {
       child: FilledButton(
         style: FilledButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 8),
-          backgroundColor: action.primary
-              ? MacaronColors.rose
-              : const Color(0xfff2e5e5),
+          backgroundColor: action.primary ? Keepsake.ink : const Color(0xffebe9e1),
           foregroundColor: action.primary ? Colors.white : MacaronColors.cocoa,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
         ),
         onPressed: () => action.onPressed(context),
         child: FittedBox(

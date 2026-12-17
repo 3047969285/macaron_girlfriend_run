@@ -54,7 +54,7 @@ class _NativeCues implements VoiceCueBank {
         stopTheme();
         _theme = voice;
       }
-      if (cue.spoken) {
+      if (cue.isFinale) {
         stopVoice();
         _spoken = voice;
       }

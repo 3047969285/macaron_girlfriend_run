@@ -39,6 +39,7 @@ class HeartDance extends Component {
   late final _pose = _DancePose(game.player);
   late final _lights = PetalLights(game.songTheme.light);
   int _collected = 0;
+  bool _spoke = false;
   int _found = 0;
   int _beat = 0;
   double _age = 0;
@@ -134,6 +135,7 @@ class HeartDance extends Component {
 
   void _advancePower(double dt) {
     final old = power.stage;
+    final previousAge = power.age;
     // 刚落地就到读信点，先让回忆打开。回到跑道再播放收翼的独白。
     if (old == LoveStage.landing && storyDue?.call() == true) return;
     power.update(
@@ -143,6 +145,12 @@ class HeartDance extends Component {
     );
     _aura.update(dt);
     final stage = power.stage;
+    // 用模拟时间跨过盛放瞬间来结算。暂停、重绘、轻柔模式都不会重复命中。
+    if (stage == LoveStage.longing &&
+        previousAge < LovePower.bloomTime &&
+        power.age >= LovePower.bloomTime) {
+      game.clearVisibleEnemiesForLove();
+    }
     _pose.gliding = power.steeringFlight && power.age > .24;
     if (stage == LoveStage.dance) {
       _pose.celebrate(power.age / game.role.danceLength, dt);
@@ -150,6 +158,7 @@ class HeartDance extends Component {
       _pose.active = false;
     }
     if (stage == old) return;
+    if (old == LoveStage.longing) game.dismissFlightGuest();
     final audio = AudioService.instance;
     if (stage == LoveStage.dance) {
       unawaited(
@@ -162,7 +171,8 @@ class HeartDance extends Component {
     } else if (stage == LoveStage.airborne) {
       unawaited(audio.powerUp());
     } else if (stage == LoveStage.longing) {
-      audio.longing(game.role);
+      game.greetFirstFlight(LovePower.bloomTime);
+      if (audio.longing(game.role, reprise: _spoke)) _spoke = true;
     }
   }
 

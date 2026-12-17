@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:macaron_girlfriend_run/game/render/love_effects.dart';
 import 'package:macaron_girlfriend_run/game/render/story_relic.dart';
+import 'package:macaron_girlfriend_run/ui/anniversary_print.dart';
 import 'package:macaron_girlfriend_run/ui/neighbor_art.dart';
 import 'package:macaron_girlfriend_run/ui/reunion_photo.dart';
 import 'package:macaron_girlfriend_run/ui/run_card.dart';
@@ -16,20 +17,23 @@ class MemoryArt extends StatelessWidget {
     required this.card,
     required this.index,
     required this.onInspect,
-    required this.small,
   });
 
   final MemorySequence sequence;
   final RunCard card;
   final int index;
   final VoidCallback onInspect;
-  final bool small;
 
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
     final world = sequence.world;
     final illustration = card.illustration;
+    if (world == 0 && sequence.level == 0 && sequence.kind == MemoryKind.encounter) {
+      final photo = AnniversaryPrint(page: index);
+      final inspect = card.inspect;
+      return inspect == null ? photo : _target(photo, inspect);
+    }
     final finalLetter = sequence.kind == MemoryKind.letter && world == 5;
     if (finalLetter && illustration != null) {
       return ReunionPhoto(page: illustration);
@@ -39,8 +43,7 @@ class MemoryArt extends StatelessWidget {
         tween: Tween(begin: still ? 1 : 0, end: 1),
         duration: const Duration(milliseconds: 620),
         curve: Curves.easeOutCubic,
-        builder: (_, t, _) =>
-            StoryVignette(world: world, page: illustration, progress: t),
+        builder: (_, t, _) => StoryVignette(world: world, page: illustration, progress: t),
       );
     }
     if (sequence.kind == MemoryKind.neighbor) {
@@ -55,25 +58,13 @@ class MemoryArt extends StatelessWidget {
         tween: Tween(begin: still ? .54 : 0, end: still ? .54 : 1),
         duration: Duration(milliseconds: action != null ? 1300 : 2900),
         builder: (_, t, _) => CustomPaint(
-          painter: shutter != null
-              ? ShutterPainter(shutter, t)
-              : _Light(relic, fx, t, card),
+          painter: shutter != null ? ShutterPainter(shutter, t) : _Light(relic, fx, t, card),
           size: Size.infinite,
         ),
       ),
     );
     if (action == null) return IgnorePointer(child: art);
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520, maxHeight: 530),
-        child: Column(
-          children: [
-            Expanded(child: _target(art, action)),
-            _tag(action),
-          ],
-        ),
-      ),
-    );
+    return _target(art, action);
   }
 
   Widget _target(Widget art, String action) => Semantics(
@@ -87,32 +78,6 @@ class MemoryArt extends StatelessWidget {
         onHorizontalDragEnd: (event) => onInspect(),
         behavior: HitTestBehavior.opaque,
         child: art,
-      ),
-    ),
-  );
-
-  Widget _tag(String label) => TextButton.icon(
-    onPressed: onInspect,
-    icon: Icon(
-      Icons.touch_app_outlined,
-      size: small ? 16 : 22,
-      color: const Color(0xffffd291),
-    ),
-    style: TextButton.styleFrom(
-      foregroundColor: Colors.white,
-      backgroundColor: const Color(0xeb281c2b),
-      shape: RoundedRectangleBorder(
-        side: const BorderSide(color: Color(0xffe8c28f)),
-        borderRadius: BorderRadius.circular(32),
-      ),
-      minimumSize: Size(48, small ? 38 : 52),
-      padding: EdgeInsets.symmetric(horizontal: small ? 10 : 24),
-    ),
-    label: FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Text(
-        label,
-        style: TextStyle(fontSize: small ? 13 : 18, letterSpacing: 1.4),
       ),
     ),
   );
@@ -134,8 +99,7 @@ class _Light extends CustomPainter {
     canvas.scale(scale);
     final waiting = card.inspect != null;
     if (waiting) {
-      _orbit(canvas);
-      relic.paint(canvas, width: 335, seconds: time, reveal: time * .68);
+      relic.paint(canvas, width: 292, seconds: time, reveal: time * .68);
     } else if (card.speaker == '你' || card.speaker == '纸鸟捎来的话') {
       fx.reunion(canvas, Offset.zero, time * .76);
     } else if (card.speaker == '我') {
@@ -144,27 +108,6 @@ class _Light extends CustomPainter {
       _glints(canvas);
     }
     canvas.restore();
-  }
-
-  void _orbit(Canvas c) {
-    final rim = Paint()
-      ..style = PaintingStyle.stroke
-      ..color = const Color(0x99fff0be)
-      ..strokeWidth = 1;
-    c.drawCircle(Offset.zero, 143, rim);
-    rim
-      ..strokeWidth = 2.4
-      ..color = const Color(0xfff8d38c);
-    for (final side in [0, math.pi]) {
-      c.drawArc(
-        Rect.fromCircle(center: Offset.zero, radius: 150),
-        side + time * .52,
-        1.27,
-        false,
-        rim,
-      );
-    }
-    _glints(c);
   }
 
   void _glints(Canvas canvas) {

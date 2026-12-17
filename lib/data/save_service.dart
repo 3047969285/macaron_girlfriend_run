@@ -43,6 +43,7 @@ class SaveService {
   static const _keyRole = 'player_role_v2';
   static const _keySound = 'sound_on';
   static const _keyMusic = 'music_on';
+  static const _keyLoveVoice = 'love_voice_on';
   static const _keyEffects = 'run_effects';
   static const _keyHaptic = 'haptic_on';
   String get _keyTutorial => _progress('tutorial_done');
@@ -187,6 +188,12 @@ class SaveService {
 
   Future<void> setRunEffects(RunEffects mode) async {
     await _prefs?.setString(_keyEffects, mode.name);
+  }
+
+  bool get loveVoiceEnabled => _prefs?.getBool(_keyLoveVoice) ?? true;
+
+  Future<void> setLoveVoiceEnabled(bool enabled) async {
+    await _prefs?.setBool(_keyLoveVoice, enabled);
   }
 
   bool get musicEnabled => _prefs?.getBool(_keyMusic) ?? true;
@@ -404,6 +411,34 @@ class SaveService {
     }
   }
 
+  String _readKey(PlayerRole role) => _progress('story.read.v1.${role.name}');
+
+  // 每关一位，只记最近读完的那条路线。旧档、坏档都当作第一次见到。
+  String _readPaths(PlayerRole role) {
+    final saved = _prefs?.get(_readKey(role));
+    return saved is String && saved.length <= SongProfile.storyLevels ? saved : '';
+  }
+
+  int? lastReadPath(int global, PlayerRole role) {
+    final text = _readPaths(role);
+    if (global < 0 || global >= text.length) return null;
+    return int.tryParse(text[global]);
+  }
+
+  Future<void> rememberReadPath(int global, PlayerRole role, int path) async {
+    if (global < 0 || global >= SongProfile.storyLevels || path < 0 || path > 8) {
+      return;
+    }
+    final text = _readPaths(role);
+    final next = text.padRight(global + 1, '-').replaceRange(global, global + 1, '$path');
+    if (next == text) return;
+    try {
+      await _prefs?.setString(_readKey(role), next);
+    } catch (_) {
+      // 浏览器存储受限时，仍然可以领取奖励并解锁下一关。
+    }
+  }
+
   /// 全局关卡号从零开始。空位表示旧存档或还没做过选择。
   bool? storyChoice(int global, {PlayerRole? role}) {
     final text = _paths(role ?? playerRole);
@@ -492,6 +527,7 @@ class SaveService {
     for (final role in PlayerRole.values) {
       await _prefs?.remove(_choices(role));
       await _prefs?.remove(_face(role));
+      await _prefs?.remove(_readKey(role));
     }
     await _prefs?.remove(_keySnapshots);
     for (var w = 0; w < GameConstants.worldCount; w++) {

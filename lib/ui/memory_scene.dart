@@ -24,8 +24,7 @@ class MemoryScene extends StatefulWidget {
   State<MemoryScene> createState() => _MemorySceneState();
 }
 
-class _MemorySceneState extends State<MemoryScene>
-    with SingleTickerProviderStateMixin {
+class _MemorySceneState extends State<MemoryScene> with SingleTickerProviderStateMixin {
   final _focus = FocusNode();
   late final _turn = AnimationController(
     vsync: this,
@@ -70,9 +69,7 @@ class _MemorySceneState extends State<MemoryScene>
 
   // 每张必须实际出现。屏蔽上一个动作的连击、长按和松键，不设自动翻页。
   void _reveal() {
-    _turn.duration = Duration(
-      milliseconds: (380 + _current.text.runes.length * 11).clamp(540, 990),
-    );
+    _turn.duration = Duration(milliseconds: _current.inspect != null ? 430 : 340);
     _turn.forward(from: 0);
   }
 
@@ -93,13 +90,7 @@ class _MemorySceneState extends State<MemoryScene>
       if (fork != null && branch != null) {
         _branch = branch;
         final face = _current.portrait;
-        _pages.add(
-          RunCard(
-            face?.speaker ?? '你',
-            fork.pick(branch).answer,
-            portrait: face,
-          ),
-        );
+        _pages.add(RunCard(face?.speaker ?? '回音', fork.pick(branch).answer, portrait: face));
       }
       _page++;
       _reveal();
@@ -121,8 +112,7 @@ class _MemorySceneState extends State<MemoryScene>
   void _readKey(LogicalKeyboardKey key, bool primary) {
     if (key == LogicalKeyboardKey.digit1 || key == LogicalKeyboardKey.numpad1) {
       _advance(branch: false);
-    } else if (key == LogicalKeyboardKey.digit2 ||
-        key == LogicalKeyboardKey.numpad2) {
+    } else if (key == LogicalKeyboardKey.digit2 || key == LogicalKeyboardKey.numpad2) {
       _advance(branch: true);
     } else if (key == LogicalKeyboardKey.keyE) {
       _advance(inspect: true);
@@ -144,7 +134,7 @@ class _MemorySceneState extends State<MemoryScene>
       focusNode: _focus,
       onKeyEvent: _key,
       child: Material(
-        color: const Color(0xff261926),
+        color: const Color(0xff18272e),
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -172,17 +162,14 @@ class _MemorySceneState extends State<MemoryScene>
   );
 
   Widget _exitPrompt() => ColoredBox(
-    color: const Color(0xee201322),
+    color: const Color(0xec18272e),
     child: SafeArea(
       child: Center(
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                '现在离开，本关不会通关。',
-                style: TextStyle(color: Colors.white, fontSize: 17),
-              ),
+              const Text('现在离开，本关不会通关。', style: TextStyle(color: Colors.white, fontSize: 17)),
               const SizedBox(height: 14),
               Wrap(
                 alignment: WrapAlignment.center,
@@ -190,10 +177,7 @@ class _MemorySceneState extends State<MemoryScene>
                 children: [
                   TextButton(
                     onPressed: widget.onExit,
-                    child: const Text(
-                      '离开本关',
-                      style: TextStyle(color: Colors.white),
-                    ),
+                    child: const Text('离开本关', style: TextStyle(color: Colors.white)),
                   ),
                   FilledButton(
                     onPressed: () => setState(() => _leaving = false),

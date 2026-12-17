@@ -23,6 +23,7 @@ import 'package:macaron_girlfriend_run/game/entities/canyon_mirror_gate.dart';
 import 'package:macaron_girlfriend_run/data/white_spiral_course.dart';
 import 'package:macaron_girlfriend_run/game/render/white_spiral_art.dart';
 import 'package:macaron_girlfriend_run/game/entities/petal_bridge_bud.dart';
+import 'package:macaron_girlfriend_run/game/entities/petal_step.dart';
 import 'package:macaron_girlfriend_run/data/silent_tunnel.dart';
 import 'package:macaron_girlfriend_run/data/question_storm.dart';
 import 'package:macaron_girlfriend_run/data/paired_mirror_bridge.dart';
@@ -153,6 +154,10 @@ class LevelResult {
   final bool bossCleared;
 }
 
+enum BossShortcut { arena, flag }
+
+enum _BossHit { stomp, projectile, blossom }
+
 /// 马卡龙平台跳跃主游戏
 class MacaronGame extends FlameGame with VisualFramePacing {
   MacaronGame({
@@ -199,6 +204,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   final List<TerrainTile> terrain = [];
   final List<MacaronCoin> coins = [];
   final List<SoftEnemy> enemies = [];
+  final List<PetalStep> _petalSteps = [];
+  bool _bloomRelay = false;
+  SoftEnemy? _firstFlightGuest;
+  bool _welcomedFirstFlight = false;
   final List<EnemyCandyShot> _enemyShots = [];
   final List<StickyCandyPatch> _enemyTraps = [];
   final List<CandyShockwave> _enemyShockwaves = [];
@@ -253,6 +262,8 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   WhiteHoopRide? _hoopRide;
   GoalFlag? goal;
   MacaronBoss? boss;
+  bool _touchedLockedFlag = false;
+  Vector2? _arenaRetry;
   late FxLayer fx;
   AmbientSparkles? ambient;
 
@@ -1836,9 +1847,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       AudioService.instance.stomp();
       if (killed) {
         fx.stompKill(enemy.position.clone());
-        enemy.removeWithFade();
-        enemies.remove(enemy);
-        _registerEnemyDefeat(enemy);
+        _defeatEnemy(enemy);
       } else {
         score += 50;
         fx.enemyCandyPop(enemy.position.clone());
@@ -1847,8 +1856,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     final currentBoss = boss;
     if (currentBoss != null &&
         !currentBoss.dead &&
-        (currentBoss.position.x - player.position.x).abs() < 96) {
-      currentBoss.stompHit();
+        (currentBoss.x - player.x).abs() < 96 &&
+        (currentBoss.y - player.y).abs() <= 72) {
+      final enraged = currentBoss.stompHit();
+      _registerBossDamage(currentBoss, becameEnraged: enraged);
       hit = true;
     }
     if (hit) {
@@ -4054,12 +4065,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     if (target != null) {
       final victim = target;
       fx.eyeBeam(eye, Vector2(victim.position.x, victim.position.y - 14));
-      while (!victim.dead) {
-        victim.takeStomp();
-      }
-      victim.removeWithFade();
-      enemies.remove(victim);
-      _registerEnemyDefeat(victim);
+      _defeatEnemy(victim);
       fx.stompKill(victim.position.clone());
     } else if (currentBoss != null) {
       fx.eyeBeam(
@@ -4071,7 +4077,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         _registerBossDamage(
           currentBoss,
           becameEnraged: !wasEnraged && currentBoss.enraged,
-          byProjectile: true,
+          hit: _BossHit.projectile,
         );
       }
     }
@@ -4206,6 +4212,153 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     }
   }
 
+  /// 旧街的第一只飞鸟从画面右侧飞入。按镜头宽度计算航程，松开摇杆和
+  /// 继续向前跑都能目睹花散，原有地面教学与两条岔路均不增加碰撞。
+  void greetFirstFlight(double bloomTime) {
+    if (_welcomedFirstFlight || worldIndex != 0 || levelIndex != 0 ||
+        !levelReady || !camera.isMounted || player.dead || bloomTime <= 0 ||
+        player.x > 37 * GameConstants.tileSize) {
+      return;
+    }
+    final view = camera.visibleWorldRect;
+    if (!view.isFinite || view.isEmpty) return;
+    final from = view.right + 42;
+    final flight = view.width * .3 + 42;
+    final bird = SoftEnemy(
+      position: Vector2(from, player.y - view.height * .18),
+      kind: EnemyKind.swooper,
+      worldIndex: worldIndex,
+      levelIndex: levelIndex,
+      leftBound: view.left,
+      rightBound: from,
+      difficulty: level.difficulty,
+      speed: flight / bloomTime,
+      canSwoopAt: (_) => false,
+    )..dir = -1;
+    _welcomedFirstFlight = true;
+    _firstFlightGuest = bird;
+    enemies.add(bird);
+    world.add(bird);
+  }
+
+  /// 中途落水或移动到镜头外不计击杀，不把教学飞鸟留给下次复活。
+  void dismissFlightGuest() {
+    final bird = _firstFlightGuest;
+    _firstFlightGuest = null;
+    if (bird != null && enemies.remove(bird)) bird.removeFromParent();
+  }
+
+  /// 恋语花散只命中这一刻镜头里的怪物。保留场地机关和镜头外的敌人。
+  int clearVisibleEnemiesForLove() {
+    if (!levelReady || !camera.isMounted || userPaused || _finished ||
+        player.dead || player.reachedGoal) {
+      return 0;
+    }
+    final view = camera.visibleWorldRect;
+    if (view.isEmpty || !view.isFinite) return 0;
+    final before = kills;
+    for (final enemy in List<SoftEnemy>.of(enemies)) {
+      if (enemy.dead || !_inBloom(view, enemy)) continue;
+      _defeatEnemy(enemy, blossom: true);
+    }
+    final rival = boss;
+    if (rival != null && !rival.dead && _inBloom(view, rival)) {
+      while (!rival.dead) {
+        final enraged = rival.stompHit();
+        _registerBossDamage(rival, becameEnraged: enraged, hit: _BossHit.blossom);
+      }
+    }
+    if (kills != before) _notifyHud();
+    return kills - before;
+  }
+
+  // 走实际镜头的世界坐标，不能用带预加载余量的 simActive。
+  // 大图外沿比碰撞盒宽，脚底已出画而翅膀仍在画面中时也要命中。
+  bool _inBloom(Rect view, PositionComponent actor) {
+    if (view.overlaps(actor.toAbsoluteRect())) return true;
+    if (!GuardianArt.ready) return false;
+    final art = switch (actor) {
+      SoftEnemy e => GuardianArt.enemyBounds(e.kind, e.size.toSize(), e.isTelegraphing),
+      MacaronBoss b => GuardianArt.guardianSize * GuardianArt.guardianScale(b.isTelegraphing),
+      _ => Size.zero,
+    };
+    return view.overlaps(
+      Rect.fromLTWH(actor.x - art.width / 2, actor.y - art.height, art.width, art.height),
+    );
+  }
+
+  /// 屋檐可以绕到首领背后。越出战场后给出回程，只有碰过锁旗才有返程。
+  BossShortcut? get bossShortcut {
+    final rival = boss;
+    final flag = goal;
+    if (!levelReady || rival == null || flag == null || _finished ||
+        userPaused || player.dead) {
+      return null;
+    }
+    const tile = GameConstants.tileSize;
+    if (player.y > (level.height - 1) * tile) return null;
+    if (!rival.dead && player.x > rival.rightBound + 6 * tile) {
+      return BossShortcut.arena;
+    }
+    if (rival.dead && _touchedLockedFlag && player.x < flag.x - 5 * tile) {
+      return BossShortcut.flag;
+    }
+    return null;
+  }
+
+  String? get bossCue {
+    final rival = boss;
+    if (!levelReady || rival == null || rival.dead || player.dead) return null;
+    const tile = GameConstants.tileSize;
+    if (player.x < 8 * tile) return '从上面踩，别正面撞';
+    if (player.x < rival.leftBound - 12 * tile || bossShortcut != null) {
+      return null;
+    }
+    if (player.x > rival.rightBound + tile) {
+      return '向左回头踩，还差 ${rival.hp} 次';
+    }
+    if (worldIndex == 0 && player.visuallyGrounded &&
+        player.y <= (level.height - 6) * tile + 4) {
+      return '从屋檐右边落下，回头踩';
+    }
+    if (rival.canReceiveProjectile && weaponVisible) return '面向首领，按住射击';
+    if (rival.isSlamming) return '躲开重砸，落地后再踩';
+    return '踩首领头顶，还差 ${rival.hp} 次';
+  }
+
+  /// 两处都落在跑道上。回首领时保留远端检查点，打完后仍可从那里复活。
+  bool takeBossShortcut(BossShortcut destination) {
+    if (bossShortcut != destination) return false;
+    const tile = GameConstants.tileSize;
+    final landing = switch (destination) {
+      BossShortcut.arena => boss!.leftBound - 5 * tile,
+      BossShortcut.flag => goal!.x - 2 * tile,
+    };
+    clearInput();
+    _clearVehicleDrive();
+    _skillDashTimer = 0;
+    _pounding = _airHopUsed = _springBoost = false;
+    player
+      ..position.setValues(landing, (level.height - 2) * tile)
+      ..velocity.setZero()
+      ..onGround = true
+      ..jumpBufferTimer = 0
+      ..facingRight = true
+      ..pounding = false
+      ..skillDashing = false
+      ..vehicleBoosting = false;
+    if (destination == BossShortcut.arena) {
+      _arenaRetry = player.position.clone();
+    } else {
+      _touchedLockedFlag = false;
+    }
+    _snapCamera();
+    fx.powerUp(player.position.clone());
+    AudioService.instance.checkpoint();
+    _notifyHud();
+    return true;
+  }
+
   void _resolveBoss() {
     final b = boss;
     if (b == null || b.dead) {
@@ -4231,24 +4384,19 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   void _registerBossDamage(
     MacaronBoss boss, {
     required bool becameEnraged,
-    bool byProjectile = false,
+    _BossHit hit = _BossHit.stomp,
   }) {
     score += GameConstants.enemyScore;
-    _triggerShake(
-      byProjectile
-          ? 0.8
-          : boss.enraged
-          ? 1.8
-          : 1.4,
-    );
-    if (byProjectile) {
+    if (hit == _BossHit.projectile) {
+      _triggerShake(0.8);
       fx.enemyCandyPop(boss.position.clone());
-    } else {
+    } else if (hit == _BossHit.stomp) {
+      _triggerShake(boss.enraged ? 1.8 : 1.4);
       AudioService.instance.stomp();
       fx.stompKill(boss.position.clone());
     }
     if (becameEnraged) {
-      fx.powerUp(boss.position.clone());
+      if (hit != _BossHit.blossom) fx.powerUp(boss.position.clone());
       score += 200;
       gunTimer = math.max(
         gunTimer,
@@ -4294,9 +4442,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         if (enemy.dead || !swept.overlaps(_enemyHitbox(enemy))) continue;
         final killed = enemy.takeStomp();
         if (killed) {
-          enemy.removeWithFade();
-          enemies.remove(enemy);
-          _registerEnemyDefeat(enemy);
+          _defeatEnemy(enemy);
           fx.stompKill(enemy.position.clone());
         }
       }
@@ -4317,10 +4463,66 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     }
   }
 
+  bool _relayEnemy(SoftEnemy enemy) {
+    if (enemy.kind != EnemyKind.walker) return false;
+    const tile = GameConstants.tileSize;
+    final col = (enemy.x / tile).floor();
+    final height = level.height - 2 - enemy.y / tile;
+    if (worldIndex == 1 && levelIndex == 3) {
+      return col == WhiteSaddleCourse.hangingFoal && height == 4;
+    }
+    return worldIndex == 2 && levelIndex == 9 &&
+        NamelessTower.steps.any((step) => step.col == col && step.rise == height);
+  }
+
+  String? get blossomStepHint {
+    if (!_bloomRelay || player.dead || !player.visuallyGrounded) return null;
+    const tile = GameConstants.tileSize;
+    final col = (player.x / tile).floor();
+    if (worldIndex == 1 && col >= WhiteSaddleCourse.bridgeLeft.start &&
+        col < WhiteSaddleCourse.bridgeLeft.end &&
+        player.y < (level.height - 6) * tile) {
+      return _petalSteps.isEmpty ? '沿下面的石滩走' : '踩花瓣，接着跳过断桥';
+    }
+    if (worldIndex == 2 && player.facingRight && col >= 14 && col <= 31) {
+      if (_petalSteps.isNotEmpty) return '踩花瓣接力上高塔，也能走下方';
+      if (!enemies.any(_relayEnemy)) return '沿石阶下方走';
+    }
+    return null;
+  }
+
+  bool _landingOn(Rect box, double previous, Rect target) =>
+      box.bottom > previous && previous <= target.top + 12;
+
+  void _stompBounce() {
+    if (player.velocity.y > 0) {
+      player.velocity.y = GameConstants.jumpVelocity * 0.55;
+    }
+    _triggerShake(1);
+    AudioService.instance.stomp();
+  }
+
+  void _catchPetalStep(Rect box, double previous) {
+    if (player.dead || player.ducking || planeTimer > 0 || player.velocity.y <= 0) {
+      return;
+    }
+    for (final step in _petalSteps) {
+      if (!box.overlaps(step.hitbox) || !_landingOn(box, previous, step.hitbox)) {
+        continue;
+      }
+      _petalSteps.remove(step);
+      step.removeFromParent();
+      _stompBounce();
+      fx.jumpDust(step.position.clone(), tint: const Color(0xffff98b4));
+      return;
+    }
+  }
+
   void _resolveEnemies({required double previousPlayerBottom}) {
     final box = _playerHitbox();
+    if (_petalSteps.isNotEmpty) _catchPetalStep(box, previousPlayerBottom);
     for (final enemy in List<SoftEnemy>.from(enemies)) {
-      if (enemy.dead) {
+      if (enemy.dead || identical(enemy, _firstFlightGuest)) {
         continue;
       }
       final e = _enemyHitbox(enemy);
@@ -4332,9 +4534,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         AudioService.instance.stomp();
         if (killed) {
           fx.stompKill(enemy.position.clone());
-          enemy.removeWithFade();
-          enemies.remove(enemy);
-          _registerEnemyDefeat(enemy);
+          _defeatEnemy(enemy);
         } else {
           score += 50;
           fx.enemyCandyPop(enemy.position.clone());
@@ -4342,12 +4542,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         continue;
       }
       if (planeTimer > 0) {
-        while (!enemy.dead) {
-          enemy.takeStomp();
-        }
-        enemy.removeWithFade();
-        enemies.remove(enemy);
-        _registerEnemyDefeat(enemy);
+        _defeatEnemy(enemy);
         AudioService.instance.stomp();
         fx.stompKill(enemy.position.clone());
         continue;
@@ -4355,48 +4550,19 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       if (vehicleTimer > 0 &&
           (player.onGround || player.coyoteTimer > 0) &&
           player.velocity.x.abs() > 80) {
-        final crush =
-            vehicleBoosting ||
-            (enemy.kind != EnemyKind.bruiser && enemy.kind != EnemyKind.shell);
-        if (crush) {
-          while (!enemy.dead) {
-            enemy.takeStomp();
-          }
-          enemy.removeWithFade();
-          enemies.remove(enemy);
-          _registerEnemyDefeat(enemy);
-          AudioService.instance.stomp();
-          fx.stompKill(enemy.position.clone());
-        } else {
-          enemy.takeStomp();
-          score += 50;
-          fx.enemyCandyPop(enemy.position.clone());
-          player.velocity.x = player.facingRight ? -220 : 220;
-          player.velocity.y = GameConstants.jumpVelocity * 0.45;
-          player.invincibleTimer = math.max(player.invincibleTimer, 0.28);
-          AudioService.instance.stomp();
-        }
+        _ramEnemy(enemy);
         continue;
       }
       if (player.ducking && enemy.kind == EnemyKind.walker) {
         continue;
       }
       // Ground resolution may clamp a fast landing below the enemy's top.
-      final landedOnEnemy =
-          box.bottom > previousPlayerBottom &&
-          previousPlayerBottom <= e.top + 12;
-      if (landedOnEnemy) {
+      if (_landingOn(box, previousPlayerBottom, e)) {
         final killed = enemy.takeStomp();
-        if (player.velocity.y > 0) {
-          player.velocity.y = GameConstants.jumpVelocity * 0.55;
-        }
-        _triggerShake(1);
-        AudioService.instance.stomp();
+        _stompBounce();
         fx.stompKill(enemy.position.clone());
         if (killed) {
-          enemy.removeWithFade();
-          enemies.remove(enemy);
-          _registerEnemyDefeat(enemy);
+          _defeatEnemy(enemy);
         } else {
           score += 50;
         }
@@ -4406,7 +4572,37 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     }
   }
 
-  void _registerEnemyDefeat(SoftEnemy enemy) {
+  void _ramEnemy(SoftEnemy enemy) {
+    final crush =
+        vehicleBoosting ||
+        (enemy.kind != EnemyKind.bruiser && enemy.kind != EnemyKind.shell);
+    if (crush) {
+      _defeatEnemy(enemy);
+      AudioService.instance.stomp();
+      fx.stompKill(enemy.position.clone());
+    } else {
+      enemy.takeStomp();
+      score += 50;
+      fx.enemyCandyPop(enemy.position.clone());
+      player.velocity.x = player.facingRight ? -220 : 220;
+      player.velocity.y = GameConstants.jumpVelocity * 0.45;
+      player.invincibleTimer = math.max(player.invincibleTimer, 0.28);
+      AudioService.instance.stomp();
+    }
+  }
+
+  void _defeatEnemy(SoftEnemy enemy, {bool blossom = false}) {
+    if (!enemies.remove(enemy)) return;
+    if (blossom && _relayEnemy(enemy)) {
+      final step = PetalStep(_enemyHitbox(enemy));
+      _bloomRelay = true;
+      _petalSteps.add(step);
+      world.add(step);
+    }
+    while (!enemy.dead) {
+      enemy.takeStomp();
+    }
+    enemy.removeWithFade(blossom: blossom);
     final previousCombo = comboCount;
     comboCount = _comboTimer > 0
         ? math.min(comboCount + 1, GameConstants.maxEnemyCombo).toInt()
@@ -4416,6 +4612,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     final baseScore =
         GameConstants.enemyScore * (enemy.kind == EnemyKind.bruiser ? 2 : 1);
     kills++;
+    score += baseScore + comboBonus;
+    // 保留连击和分数。大招统一发声，避免同时响起多次击杀提示。
+    if (blossom) return;
     if (comboCount == 1) {
       AudioService.instance.killSting();
     } else if (comboCount == 2 || comboCount == 4) {
@@ -4426,7 +4625,6 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         const Color(0xffff598a),
       );
     }
-    score += baseScore + comboBonus;
     if (comboCount > 1 && comboCount > previousCombo) {
       fx.heroCallout('连击 x$comboCount +$comboBonus', enemy.position);
     }
@@ -4500,55 +4698,57 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         fx.enemyCandyPop(shot.position.clone());
         continue;
       }
-      final currentBoss = boss;
-      if (currentBoss != null &&
-          !currentBoss.dead &&
-          hitbox.overlaps(_bossHitbox(currentBoss))) {
-        final wasEnraged = currentBoss.enraged;
-        shot.consume();
-        if (currentBoss.tryProjectileHit()) {
-          _registerBossDamage(
-            currentBoss,
-            becameEnraged: !wasEnraged && currentBoss.enraged,
-            byProjectile: true,
-          );
-        } else {
-          fx.enemyCandyPop(shot.position.clone());
-        }
-        continue;
-      }
-      for (final enemy in List<SoftEnemy>.from(enemies)) {
-        if (enemy.dead) {
-          continue;
-        }
-        final enemyBox = _enemyHitbox(enemy);
-        if (!hitbox.overlaps(enemyBox)) {
-          continue;
-        }
-        if (enemy.isGuarding) {
-          shot.consume();
-          fx.enemyCandyPop(shot.position.clone());
-          break;
-        }
-        if (shot.fromPlant && _plantPeaGlances(enemy)) {
-          continue;
-        }
-        final killed = enemy.takeStomp();
-        shot.consume();
-        if (killed) {
-          enemy.removeWithFade();
-          enemies.remove(enemy);
-          _registerEnemyDefeat(enemy);
-          fx.stompKill(enemy.position.clone());
-        } else {
-          score += 50;
-          fx.enemyCandyPop(enemy.position.clone());
-        }
-        AudioService.instance.stomp();
-        break;
-      }
+      _hitShotTarget(shot, hitbox);
     }
     _playerShots.removeWhere((shot) => shot.spent);
+  }
+
+  void _hitShotTarget(PlayerCandyShot shot, Rect hitbox) {
+    final currentBoss = boss;
+    if (currentBoss != null &&
+        !currentBoss.dead &&
+        hitbox.overlaps(_bossHitbox(currentBoss))) {
+      final wasEnraged = currentBoss.enraged;
+      shot.consume();
+      if (currentBoss.tryProjectileHit()) {
+        _registerBossDamage(
+          currentBoss,
+          becameEnraged: !wasEnraged && currentBoss.enraged,
+          hit: _BossHit.projectile,
+        );
+      } else {
+        fx.enemyCandyPop(shot.position.clone());
+      }
+      return;
+    }
+    for (final enemy in List<SoftEnemy>.from(enemies)) {
+      if (enemy.dead) {
+        continue;
+      }
+      final enemyBox = _enemyHitbox(enemy);
+      if (!hitbox.overlaps(enemyBox)) {
+        continue;
+      }
+      if (enemy.isGuarding) {
+        shot.consume();
+        fx.enemyCandyPop(shot.position.clone());
+        break;
+      }
+      if (shot.fromPlant && _plantPeaGlances(enemy)) {
+        continue;
+      }
+      final killed = enemy.takeStomp();
+      shot.consume();
+      if (killed) {
+        _defeatEnemy(enemy);
+        fx.stompKill(enemy.position.clone());
+      } else {
+        score += 50;
+        fx.enemyCandyPop(enemy.position.clone());
+      }
+      AudioService.instance.stomp();
+      break;
+    }
   }
 
   void _resolveEnemyShots() {
@@ -4705,7 +4905,8 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     for (final crate in _stormCrates) {
       crate.reset();
     }
-    player.reviveAt(spawnPoint.clone());
+    final retry = boss?.dead == false ? _arenaRetry : null;
+    player.reviveAt((retry ?? spawnPoint).clone());
     // 仅超时死亡才续时，防止摔坑刷时间
     if (_deathFromTimeout) {
       timeLeft = 28;
@@ -4715,37 +4916,39 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   }
 
   void _resolveGoal() {
-    if (goal == null || _finished) {
-      return;
-    }
-    if (boss != null && !boss!.dead) {
+    final flag = goal;
+    if (flag == null || _finished || player.dead ||
+        (flag.x - player.x).abs() > flag.width + player.width) {
       return;
     }
     final box = _playerHitbox();
     final g = Rect.fromCenter(
-      center: Offset(goal!.position.x, goal!.position.y - goal!.size.y / 2),
-      width: goal!.size.x,
-      height: goal!.size.y,
+      center: Offset(flag.x, flag.y - flag.height / 2),
+      width: flag.width,
+      height: flag.height,
     );
-    if (box.overlaps(g)) {
-      _finished = true;
-      player.reachedGoal = true;
-      fx.winConfetti(goal!.position.clone());
-      final timeBonus = (timeLeft.floor() * GameConstants.timeBonusPerSecond);
-      score += GameConstants.clearBonus + timeBonus;
-      AudioService.instance.win();
-      onWin?.call(
-        LevelResult(
-          cleared: true,
-          score: score,
-          coins: collected,
-          stars: starRating(),
-          kills: kills,
-          timeLeft: timeLeft.floor(),
-          bossCleared: boss != null,
-        ),
-      );
+    if (!box.overlaps(g)) return;
+    if (boss?.dead == false) {
+      _touchedLockedFlag = true;
+      return;
     }
+    _finished = true;
+    player.reachedGoal = true;
+    fx.winConfetti(flag.position.clone());
+    final timeBonus = (timeLeft.floor() * GameConstants.timeBonusPerSecond);
+    score += GameConstants.clearBonus + timeBonus;
+    AudioService.instance.win();
+    onWin?.call(
+      LevelResult(
+        cleared: true,
+        score: score,
+        coins: collected,
+        stars: starRating(),
+        kills: kills,
+        timeLeft: timeLeft.floor(),
+        bossCleared: boss != null,
+      ),
+    );
   }
 
   void _triggerShake([double mag = 1]) {

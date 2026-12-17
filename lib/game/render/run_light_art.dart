@@ -203,18 +203,4 @@ class RunLightArt {
       );
     }
   }
-
-  void salutes(Canvas c, Rect view, double seconds) {
-    final size = math.min(view.width * .15, view.height * .22);
-    for (var i = 0; i < 4; i++) {
-      final t = (seconds - .22 - i * .4) / 1.09;
-      if (t <= 0 || t >= 1) continue;
-      final x = i.isEven ? .145 : .855;
-      final y = i < 2 ? .32 : .56;
-      c.save();
-      c.translate(view.left + view.width * x, view.top + view.height * y);
-      firework(c, t, i < 2 ? size * .85 : size);
-      c.restore();
-    }
-  }
 }

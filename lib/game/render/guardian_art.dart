@@ -134,7 +134,7 @@ abstract final class GuardianArt {
 
   // 小怪原来的身体宽度只有 42～52 个世界单位。按脚底等比铺图，
   // 大体型仍保留轮廓差异，蓄力时收身，为实体单独绘制的预警牌留出空间。
-  static Size _enemyBounds(EnemyKind kind, Size body, bool alert) {
+  static Size enemyBounds(EnemyKind kind, Size body, bool alert) {
     final bounds = switch (kind) {
       EnemyKind.bruiser => const Size(84, 76),
       EnemyKind.shell => const Size(78, 70),
@@ -161,7 +161,7 @@ abstract final class GuardianArt {
         ? _cells[kind.index]
         : _scenes[scene.index * EnemyKind.values.length + kind.index];
     canvas.save();
-    final bounds = _enemyBounds(kind, size, alert);
+    final bounds = enemyBounds(kind, size, alert);
     final stride = math.sin(distance * .17);
     if (kind == EnemyKind.roller) {
       // 收身时只移动轴心，转角始终按巡逻半径计算，避免蓄力时跳帧。
@@ -195,6 +195,9 @@ abstract final class GuardianArt {
     canvas.restore();
   }
 
+  static const guardianSize = Size(92, 78);
+  static double guardianScale(bool warning) => warning ? 1.03 : 1.25;
+
   static void guardian(
     Canvas canvas,
     SongWorldTheme theme, {
@@ -204,7 +207,7 @@ abstract final class GuardianArt {
     required bool warning,
   }) {
     canvas.save();
-    canvas.scale(warning ? 1.03 : 1.25);
+    canvas.scale(guardianScale(warning));
     final pulse = math.sin(clock);
     final tint = enraged ? const Color(0xffff6144) : theme.light;
     canvas.drawOval(
@@ -232,7 +235,7 @@ abstract final class GuardianArt {
       canvas,
       _bosses.image!,
       _cells[8 + theme.index],
-      const Size(92, 78),
+      guardianSize,
       flash: flash,
     );
     canvas.restore();

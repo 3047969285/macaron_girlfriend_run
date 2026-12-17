@@ -534,8 +534,8 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
       _landing * 0.12 +
       (_warningTimer > 0 ? 0.09 : 0);
 
-  void removeWithFade() {
-    if (dead) parent?.add(EnemyDeathVisual(this));
+  void removeWithFade({bool blossom = false}) {
+    if (dead) parent?.add(EnemyDeathVisual(this, blossom: blossom));
     removeFromParent();
   }
 
@@ -1891,9 +1891,9 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   }
 }
 
-/// 怪物发射的糖豆，碰到地形或玩家后消失
+/// 保留最后一帧供击败动效使用。恋语花散由同一段演出接手消散音画。
 class EnemyDeathVisual extends PositionComponent {
-  EnemyDeathVisual(this.enemy)
+  EnemyDeathVisual(this.enemy, {this.blossom = false})
     : super(
         position: enemy.position.clone(),
         size: enemy.size.clone(),
@@ -1901,6 +1901,7 @@ class EnemyDeathVisual extends PositionComponent {
         priority: 40,
       );
   final SoftEnemy enemy;
+  final bool blossom;
   static const duration = 0.28;
   double age = 0;
   double get progress => (age / duration).clamp(0.0, 1.0);

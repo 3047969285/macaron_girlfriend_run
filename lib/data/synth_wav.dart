@@ -309,6 +309,17 @@ class SynthWav {
   static Uint8List postcardNote(double pitch) =>
       build(_bell(pitch, 0.36, vol: 0.23, decay: 8));
 
+  /// 两声问答，尾音在花瓣落下时散开。与相册里的五声音阶相通。
+  static Uint8List blossom() => build(
+    mix([
+      _bell(392, 1.34, vol: .115, decay: 3.6),
+      _at(.21, _bell(587.33, 1.28, vol: .08, decay: 3.7)),
+      _at(.55, _bell(659.25, 1.38, vol: .072, decay: 3.2)),
+      _at(.9, _bell(440, 1.55, vol: .083, decay: 3.1)),
+      _at(1.38, _bell(784, 1.15, vol: .039, decay: 4.1)),
+    ]),
+  );
+
   /// 通关：柔和的上行大三和弦，尾音长一点。
   static Uint8List win() {
     final notes = [

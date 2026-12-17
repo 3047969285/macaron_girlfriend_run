@@ -8,6 +8,18 @@ import 'package:macaron_girlfriend_run/game/render/heart_dance.dart';
 import 'package:macaron_girlfriend_run/game/render/love_power.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+class _BloomRun extends MacaronGame {
+  _BloomRun(PlayerRole runner) : super(worldIndex: 0, levelIndex: 0, role: runner);
+
+  int blooms = 0;
+
+  @override
+  int clearVisibleEnemiesForLove() {
+    blooms++;
+    return super.clearVisibleEnemiesForLove();
+  }
+}
+
 void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({
@@ -23,11 +35,11 @@ void main() {
 }
 
 Future<void> _run(WidgetTester tester, PlayerRole role) async {
-  final g = MacaronGame(worldIndex: 0, levelIndex: 0, role: role);
+  final g = _BloomRun(role);
   await tester.pumpWidget(GameWidget(game: g));
   await tester.pump(const Duration(milliseconds: 110));
   g.pauseEngine();
-  final dance = HeartDance(g);
+  final dance = HeartDance(g)..reduceMotion = role == PlayerRole.girlfriend;
   g.world.add(dance);
   for (var i = 0; i < 20; i++) {
     g.update(1 / 60);
@@ -60,6 +72,27 @@ Future<void> _run(WidgetTester tester, PlayerRole role) async {
   expect(g.planeTimer, 0);
   expect(g.player.visuallyGrounded, isTrue);
   expect(g.player.dead, isFalse);
+  _expectOneBloom(g, dance);
   await tester.pumpWidget(const SizedBox.shrink());
   dance.prompt.dispose();
+}
+
+void _expectOneBloom(_BloomRun game, HeartDance dance) {
+  final step = 1 / [30, 60, 120][game.role.index];
+  final power = dance.power;
+  while (power.age + step < LovePower.bloomTime && power.stage == LoveStage.longing) {
+    game.update(step);
+  }
+  expect(power.stage, LoveStage.longing);
+  expect(game.blooms, 0);
+  game.userPaused = true;
+  game.update(.4);
+  expect(game.blooms, 0);
+  game.userPaused = false;
+  game.update(step);
+  expect(game.blooms, 1);
+  for (var i = 0; i < 180; i++) {
+    game.update(step);
+  }
+  expect(game.blooms, 1);
 }

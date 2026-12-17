@@ -218,19 +218,21 @@ class RunLights extends Component {
     _sky.paint(canvas, view, _clock, lit ? 1 : _energy);
     if (finale.active) {
       finale.paintBackdrop(canvas, view);
-      _art.salutes(canvas, view, finale.power.age);
+      return;
     }
     final bounds = view.inflate(196);
     for (final item in _pulses) {
+      if (lit && item.cue == _Cue.salute) continue;
       if (_clock > item.born && bounds.contains(item.at)) {
         _drawPulse(canvas, item);
       }
     }
+    if (lit) return;
     final speed = (p.velocity.x.abs() / GameConstants.runSpeed).clamp(0.0, 1.0);
     canvas.save();
     canvas.translate(p.x, p.y + p.visualLift);
     canvas.scale(p.facingRight ? _scale : -_scale, _scale);
-    if (!lit && !p.ducking && !finale.active) {
+    if (!p.ducking) {
       _art.satellites(canvas, _clock, speed, .75 + .25 * _energy);
     }
     if (speed > .78 || p.skillDashing || p.vehicleBoosting) {

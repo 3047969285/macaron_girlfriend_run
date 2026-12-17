@@ -11,7 +11,6 @@ import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/ui/memory_scene.dart';
 import 'package:macaron_girlfriend_run/ui/memory_choice.dart';
 import 'package:macaron_girlfriend_run/ui/partner.dart';
-import 'package:macaron_girlfriend_run/ui/partner_paths.dart';
 import 'package:macaron_girlfriend_run/ui/play_page.dart';
 import 'package:macaron_girlfriend_run/ui/side_story.dart';
 import 'package:macaron_girlfriend_run/ui/story_chapter.dart';
@@ -131,21 +130,26 @@ Future<void> _intro(WidgetTester t) async {
   await t.pump(const Duration(seconds: 12));
   expect((game.player.x, game.player.y, game.timeLeft), frozen);
   final first = await readMemories(t);
-  expect(first.take(3), _first[0].pages);
+  expect(first, _first[0].pages);
   expect(game.userPaused, isFalse);
   await _reach(t, .05);
   await _reach(t, .4);
   expect(find.byType(MemoryScene), findsNothing);
   await _reach(t, .73);
   final next = await readMemories(t, other: true);
+  expect(next.first, contains('歌单'));
   final path = MemoryChoice.at(0, 0)!.second;
-  expect(next.take(3), SideStory.onRoad(0, 0).map((c) => c.text));
-  expect(next.last, path.answer);
+  expect(next, [
+    SideStory.onRoad(0, 0).single.text,
+    MemoryChoice.at(0, 0)!.prompt,
+    path.answer,
+  ]);
   expect(_save.storyChoice(0), isNull);
   _win();
   await _awards(t);
   expect(_save.storyChoice(0), isTrue);
   expect(_save.starsOf(0), 2);
+  expect(_save.lastReadPath(0, PlayerRole.lumei), 0);
   expect(find.text('回看故事卡'), findsNothing);
   await _tap(t, '下一关');
   await _settle(t);
@@ -158,7 +162,7 @@ Future<void> _intro(WidgetTester t) async {
 
 Future<void> _arrival(WidgetTester t, PlayerRole role) async {
   final alternate = role == PlayerRole.boyfriend;
-  final level = alternate ? 3 : 2;
+  final level = alternate ? 6 : 5;
   final partner = Partner.of(role);
   await _save.setPlayerRole(role);
   await _save.unlockThrough(level);
@@ -169,7 +173,7 @@ Future<void> _arrival(WidgetTester t, PlayerRole role) async {
   expect(_game.role, role);
   await _reach(t, .52);
   final read = await readMemories(t);
-  expect(read, contains(PartnerPaths.scene(0, level, alternate)!.$2));
+  expect(read, hasLength(5));
   expect(read.any((text) => text.contains(partner.nickname)), isTrue);
   expect(_save.hasSeenFace(role), isFalse);
   _win();
@@ -208,6 +212,7 @@ Future<void> _exit(WidgetTester t) async {
   expect(_save.starsOf(0), 0);
   expect(_save.unlockedGlobalIndex, 0);
   expect(_save.storyChoice(0), isNull);
+  expect(_save.lastReadPath(0, PlayerRole.lumei), isNull);
   await _close(t);
 }
 
@@ -252,7 +257,7 @@ Future<void> _shutter(WidgetTester t, bool other) async {
   expect(find.text('按下快门'), findsOneWidget);
   expect(_save.starsOf(65), 0);
   final end = await readMemories(t);
-  expect(end[1], contains('纸鸟按下快门'));
+  expect(end[1], contains('歪了一点，没重拍'));
   expect(end.last, contains('笑得一模一样'));
   await _awards(t);
   expect(_save.starsOf(65), 2);

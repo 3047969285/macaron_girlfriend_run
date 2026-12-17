@@ -7,12 +7,7 @@ import 'package:macaron_girlfriend_run/ui/partner.dart';
 
 /// 人物不占对白的滚动区域，横屏刘海和底部手势条只约束按钮。
 class PartnerArt extends StatelessWidget {
-  const PartnerArt({
-    super.key,
-    required this.frame,
-    required this.world,
-    required this.turn,
-  });
+  const PartnerArt({super.key, required this.frame, required this.world, required this.turn});
   final PartnerFrame frame;
   final int world;
   final Animation<double> turn;
@@ -32,11 +27,7 @@ class PartnerArt extends StatelessWidget {
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: RadialGradient(
-                  colors: [
-                    Color(0x8ffff2c1),
-                    Color(0x40ffb494),
-                    Colors.transparent,
-                  ],
+                  colors: [Color(0x8ffff2c1), Color(0x40ffb494), Colors.transparent],
                   radius: .58,
                 ),
               ),
@@ -70,10 +61,7 @@ class PartnerArt extends StatelessWidget {
                     Expanded(
                       child: FractionalTranslation(
                         translation: const Offset(.037, 0),
-                        child: _image(
-                          LumeiArt.asset,
-                          align: Alignment.centerRight,
-                        ),
+                        child: _image(LumeiArt.asset, align: Alignment.centerRight),
                       ),
                     ),
                   Expanded(
@@ -94,9 +82,7 @@ class PartnerArt extends StatelessWidget {
                       child: Icon(
                         Icons.favorite_rounded,
                         color: Color(0xffff94ac),
-                        shadows: [
-                          Shadow(blurRadius: 9, color: Color(0xffffecd3)),
-                        ],
+                        shadows: [Shadow(blurRadius: 9, color: Color(0xffffecd3))],
                       ),
                     ),
                   ),
@@ -118,12 +104,7 @@ class PartnerArt extends StatelessWidget {
         child: ShaderMask(
           blendMode: BlendMode.dstIn,
           shaderCallback: (bounds) => const LinearGradient(
-            colors: [
-              Colors.transparent,
-              Colors.white,
-              Colors.white,
-              Colors.transparent,
-            ],
+            colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
             stops: [0, .09, .91, 1],
           ).createShader(bounds),
           child: ShaderMask(
@@ -131,12 +112,7 @@ class PartnerArt extends StatelessWidget {
             shaderCallback: (bounds) => const LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [
-                Colors.transparent,
-                Colors.white,
-                Colors.white,
-                Colors.transparent,
-              ],
+              colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
               stops: [0, .05, .65, .98],
             ).createShader(bounds),
             child: _partner(still, Alignment.bottomCenter),
@@ -173,21 +149,18 @@ class PartnerArt extends StatelessWidget {
     );
   }
 
-  Image _image(
-    String asset, {
-    required Alignment align,
-    ImageFrameBuilder? frameBuilder,
-  }) => Image.asset(
-    asset,
-    frameBuilder: frameBuilder,
-    fit: BoxFit.contain,
-    alignment: align,
-    filterQuality: FilterQuality.high,
-    excludeFromSemantics: true,
-    errorBuilder: (_, _, _) => const Center(
-      child: Icon(Icons.favorite_rounded, color: Color(0xffffb7c5), size: 52),
-    ),
-  );
+  Image _image(String asset, {required Alignment align, ImageFrameBuilder? frameBuilder}) =>
+      Image.asset(
+        asset,
+        frameBuilder: frameBuilder,
+        fit: BoxFit.contain,
+        alignment: align,
+        filterQuality: FilterQuality.high,
+        excludeFromSemantics: true,
+        errorBuilder: (_, _, _) => const Center(
+          child: Icon(Icons.favorite_rounded, color: Color(0xffffb7c5), size: 52),
+        ),
+      );
 }
 
 class _Ground extends CustomPainter {
@@ -217,9 +190,7 @@ class _Ground extends CustomPainter {
 }
 
 class _Reunion extends CustomPainter {
-  _Reunion(int world, this.turn)
-    : fx = LoveEffects(world),
-      super(repaint: turn);
+  _Reunion(int world, this.turn) : fx = LoveEffects(world), super(repaint: turn);
   final Animation<double> turn;
   final LoveEffects fx;
 
@@ -273,24 +244,18 @@ class _UnveilTargetState extends State<UnveilTarget> {
           fit: BoxFit.scaleDown,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: const Color(0xf3382034),
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: const Color(0xffffd9a6)),
-              boxShadow: const [
-                BoxShadow(blurRadius: 22, color: Color(0x80ffbb7b)),
-              ],
+              color: const Color(0xe91c2d34),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.white38),
             ),
             child: Padding(
-              padding: EdgeInsets.symmetric(
-                vertical: widget.small ? 8 : 13,
-                horizontal: 20,
-              ),
+              padding: EdgeInsets.symmetric(vertical: widget.small ? 8 : 13, horizontal: 20),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Icon(
                     Icons.keyboard_double_arrow_down_rounded,
-                    color: Color(0xffffde9e),
+                    color: Color(0xffffc6bd),
                   ),
                   const SizedBox(width: 8),
                   Text(

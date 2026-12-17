@@ -99,7 +99,7 @@ Future<void> _choice(WidgetTester t) async {
   final answered = <bool?>[];
   await _show(t, const Size(568, 260), seq, answered.add);
   await _turn(t);
-  for (var i = 0; i < 3; i++) {
+  for (var i = 0; i < seq.cards.length - 1; i++) {
     await t.sendKeyEvent(LogicalKeyboardKey.space);
     await _turn(t);
   }

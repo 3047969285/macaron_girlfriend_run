@@ -22,7 +22,7 @@ void main() {
     testWidgets('第一关实际跑跳接住合照，出现回话再接上主线 $hz Hz', (tester) => _jump(tester, hz));
   }
   testWidgets('扣时和加时不改变故事卡的阅读时长', _timer);
-  testWidgets('走过合照不跳跃也能看到歌单，跳过收信不影响跑动', _walk);
+  testWidgets('走过合照不跳跃也能发现黄伞，跳过收信不影响跑动', _walk);
   testWidgets('全主线从出生点向右跑，普通跳能接到首件信物', _everyStage);
 }
 
@@ -197,7 +197,8 @@ Future<void> _walk(WidgetTester t) async {
   expect(trail.caught, isFalse);
   final seen = await readMemories(t);
   expect(seen, isNot(contains(StoryEcho.forStage(0, 0))));
-  expect(seen[1], contains('歌单'));
+  expect(seen, hasLength(3));
+  expect(seen[1], contains('一小截黄伞'));
   expect(game.userPaused, isFalse);
   await _close(t);
 }

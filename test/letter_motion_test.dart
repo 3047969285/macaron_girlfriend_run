@@ -23,9 +23,15 @@ void main() {
   }
   testWidgets('普通跳与二段展翼区分，冷却不重复，传送、死亡不留旧轨迹', _leap);
   testWidgets('击败时只在原地绽一次花，连续击败数有上限', _blooms);
+  for (final gentle in [false, true]) {
+    testWidgets('清屏每个位置各出一朵花，不叠加撞击烟花，轻柔模式 $gentle', (t) => _cleared(t, gentle));
+  }
 }
 
-Future<LetterMotion> _start(WidgetTester t) async {
+Future<LetterMotion> _start(
+  WidgetTester t, {
+  void Function(Offset)? impact,
+}) async {
   final game = MacaronGame(
     worldIndex: 0,
     levelIndex: 0,
@@ -35,7 +41,7 @@ Future<LetterMotion> _start(WidgetTester t) async {
   await t.pump(const Duration(milliseconds: 100));
   expect(game.levelReady, isTrue);
   game.pauseEngine();
-  final motion = LetterMotion(game);
+  final motion = LetterMotion(game, onImpact: impact);
   game.world.add(motion);
   for (var i = 0; i < 15; i++) {
     game.update(1 / 60);
@@ -123,6 +129,38 @@ Future<void> _blooms(WidgetTester t) async {
   expect(motion.blooms, 3);
   _advance(game, .65);
   expect(motion.blooms, 0);
+}
+
+Future<void> _cleared(WidgetTester t, bool gentle) async {
+  var impacts = 0;
+  final motion = await _start(t, impact: (_) => impacts++);
+  motion.reduceMotion = gentle;
+  final game = motion.game;
+  final enemy = game.enemies.first;
+  final points = List.generate(5, (i) => Offset(192.0 * i + 160, 290));
+  for (final at in points) {
+    final hit = EnemyDeathVisual(enemy, blossom: true);
+    hit.position.setValues(at.dx, at.dy + hit.height * .5);
+    game.world.add(hit);
+  }
+  _advance(game, .15);
+  expect(impacts, 0);
+  expect(motion.blooms, 0);
+  for (final at in points) {
+    expect(await t.runAsync(() => _pixels(motion, at)), greaterThan(120));
+  }
+  final first = await t.runAsync(() => _pixels(motion, points.first));
+  game.userPaused = true;
+  _advance(game, .8);
+  expect(await t.runAsync(() => _pixels(motion, points.first)), first);
+  game.userPaused = false;
+  _advance(game, .25);
+  final next = await t.runAsync(() => _pixels(motion, points.first));
+  expect(next, gentle ? equals(first) : isNot(equals(first)));
+  _advance(game, .4);
+  for (final at in points) {
+    expect(await t.runAsync(() => _pixels(motion, at)), 0);
+  }
 }
 
 Future<int> _pixels(LetterMotion motion, Offset point) async {

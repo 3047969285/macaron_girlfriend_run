@@ -1,10 +1,8 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
-import 'package:macaron_girlfriend_run/game/player/lumei_art.dart';
-import 'package:macaron_girlfriend_run/game/render/boyfriend_art.dart';
+import 'package:macaron_girlfriend_run/ui/runner_portrait.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 import 'package:macaron_girlfriend_run/ui/download_settings.dart'
@@ -32,19 +30,9 @@ class _SplashPageState extends State<SplashPage> {
       Future<void> warm(ImageProvider image) =>
           precacheImage(image, context, onError: (_, _) {});
       await Future.wait([
-        warm(
-          playLandscape(_target.$1, _target.$2, View.of(context).physicalSize),
-        ),
-        if (SaveService.instance.playerRole == PlayerRole.lumei)
-          warm(const AssetImage(LumeiArt.asset)),
-        if (SaveService.instance.playerRole == PlayerRole.boyfriend)
-          warm(const AssetImage(BoyfriendArt.portrait)),
-        if (SaveService.instance.playerRole == PlayerRole.girlfriend)
-          warm(const AssetImage('assets/character/hero.webp')),
-      ]).timeout(
-        const Duration(milliseconds: kIsWeb ? 420 : 1500),
-        onTimeout: () => [],
-      );
+        warm(playLandscape(_target.$1, _target.$2, View.of(context).physicalSize)),
+        warm(AssetImage(SaveService.instance.playerRole.portraitAsset)),
+      ]).timeout(const Duration(milliseconds: kIsWeb ? 420 : 1500), onTimeout: () => []);
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
@@ -69,10 +57,7 @@ class _SplashPageState extends State<SplashPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CustomPaint(
-              size: const Size.square(64),
-              painter: MacaronMark(theme),
-            ),
+            CustomPaint(size: const Size.square(64), painter: MacaronMark(theme)),
             const SizedBox(height: 12),
             const Text(
               '马卡龙跑酷',

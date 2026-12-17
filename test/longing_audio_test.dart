@@ -79,6 +79,22 @@ void main() {
     expect(bank.stops, 2);
   });
 
+  test('同局再次收翼与关闭独白仅有琴声，重开仍保留偏好', () async {
+    final save = SaveService.instance;
+    const runner = PlayerRole.lumei;
+    expect(audio.longing(runner), isTrue);
+    expect(audio.longing(runner, reprise: true), isFalse);
+    await save.setLoveVoiceEnabled(false);
+    await save.init();
+    expect(audio.longing(runner), isFalse);
+    expect(bank.played, [AudioCue.lumeiVoice, AudioCue.blossom, AudioCue.blossom]);
+    expect(AudioCue.blossom.isFinale, isTrue);
+    await save.setSoundEnabled(false);
+    audio.previewFinale(runner);
+    expect(bank.played, hasLength(3));
+    expect(save.musicEnabled, isTrue);
+  });
+
   test('角色独白都随包分发，PCM 有效、内容不同且保留余量', _checkClips);
 }
 

@@ -40,6 +40,9 @@ extension RunStyle on PlayerRole {
 class LovePower {
   LovePower(this.game);
 
+  /// 从收翼台词开始计时，第四个字、花瓣散开和清屏在同一拍触发。
+  static const bloomTime = 1.35;
+
   final MacaronGame game;
   LoveStage stage = LoveStage.running;
   double age = 0;

@@ -1,13 +1,16 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:macaron_girlfriend_run/data/enemy_kind.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
+import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/data/suyan_heart_garden.dart';
 import 'package:macaron_girlfriend_run/game/entities/entities.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/game/player/girlfriend_player.dart';
+import 'package:macaron_girlfriend_run/game/render/heart_dance.dart';
+import 'package:macaron_girlfriend_run/game/render/love_power.dart';
 
 import 'support/boss_touch.dart';
 
@@ -293,6 +296,24 @@ Future<void> _travel(
 
 class _Fingers extends BossTouch {
   _Fingers(super.tester, super.hz);
+
+  Future<void> returnToArena() async {
+    final before = (game.lives, game.score, game.collected, game.timeLeft);
+    await tester.tap(find.textContaining('返回首领').hitTestable());
+    await tester.pump();
+    expect(game.bossShortcut, isNull);
+    expect(game.player.x, lessThan(game.boss!.leftBound));
+    expect(game.rightPressed, isFalse);
+    expect(game.jumpHeld, isFalse);
+    expect((game.lives, game.score, game.collected, game.timeLeft), before);
+    await action?.up();
+    await wheel.up();
+    action = null;
+    held = null;
+    speed = null;
+    wheel = await tester.startGesture(origin);
+  }
+
   Future<void> airHop() async {
     await action?.up();
     action = null;
@@ -307,6 +328,13 @@ class _Fingers extends BossTouch {
 }
 
 void main() {
+  for (final blossom in [false, true]) {
+    testWidgets(
+      '素颜之心越过首领后可回战，${blossom ? '恋语花散' : '跳踩'}击败后回旗',
+      (tester) => _recover(tester, blossom),
+    );
+  }
+  testWidgets('回场正面撞首领只扣一命，复活后能再战，未到过终点不能抄近路', _retry);
   for (final (hz, size) in [
     (30, const Size(844, 390)),
     (60, const Size(390, 844)),
@@ -329,6 +357,11 @@ void main() {
           } else {
             if (high) await _climbFlowerbed(input);
             await _battle(input, high);
+            expect(input.game.bossShortcut, isNull);
+            await _travel(
+              input,
+              isCleared: () => input.game.player.reachedGoal,
+            );
           }
           expect(input.game.lives, lives);
           await input.verifyReward(bypass, 60);
@@ -336,6 +369,103 @@ void main() {
       );
     }
   }
+}
+
+Future<void> _recover(WidgetTester tester, bool blossom) async {
+  final input = _Fingers(tester, 60);
+  await input.open(const Size(844, 390), 0);
+  final game = input.game;
+  final save = SaveService.instance;
+  await _approach(input, true);
+  await input.readAtLanding();
+  expect(find.textContaining('向左回头踩'), findsOneWidget);
+  await _tryBypass(input);
+  await input.readAtLanding();
+  expect(save.bossClears, 0);
+  expect(save.walletCoins, 79);
+  await input.returnToArena();
+  if (blossom) {
+    await _blossom(input);
+  } else {
+    await _cross(input, false);
+    await _battle(input, false);
+  }
+  for (var i = 0; i < 9; i++) {
+    await input.step(0);
+  }
+  await tester.pump();
+  expect(find.textContaining('返回终点'), findsOneWidget);
+  await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+  await tester.pump();
+  expect(game.bossShortcut, isNull);
+  expect(game.player.reachedGoal, isFalse);
+  expect(game.player.x, closeTo(game.goal!.x - 2 * GameConstants.tileSize, 1));
+  await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+  for (var i = 0; i < input.hz && !game.player.reachedGoal; i++) {
+    game.update(1 / input.hz);
+  }
+  await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+  expect(game.player.reachedGoal, isTrue);
+  await input.verifyReward(false, 60);
+  expect(save.unlockedGlobalIndex, 11);
+}
+
+Future<void> _blossom(_Fingers input) async {
+  final game = input.game;
+  final boss = game.boss!;
+  final power = game.world.children.whereType<HeartDance>().single.power;
+  final coins = game.totalCoins;
+  final lives = game.lives;
+  final kills = game.kills;
+  // 靠摇杆在屋檐下往返蓄力。始终与首领相隔至少一格，不跳也不开枪。
+  var axis = 60.0;
+  for (var i = 0; i < 35 * input.hz && !boss.dead; i++) {
+    final col = game.player.x / GameConstants.tileSize;
+    if (col >= 155.5) axis = -60;
+    if (col <= 152.5) axis = 60;
+    expect(boss.hp, 3);
+    await input.step(axis);
+  }
+  expect(boss.dead, isTrue);
+  expect(power.stage, LoveStage.longing);
+  expect(power.age, closeTo(LovePower.bloomTime, 1 / input.hz));
+  expect(game.lives, lives);
+  expect(game.kills, greaterThan(kills));
+  expect(game.totalCoins, coins + 6);
+  expect(game.player.reachedGoal, isFalse);
+}
+
+Future<void> _retry(WidgetTester tester) async {
+  final input = _Fingers(tester, 60);
+  await input.open(const Size(390, 844), 0);
+  final game = input.game;
+  final boss = game.boss!;
+  await _approach(input, true);
+  await input.readAtLanding();
+  for (var i = 0; i < 20; i++) {
+    await input.step(60);
+  }
+  await tester.pump();
+  await input.returnToArena();
+  final landing = game.player.x;
+  final lives = game.lives;
+  for (var i = 0; i < 6 * input.hz && !game.player.dead; i++) {
+    await input.step((boss.x - game.player.x).sign * 60);
+  }
+  expect(game.player.dead, isTrue);
+  expect(game.takeBossShortcut(BossShortcut.arena), isFalse);
+  for (var i = 0; i < 2 * input.hz && game.player.dead; i++) {
+    await input.step(0);
+  }
+  expect(game.player.dead, isFalse);
+  expect(game.player.x, landing);
+  expect(game.lives, lives - 1);
+  expect(boss.hp, 3);
+  await _battle(input, false);
+  expect(game.lives, lives - 1);
+  expect(game.bossShortcut, isNull);
+  expect(game.takeBossShortcut(BossShortcut.flag), isFalse);
+  await input.verifyReward(true, 60);
 }
 
 Future<void> _approach(_Fingers input, bool high) async {
@@ -432,11 +562,20 @@ Future<void> _tryBypass(_Fingers input) async {
   final game = input.game;
   final boss = game.boss!;
   final flag = game.goal!.x;
+  var earlyReturn = false;
   await _travel(
     input,
     destinationX: flag,
-    isCleared: () => game.player.x >= flag - tile * .18,
+    isCleared: () {
+      // 不用等到跑完后半关。越过花坛后，在第一个检查点前就能回去。
+      if (game.player.x < 175 * tile &&
+          game.bossShortcut == BossShortcut.arena) {
+        earlyReturn = true;
+      }
+      return game.player.x >= flag - tile * .18;
+    },
   );
+  expect(earlyReturn, isTrue);
   expect(boss.hp, 3);
   expect(game.player.reachedGoal, isFalse);
 }
@@ -479,5 +618,4 @@ Future<void> _battle(_Fingers input, bool high) async {
   );
   expect(boss.enraged, isTrue);
   expect(game.player.reachedGoal, isFalse);
-  await _travel(input, isCleared: () => game.player.reachedGoal);
 }

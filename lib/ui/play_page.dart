@@ -27,6 +27,7 @@ import 'package:macaron_girlfriend_run/game/render/role_route.dart';
 import 'package:macaron_girlfriend_run/game/render/run_lights.dart';
 import 'package:macaron_girlfriend_run/game/render/story_trail.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
+import 'package:macaron_girlfriend_run/theme/keepsake.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 import 'package:macaron_girlfriend_run/ui/run_card.dart';
 import 'package:macaron_girlfriend_run/ui/controls.dart';
@@ -122,10 +123,26 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   List<LyricLine> _lyrics = const [];
   bool _hasLyricFont = false;
 
-  Future<void> _prepareLyrics() async {
-    final lines = await SyncedLyrics.instance.load(
-      SongProfile.songIndexOf(widget.worldIndex),
-    );
+  bool _requestedLyrics = false;
+
+  void _syncLyrics(AudioService audio) {
+    final stamp = audio.currentSongPosition;
+    final song = SongProfile.songIndexOf(widget.worldIndex);
+    if (audio.musicMuted || stamp == null || audio.currentSong != song) {
+      _lyric.value = null;
+      return;
+    }
+    // 等当前曲目真正开始播放。静音或只听本地过渡配乐时，不请求在线歌词。
+    if (!_requestedLyrics) {
+      _requestedLyrics = true;
+      // ignore: unawaited_futures
+      _prepareLyrics(song);
+    }
+    _lyric.value = SyncedLyrics.lineAt(_lyrics, stamp);
+  }
+
+  Future<void> _prepareLyrics(int song) async {
+    final lines = await SyncedLyrics.instance.load(song);
     if (!mounted || lines.isEmpty) return;
     final loader = FontLoader(MacaronColors.lyricFallbackFamily)
       ..addFont(rootBundle.load('assets/fonts/NotoSansSC-Lyrics.ttf'));
@@ -158,6 +175,10 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       widget.levelIndex,
       role: game.role,
       recognized: save.hasSeenFace(game.role),
+      lastRead: save.lastReadPath(
+        SaveService.toGlobal(widget.worldIndex, widget.levelIndex),
+        game.role,
+      ),
       previous: fork == null
           ? null
           : save.storyChoice(
@@ -239,11 +260,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     _love.reduceMotion = _lights.reduceMotion = _motion.reduceMotion = reduced;
   }
 
-  // 常规跑动时只有秒数会变。冷却进度只更新触控区。
-  void _refreshHud() {
-    if (!mounted) return;
-    _mountWorldEffects();
-    _checkScene();
+  void _syncControls() {
     final controls = (
       game.weaponVisible,
       (game.cooldownRatioOf(game.songTheme.signatureSkill) * 100).ceil() / 100,
@@ -256,13 +273,16 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
         (controls.$2 == 0) != (_controls.value.$2 == 0)) {
       _controls.value = controls;
     }
+  }
+
+  // 常规跑动时只有秒数会变。冷却进度只更新触控区。
+  void _refreshHud() {
+    if (!mounted) return;
+    _mountWorldEffects();
+    _checkScene();
+    _syncControls();
     final audio = AudioService.instance;
-    final stamp = audio.currentSongPosition;
-    _lyric.value =
-        stamp == null ||
-            audio.currentSong != SongProfile.songIndexOf(widget.worldIndex)
-        ? null
-        : SyncedLyrics.lineAt(_lyrics, stamp);
+    _syncLyrics(audio);
     final boss = game.boss;
     final next = (
       game.levelReady,
@@ -293,8 +313,8 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       boss?.hp,
       boss?.maxHp,
       boss?.dead,
-      boss?.enraged,
-      boss?.canReceiveProjectile,
+      game.bossCue,
+      game.bossShortcut,
     );
     if (next == _lastHeader) return;
     _lastHeader = next;
@@ -354,8 +374,6 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       boss: widget.levelIndex == GameConstants.levelsPerWorld - 1,
       owner: this,
     );
-    // ignore: unawaited_futures
-    _prepareLyrics();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _focus.requestFocus();
@@ -482,7 +500,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   }
 
   String? get _routeCue {
-    final cue = game.routeCue;
+    final cue = game.blossomStepHint ?? game.routeCue;
     if (cue == null && _dance.power.steeringFlight) {
       return game.role.flightHint;
     }
@@ -590,6 +608,14 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     }
   }
 
+  void _takeShortcut(BossShortcut destination) {
+    if (_busy || _showTutorial || !game.takeBossShortcut(destination)) return;
+    _dance.power.liftHeld = false;
+    // 丢弃回程前还压着的摇杆和跳键，避免在新落点直接撞上首领。
+    setState(() => _touchGeneration++);
+    _focus.requestFocus();
+  }
+
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (_scene != null) return KeyEventResult.handled;
     final down = event is KeyDownEvent;
@@ -658,6 +684,19 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   }
 
   KeyEventResult _movementKey(LogicalKeyboardKey key, bool pressed) {
+    if (key == LogicalKeyboardKey.keyR) {
+      final target = game.bossShortcut;
+      final keyboard = HardwareKeyboard.instance;
+      if (target == null || keyboard.isMetaPressed || keyboard.isControlPressed) {
+        return KeyEventResult.ignored;
+      }
+      if (pressed) {
+        _setInputMode(InputMode.keyboard);
+        _retrySong();
+        _takeShortcut(target);
+      }
+      return KeyEventResult.handled;
+    }
     if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.keyA) {
       game.leftPressed = pressed;
       return KeyEventResult.handled;
@@ -752,6 +791,9 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     if (_deck?.shouldUnveil == true) {
       await SaveService.instance.rememberFace(game.role);
     }
+    if (_deck case final deck?) {
+      await SaveService.instance.rememberReadPath(global, game.role, deck.path);
+    }
     await SaveService.instance.setStars(global, result.stars);
     await SaveService.instance.setBestScore(global, result.score);
     await SaveService.instance.unlockThrough(global + 1);
@@ -820,7 +862,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
           '$ending\n'
           '六首歌 · ${SongProfile.storyLevels} 关全部完成\n'
           '分数 ${result.score} · ${List.filled(result.stars, '★').join()}\n'
-          '全通成就已点亮，随时可以三星重刷～',
+          '这张合照，收进相册了。',
       actions: [
         MacaronDialogAction(
           label: '回首页庆祝',
@@ -843,7 +885,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       context: context,
       landscape: true,
       celebration: true,
-      title: '🌍 世界通关！',
+      title: '这一张，留给我们',
       body:
           '《${SongProfile.of(widget.worldIndex).title}》 · 合照 ${widget.worldIndex + 1}/${SongProfile.songs.length}\n'
           '$ending\n'
@@ -935,8 +977,8 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     await showMacaronDialog<void>(
       context: context,
       landscape: true,
-      title: '再试一次嘛',
-      body: '本关分数 ${game.score}\n检查点会记住你跑过的旗子哦',
+      title: '再跑一次',
+      body: '本关分数  ${game.score}\n沿途的小旗是这次跑酷的检查点。',
       actions: [
         MacaronDialogAction(
           label: '返回',
@@ -1102,8 +1144,8 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
         return TextButton.icon(
           style: TextButton.styleFrom(
             minimumSize: const Size(74, 33),
-            backgroundColor: const Color(0xffffdd9b),
-            foregroundColor: const Color(0xff552137),
+            backgroundColor: Keepsake.paper,
+            foregroundColor: Keepsake.ink,
             textStyle: const TextStyle(
               fontFamily: MacaronColors.fontFamily,
               fontSize: 13,
@@ -1168,6 +1210,8 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
         valueListenable: _hudTick,
         builder: (_, _, _) => _GameHudHeader(
           game: game,
+          keyboard: _inputMode == InputMode.keyboard,
+          onShortcut: _takeShortcut,
           routeCue: _routeCue,
           lyrics: game.userPaused || _showTutorial ? null : _lyric,
           lyricFont: _hasLyricFont,
@@ -1449,14 +1493,16 @@ class GameLyricCaption extends StatelessWidget {
 }
 
 BoxDecoration _plumPanel(Color accent) => BoxDecoration(
-  color: const Color(0xec302334),
-  border: Border.all(color: accent.withValues(alpha: .57)),
-  borderRadius: BorderRadius.circular(13),
+  color: const Color(0xca1a262f),
+  border: Border.all(color: accent.withValues(alpha: .25),width:.8),
+  borderRadius: BorderRadius.circular(10),
 );
 
 class _GameHudHeader extends StatelessWidget {
   const _GameHudHeader({
     required this.game,
+    required this.keyboard,
+    required this.onShortcut,
     required this.routeCue,
     required this.title,
     required this.lyrics,
@@ -1466,6 +1512,8 @@ class _GameHudHeader extends StatelessWidget {
   });
 
   final MacaronGame game;
+  final bool keyboard;
+  final ValueChanged<BossShortcut> onShortcut;
   final String title;
   final ValueListenable<String?>? lyrics;
   final bool lyricFont;
@@ -1478,23 +1526,12 @@ class _GameHudHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final boss = game.boss;
-    final inFight = boss != null && !boss.dead;
+    final bossCue = game.bossCue;
+    final target = game.bossShortcut;
     final accent = game.role == PlayerRole.lumei
         ? Color.lerp(game.songTheme.light, const Color(0xfff5a6b9), .30)!
         : game.songTheme.light;
-    final cue = inFight
-        ? (boss.canReceiveProjectile
-              ? '现在，打糖弹！'
-              : boss.enraged
-              ? '先闪开，等机会'
-              : '从上面踩，别正面撞')
-        : game.weaponVisible
-        ? '糖弹可用'
-        : game.poweredUpVisible
-        ? '现在能跳得更高'
-        : game.timeLeft < 30 && game.levelReady
-        ? '时间不多啦，先找出口'
-        : routeCue;
+    final cue = bossCue ?? _runningHint();
     // 深处关卡从高台起跳时，角色会进入顶栏中偏左的位置。
     // 为长歌词预留右侧空间；不随跳跃挪动字幕，也不裁剪地图。
     final depthCaption =
@@ -1510,12 +1547,14 @@ class _GameHudHeader extends StatelessWidget {
           flex: depthCaption ? 11 : 17,
           child: Align(
             alignment: Alignment.topCenter,
-            child: cue == null
+            child: target != null
+                ? _shortcut(target, accent)
+                : cue == null
                 ? _caption()
                 : _hint(
                     cue,
                     accent,
-                    inFight && boss.maxHp > 0
+                    bossCue != null && boss != null && boss.maxHp > 0
                         ? (boss.hp / boss.maxHp).clamp(0.0, 1.0)
                         : null,
                   ),
@@ -1524,6 +1563,42 @@ class _GameHudHeader extends StatelessWidget {
         const SizedBox(width: 6),
         _lifeAndPause(accent),
       ],
+    );
+  }
+
+  String? _runningHint() {
+    if (game.weaponVisible) return '糖弹可用';
+    if (game.poweredUpVisible) return '现在能跳得更高';
+    if (game.timeLeft < 30 && game.levelReady) return '时间不多啦，先找出口';
+    return routeCue;
+  }
+
+  Widget _shortcut(BossShortcut target, Color accent) {
+    final returning = target == BossShortcut.arena;
+    final label = returning ? '终点未开 · 返回首领' : '返回终点';
+    return TextButton.icon(
+      key: ValueKey(target),
+      onPressed: () => onShortcut(target),
+      style: TextButton.styleFrom(
+        minimumSize: const Size(0, 42),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        foregroundColor: const Color(0xff302334),
+        backgroundColor: Color.lerp(accent, ink, .65),
+        textStyle: const TextStyle(
+          fontFamily: MacaronColors.fontFamily,
+          fontFamilyFallback: MacaronColors.fontFallback,
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      icon: Icon(
+        returning ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded,
+        size: 17,
+      ),
+      label: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(keyboard ? 'R  $label' : label),
+      ),
     );
   }
 
@@ -1768,11 +1843,7 @@ class _PauseOverlay extends StatelessWidget {
     children: [
       Text(
         fromLifecycle ? '切到后台啦' : '暂停',
-        style: const TextStyle(
-          fontSize: 22,
-          fontWeight: FontWeight.w800,
-          color: MacaronColors.cocoa,
-        ),
+        style: Keepsake.serif.copyWith(fontSize: 23,letterSpacing:1.6),
       ),
       const SizedBox(height: 8),
       Text(
@@ -1835,16 +1906,16 @@ class _PauseOverlay extends StatelessWidget {
     );
     // 横屏手机上只滚动过长的说明，不把操作推到屏幕下方。
     return ColoredBox(
-      color: Colors.black45,
+      color: const Color(0x92112029),
       child: SafeArea(
         minimum: const EdgeInsets.all(12),
         child: Center(
           child: Container(
-            width: split ? 568 : 300,
+            width: split ? 610 : 368,
             padding: EdgeInsets.all(split ? 18 : 22),
             decoration: BoxDecoration(
-              color: MacaronColors.cream,
-              borderRadius: BorderRadius.circular(22),
+              color: Keepsake.page,
+              borderRadius: BorderRadius.circular(14),
             ),
             child: split
                 ? Row(
@@ -1873,8 +1944,8 @@ class _PauseOverlay extends StatelessWidget {
     return SizedBox(
       width: double.infinity,
       child: CupertinoButton(
-        color: filled ? MacaronColors.rose : Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: filled ? Keepsake.ink : const Color(0xffebe9e1),
+        borderRadius: BorderRadius.circular(9),
         onPressed: onTap,
         child: Text(
           label,

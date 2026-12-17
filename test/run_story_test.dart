@@ -20,6 +20,7 @@ void main() {
   test('每关调查各自信物，早接和晚接纸鸟都只读一次私信', _dialogue);
   test('十八次选择的两种回答，都会在下一关留下痕迹', _paths);
   test('最后一章回应第一次选择，兼容未做选择的旧存档', _finale);
+  test('同角色同路线重玩少打断，改选、切换角色与旧进度仍能看到新故事', _replay);
   test('选择存档支持跨关、覆盖、隔离、重置和无效输入', _save);
   test('起落和回信各触发一次，暂停冻结，传送和减少动画及时清除', _motion);
 }
@@ -30,7 +31,7 @@ void _arcs() {
   for (var w = 0; w < 6; w++) {
     for (var l = 0; l < GameConstants.levelsPerWorld; l++) {
       final deck = RunStory(w, l);
-      expect(deck.nextMark, inInclusiveRange(.22, .45));
+      expect(deck.nextMark, inInclusiveRange(.22, .49));
       final encounter = deck.take(won: false, caught: false)!;
       scenes++;
       expect(encounter.kind, MemoryKind.encounter);
@@ -44,11 +45,11 @@ void _arcs() {
         expect(deck.nextMark, .68);
         final cards = deck.take(won: false, caught: false)!.cards;
         scenes++;
-        expect(cards, hasLength(4));
+        expect(cards, hasLength(2));
         expect(cards.last.choice, isNotNull);
         final arc = SideStory.all[l ~/ 4];
-        expect(cards.take(3).every((c) => c.speaker == arc.title), isTrue);
-        lines.addAll(cards.take(3).map((c) => c.text));
+        expect(cards.first.speaker, arc.title);
+        lines.add(cards.first.text);
       }
       expect(deck.nextMark, isNull);
       expect(deck.take(won: false, caught: false), isNull);
@@ -58,18 +59,15 @@ void _arcs() {
         expect(mail.kind, MemoryKind.letter);
         expect(mail.cards.every((c) => c.text.trim().isNotEmpty), isTrue);
         expect(
-          mail.cards
-              .where((c) => c.speaker == '你的回信')
-              .map((c) => c.text)
-              .join(),
-          StoryChapter.chapters[w].reply,
+          mail.cards.where((c) => c.speaker == '你的回信').map((c) => c.text),
+          StoryChapter.chapters[w].replyPages,
         );
       }
       expect(deck.take(won: true, caught: true), isNull);
     }
   }
   expect(scenes, 90);
-  expect(lines, hasLength(54));
+  expect(lines, hasLength(18));
   expect(SideStory.onRoad(-1, 0), isEmpty);
   expect(SideStory.onRoad(6, 0), isEmpty);
   expect(SideStory.onRoad(0, 11), isEmpty);
@@ -79,34 +77,43 @@ void _dialogue() {
   final thoughts = <String>{};
   for (var w = 0; w < 6; w++) {
     for (var l = 0; l < 11; l++) {
-      final normal = RunStory(w, l);
+      final normal = RunStory(
+        w,
+        l,
+        previous: l == 0 ? null : true,
+        firstChoice: true,
+        recognized: w > 0 || l > 6,
+      );
       final moment = MemoryMoment.at(w, l);
-      final first = normal.take(won: false, caught: false)!.cards;
+      final first = normal.take(won: false, caught: true)!.cards;
       expect(first.first.inspect, moment.action);
       expect(first.map((c) => c.text), contains(moment.thought));
       thoughts.add(moment.thought);
       final echo = StoryEcho.forStage(w, l)!;
-      expect(first.map((c) => c.text), isNot(contains(echo)));
-      final next = normal.take(won: true, caught: true);
-      if (next != null) expect(next.cards.map((c) => c.text), contains(echo));
-      final deck = RunStory(w, l);
-      final pair = RoadDialogue.forStage(w, l)!;
-      final cards = deck.take(won: true, caught: true)!.cards;
-      expect(cards.reversed.take(3).map((c) => c.text), [
-        pair.yours,
-        pair.mine,
-        echo,
-      ]);
-      expect(deck.heard, isTrue);
-      final after = deck.take(won: true, caught: true);
+      final dedication = w == 0 && l == 0;
+      expect(first.where((c) => c.text == echo), hasLength(dedication ? 1 : 0));
+      expect(normal.heard, dedication, reason: '首张合照有题字，已有对白时纸条留在关底明信片上');
+      expect(first.length, lessThanOrEqualTo(normal.shouldUnveil ? 6 : 4));
+      final after = normal.take(won: true, caught: true);
       expect(
         after?.cards.map((c) => c.text) ?? <String>[],
         isNot(contains(echo)),
       );
-      expect(deck.take(won: true, caught: true), isNull);
+      expect(normal.take(won: true, caught: true), isNull);
     }
   }
   expect(thoughts, hasLength(66));
+  final old = RunStory(0, 1);
+  final quiet = old.take(won: false, caught: true)!;
+  expect(old.heard, isTrue);
+  expect(quiet.cards.last.text, StoryEcho.forStage(0, 1));
+  final known = RunStory(1, 5, recognized: true);
+  final fallback = known.take(won: false, caught: true)!;
+  final pair = RoadDialogue.forStage(1, 5)!;
+  expect(fallback.cards.reversed.take(2).map((c) => c.text), [
+    pair.yours,
+    pair.mine,
+  ]);
 }
 
 void _paths() {
@@ -136,6 +143,53 @@ void _finale() {
     expect(mail.where((c) => c.inspect == '按下快门'), hasLength(1));
     if (answer != null) expect(mail.first.text, contains(answer ? '闹钟' : '原照'));
   }
+}
+
+Future<void> _replay() async {
+  SharedPreferences.setMockInitialValues({'album.v1.story.read.v1.lumei': 12});
+  final save = SaveService.instance;
+  await save.init(slot: SaveSlot.album);
+  const role = PlayerRole.lumei;
+  final original = RunStory(0, 1, previous: true);
+  expect(save.lastReadPath(1, role), isNull);
+  await save.rememberReadPath(1, role, original.path);
+  await save.init(slot: SaveSlot.album);
+  final saved = save.lastReadPath(1, role);
+  expect(saved, original.path);
+  final same = RunStory(0, 1, previous: true, lastRead: saved);
+  expect(same.nextMark, isNull);
+  expect(same.take(won: true, caught: false), isNull);
+  final changed = RunStory(0, 1, previous: false, lastRead: saved);
+  expect(changed.nextMark, isNotNull);
+  expect(save.lastReadPath(1, PlayerRole.girlfriend), isNull);
+  final branch = RunStory(0, 0, lastRead: RunStory(0, 0).path);
+  expect(branch.nextMark, .68);
+  expect(branch.take(won: true, caught: false)!.cards.single.choice, isNotNull);
+  final finalPath = RunStory(5, 10, firstChoice: true, previous: false).path;
+  final finale = RunStory(
+    5,
+    10,
+    firstChoice: true,
+    previous: false,
+    lastRead: finalPath,
+    recognized: true,
+  );
+  expect(finale.take(won: true, caught: false), isNull);
+  expect(
+    RunStory(5, 10, firstChoice: false, previous: false).path,
+    isNot(finalPath),
+  );
+  await save.rememberReadPath(1, role, 9);
+  await save.rememberReadPath(-1, role, 2);
+  await save.rememberReadPath(66, role, 2);
+  expect(save.lastReadPath(1, role), saved);
+  expect(save.lastReadPath(-1, role), isNull);
+  expect(save.lastReadPath(66, role), isNull);
+  await save.init();
+  expect(save.lastReadPath(1, role), isNull);
+  await save.init(slot: SaveSlot.album);
+  await save.resetProgress();
+  expect(save.lastReadPath(1, role), isNull);
 }
 
 Future<void> _save() async {

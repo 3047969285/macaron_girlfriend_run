@@ -285,7 +285,7 @@ class _WebCues implements VoiceCueBank, InterludeCueBank {
       stopTheme();
       _theme = node;
     }
-    if (cue.spoken) {
+    if (cue.isFinale) {
       stopVoice();
       _spoken = node;
     }

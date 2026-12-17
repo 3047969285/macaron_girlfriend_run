@@ -20,15 +20,28 @@ const _cast = {
 };
 
 void main() {
-  test('初遇阿蓝时称呼用小写 loopy', () {
-    final deck = RunStory(0, 0, role: PlayerRole.lumei);
-    expect(_cards(deck).map((c) => c.text).join(), contains('loopy，'));
+  test('loopy 先追查空位，第二关带来回声，画面暂不揭晓对象', () {
+    final story = RunStory(0, 0, role: PlayerRole.lumei);
+    final first = _cards(story);
+    expect(first, hasLength(3));
+    expect(first.last.text, contains('糖星'));
+    final choice = _cards(story);
+    expect(choice, hasLength(2));
+    expect(choice.last.choice, isNotNull);
+    for (final branch in [false, true]) {
+      final bay = _cards(RunStory(0, 1, previous: branch, firstChoice: branch));
+      expect(bay[1].text, choice.last.choice!.pick(branch).trace);
+      for (final card in [...first, ...choice, ...bay]) {
+        expect(card.portrait, isNull);
+        expect(card.text, isNot(contains(Partner.otter.nickname)));
+      }
+    }
   });
   test('十八个路口各接两条有独立对白的路，依次覆盖六十关', _paths);
   test('第一次和最后一次决定合成四种尾声，旧存档保留自己的结局', _endings);
   test('旧存档只归当前角色，角色和篇章隔离，清除覆盖所有分支', _migration);
   for (final role in _cast.keys) {
-    test('相册跨关配对，照片第三关相认，歌声第四关相认 $role', () => _timeline(role));
+    test('第三或第四关出现蒙面人，相隔三关后凭信物认出 $role', () => _timeline(role));
     test('旧档跳关先见蒙面人，再次相见不必重认，重玩初遇不剧透 $role', () => _catchUp(role));
     testWidgets('窄屏揭面不会误触，只展示对应对象 $role', (t) => _show(t, role));
   }
@@ -40,6 +53,8 @@ List<RunCard> _cards(RunStory deck) =>
 void _timeline(PlayerRole role) {
   for (final second in [false, true]) {
     var encounters = 0;
+    final arrival = second ? 3 : 2;
+    final reveal = arrival + 3;
     for (var g = 0; g < 66; g++) {
       final deck = RunStory(
         g ~/ 11,
@@ -49,27 +64,32 @@ void _timeline(PlayerRole role) {
         firstChoice: g == 0 ? null : second,
         previous: g % 11 == 0 ? null : second,
       );
+      if (g == reveal || g == arrival) expect(deck.nextMark, .49);
       final cards = _cards(deck);
-      expect(deck.shouldUnveil, g == (second ? 3 : 2));
+      expect(deck.shouldUnveil, g == reveal);
       final neighbor = deck.take(won: false, caught: false);
-      var revealed = false;
+      var unveiled = false;
       for (final card in [...cards, ...?neighbor?.cards]) {
         final frame = card.portrait;
+        if (g < arrival || (g >= 55 && g < 63)) expect(frame, isNull);
         if (frame == null) continue;
         expect(frame.who, _cast[role]);
         expect(frame.hidden, encounters == 0);
-        if (frame.pose == PartnerPose.unveil) {
-          expect(card.inspect, frame.who.action);
-          expect(card.text, contains(frame.who.nickname));
-          encounters++;
-          revealed = true;
-        } else if (frame.hidden) {
+        if (frame.hidden) {
           expect(card.text, isNot(contains(frame.who.nickname)));
         }
-        if (frame.pose == PartnerPose.revealed) expect(revealed, isTrue);
+        if (frame.pose == PartnerPose.unveil) {
+          expect(card.inspect, frame.who.action);
+          encounters++;
+          unveiled = true;
+        }
+        if (frame.pose == PartnerPose.revealed) {
+          expect(unveiled, isTrue);
+          expect(card.speaker, frame.who.nickname);
+        }
       }
-      expect(revealed, deck.shouldUnveil);
-      expect(cards.last.portrait?.who, _cast[role]);
+      expect(unveiled, deck.shouldUnveil);
+      if (g == arrival) expect(cards.last.portrait?.pose, PartnerPose.masked);
     }
     expect(encounters, 1);
   }
@@ -82,38 +102,55 @@ void _paths() {
     for (var l = 0; l < 11; l++) {
       expect(MemoryChoice.priorFork(l), last);
       if (MemoryChoice.at(w, l) != null) last = l;
-      if (l == 0) continue;
-      expect(PartnerPaths.scene(w, l, null), isNull);
-      for (final alt in [false, true]) {
-        final pair = PartnerPaths.scene(w, l, alt)!;
-        final cards = _cards(
-          RunStory(w, l, firstChoice: alt, previous: alt, recognized: true),
-        );
-        final i = cards.indexWhere((c) => c.text == pair.$1);
-        expect(i, greaterThan(0));
-        expect(cards[i + 1].text, pair.$2);
-        expect(cards[i + 1].speaker, cards[i + 1].portrait!.speaker);
-        written.addAll([pair.$1, pair.$2]);
+      for (final who in Partner.values) {
+        expect(PartnerPaths.answer(who, w, l, null), isNull);
+        if (l == 0) continue;
+        for (final alt in [false, true]) {
+          // 揭面当场另有对白，换一条初遇路线核对日常分支。
+          final first = w == 0 && (l == 5 || l == 6) ? l == 5 : alt;
+          final role = PlayerRole.values.singleWhere(
+            (r) => Partner.of(r) == who,
+          );
+          final story = RunStory(
+            w,
+            l,
+            role: role,
+            firstChoice: first,
+            previous: alt,
+            recognized: true,
+          );
+          final card = _cards(story).last;
+          final line = PartnerPaths.answer(who, w, l, alt)!;
+          expect(card.text, line);
+          expect(
+            card.speaker,
+            card.portrait?.speaker ?? (w == 5 && l != 4 ? '后来你说' : '回信'),
+          );
+          expect(line.runes.length, inInclusiveRange(5, 42), reason: line);
+          expect(written.add(line), isTrue, reason: line);
+        }
       }
     }
   }
-  expect(written, hasLength(240));
+  expect(written, hasLength(360));
 }
 
 void _catchUp(PlayerRole role) {
+  for (var level = 0; level < 8; level++) {
+    final waiting = RunStory(5, level, role: role);
+    expect(waiting.shouldUnveil, isFalse);
+    expect(_cards(waiting).every((card) => card.portrait == null), isTrue);
+  }
+  expect(RunStory(5, 8, role: role).shouldUnveil, isTrue);
   final later = RunStory(4, 6, role: role);
   final cards = _cards(later);
   final poses = cards.map((c) => c.portrait?.pose).whereType<PartnerPose>();
-  expect(
-    poses,
-    containsAllInOrder([
-      PartnerPose.masked,
-      PartnerPose.unveil,
-      PartnerPose.revealed,
-      PartnerPose.together,
-      PartnerPose.smile,
-    ]),
-  );
+  expect(poses, [
+    PartnerPose.masked,
+    PartnerPose.unveil,
+    PartnerPose.revealed,
+    PartnerPose.together,
+  ]);
   expect(later.shouldUnveil, isTrue);
   final seen = RunStory(4, 6, role: role, recognized: true);
   expect(_cards(seen).any((c) => c.portrait?.hidden == true), isFalse);
@@ -125,17 +162,15 @@ void _catchUp(PlayerRole role) {
     recognized: true,
     firstChoice: true,
   );
-  expect(_cards(replay).last.portrait!.hidden, isTrue);
-  expect(
-    RunStory(
-      0,
-      3,
-      role: role,
-      recognized: true,
-      firstChoice: true,
-    ).shouldUnveil,
-    isTrue,
+  expect(_cards(replay).every((c) => c.portrait == null), isTrue);
+  final newVisit = RunStory(
+    0,
+    6,
+    role: role,
+    recognized: true,
+    firstChoice: true,
   );
+  expect(newVisit.shouldUnveil, isTrue);
 }
 
 void _endings() {
@@ -212,12 +247,12 @@ Future<void> _show(WidgetTester t, PlayerRole role) async {
   addTearDown(t.view.resetPhysicalSize);
   addTearDown(t.view.resetDevicePixelRatio);
   final original = _cards(
-    RunStory(0, 2, role: role, firstChoice: false, previous: false),
+    RunStory(0, 5, role: role, firstChoice: false, previous: false),
   );
   final cards = original
       .skipWhile((c) => c.portrait?.pose != PartnerPose.unveil)
       .toList();
-  final scene = MemorySequence(0, 2, MemoryKind.encounter, cards);
+  final scene = MemorySequence(0, 5, MemoryKind.encounter, cards);
   await t.pumpWidget(
     MaterialApp(
       builder: (context, child) => MediaQuery(

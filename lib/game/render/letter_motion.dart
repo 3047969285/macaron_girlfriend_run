@@ -8,6 +8,7 @@ import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/game/entities/entities.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/game/render/letter_wings.dart';
+import 'package:macaron_girlfriend_run/game/render/love_silk.dart';
 
 /// 在玩家、怪物和拾取物背后绘制。只读游戏状态，不参与碰撞和计分。
 class LetterMotion extends Component {
@@ -20,6 +21,8 @@ class LetterMotion extends Component {
   late final _wings = LetterWings(game.songTheme);
   late final _silk = _Silk(game.songTheme, game.role);
   final _flowers = <({Offset at, double birth})>[];
+  final _blossoms = <({Offset at, double birth})>[];
+  LoveSilk? _petals;
   static const _wingTime = .8;
   static const _flowerTime = .62;
   double _clock = 0;
@@ -45,6 +48,14 @@ class LetterMotion extends Component {
   }
 
   @override
+  void onRemove() {
+    _petals?.dispose();
+    _petals = null;
+    _blossoms.clear();
+    super.onRemove();
+  }
+
+  @override
   void update(double dt) {
     if (dt <= 0 || game.userPaused) return;
     final p = game.player;
@@ -57,18 +68,23 @@ class LetterMotion extends Component {
     _collected = game.collected;
 
     // 传送与重生两端不能连成横跨整屏的光线。
-    if (reduceMotion ||
+    final reset =
         p.dead ||
         p.reachedGoal ||
-        _last != null && (feet - _last!).distanceSquared > 96 * 96) {
+        _last != null && (feet - _last!).distanceSquared > 96 * 96;
+    _last = reset ? null : feet;
+    if (reset) {
+      _blossoms.clear();
+    } else {
+      _impacts();
+    }
+    if (reset || reduceMotion) {
       _silk.samples.clear();
       _flowers.clear();
       _takeoff = double.negativeInfinity;
       _chargedUntil = 0;
-      _last = null;
       return;
     }
-    _last = feet;
     if (takeoff) _takeoff = _clock;
     if (p.visuallyGrounded || p.flying || p.bridgeHanging) {
       _takeoff = double.negativeInfinity;
@@ -78,7 +94,6 @@ class LetterMotion extends Component {
       final reward = _collected ~/ interval > previous ~/ interval;
       _chargedUntil = math.max(_chargedUntil, _clock + (reward ? 1.5 : .48));
     }
-    _impacts();
     final speed = p.velocity;
     final moving = speed.x.abs() > 75 || speed.y.abs() > 110 || airborne;
     final back = feet.translate(0, p.visualLift - p.hitHeight * .45);
@@ -87,11 +102,18 @@ class LetterMotion extends Component {
 
   void _impacts() {
     _flowers.removeWhere((flower) => _clock - flower.birth >= _flowerTime);
+    _blossoms.removeWhere((flower) => _clock - flower.birth >= _flowerTime);
     // 先于优先级 40 的消散动画更新，仅读取其第一帧。远程击败也能落在原处。
     for (final hit in game.world.children.query<EnemyDeathVisual>()) {
       if (hit.age != 0) continue;
-      if (_flowers.length == 3) _flowers.removeAt(0);
       final at = hit.position.toOffset();
+      if (hit.blossom) {
+        // 保留每个被击中目标的原位，避开常规击杀大花朵和烟花的叠加。
+        _blossoms.add((at: at.translate(0, -hit.height * .5), birth: _clock));
+        continue;
+      }
+      if (reduceMotion) continue;
+      if (_flowers.length == 3) _flowers.removeAt(0);
       onImpact?.call(at);
       _flowers.add((at: at, birth: _clock));
     }
@@ -100,7 +122,15 @@ class LetterMotion extends Component {
   @override
   void render(Canvas canvas) {
     final p = game.player;
-    if (reduceMotion || p.dead || p.reachedGoal) return;
+    if (p.dead || p.reachedGoal) return;
+    for (final flower in _blossoms) {
+      final silk = _petals ??= LoveSilk(game.role);
+      final t = reduceMotion ? 0.0 : (_clock - flower.birth) / _flowerTime;
+      final gust = t * t;
+      final at = flower.at.translate(26 * gust, -32 * t);
+      silk.bloom(canvas, at, 21, 1, gust);
+    }
+    if (reduceMotion) return;
     final charge = ((_chargedUntil - _clock) * 3).clamp(0.0, 1.0);
     _silk.paint(canvas, _clock, charge);
     for (final flower in _flowers) {

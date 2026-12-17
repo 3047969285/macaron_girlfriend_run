@@ -4,26 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:macaron_girlfriend_run/data/level_names.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
-import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
+import 'package:macaron_girlfriend_run/theme/keepsake.dart';
 import 'package:macaron_girlfriend_run/ui/memory_art.dart';
 import 'package:macaron_girlfriend_run/ui/partner_art.dart';
 import 'package:macaron_girlfriend_run/ui/run_card.dart';
 import 'package:macaron_girlfriend_run/ui/story_chapter.dart';
 
-const _gold = Color(0xffffde9e);
-const _snow = Color(0xfffffaf2);
-const _ink = Color(0xff28182a);
-const _serif = TextStyle(
-  fontFamily: 'LetterSerif',
-  fontFamilyFallback: [MacaronColors.fontFamily, ...MacaronColors.fontFallback],
-  fontWeight: FontWeight.w800,
-  height: 1.56,
-  letterSpacing: 1.1,
-  color: _snow,
-  shadows: [
-    Shadow(blurRadius: 9, color: Color(0xad160e22), offset: Offset(0, 2)),
-  ],
-);
+const _snow = Keepsake.paper;
+const _ink = Keepsake.ink;
 
 /// 画面铺满横屏。左侧预留给对白，右侧的实物是调查目标。
 class MemoryStage extends StatelessWidget {
@@ -68,17 +56,17 @@ class MemoryStage extends StatelessWidget {
             child: LayoutBuilder(
               builder: (_, bounds) {
                 final short = bounds.maxHeight < 420;
-                final pad = bounds.maxWidth * (short ? .045 : .066);
+                final pad = bounds.maxWidth * (short ? .067 : .086);
                 return Padding(
                   padding: EdgeInsets.fromLTRB(
                     pad,
-                    short ? 0 : bounds.maxHeight * .036,
+                    short ? 2 : bounds.maxHeight * .036,
                     pad,
                     short ? 6 : bounds.maxHeight * .055,
                   ),
                   child: Column(
                     children: [
-                      _heading(short),
+                      _heading(context, short),
                       Expanded(child: _content(short)),
                       _footer(short),
                     ],
@@ -92,44 +80,35 @@ class MemoryStage extends StatelessWidget {
     ),
   );
 
-  Widget _heading(bool small) {
-    final world = sequence.world;
-    final song = SongProfile.of(world).title;
-    final place = LevelNames.of(world, sequence.level);
+  Widget _heading(BuildContext context, bool small) {
+    final song = SongProfile.of(sequence.world).title;
+    final place = LevelNames.of(sequence.world, sequence.level);
     return Row(
       children: [
         IconButton(
           tooltip: '离开本关',
-          visualDensity: small ? VisualDensity.compact : VisualDensity.standard,
           color: _snow,
           onPressed: onClose,
-          icon: const Icon(Icons.arrow_back_rounded),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 19),
         ),
         Expanded(
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                '$song   /   $place',
-                style: _serif.copyWith(
-                  fontSize: small ? 14 : 19,
-                  letterSpacing: 2,
-                ),
-              ),
+          child: Text(
+            '$song   ·   $place',
+            style: TextStyle(fontSize: small ? 13 : 16, letterSpacing: 1.3, color: _snow),
+          ),
+        ),
+        for (int i = 0; i < count; i++)
+          AnimatedContainer(
+            duration: Keepsake.motion(context, 200),
+            curve: Curves.easeOutCubic,
+            height: 4,
+            width: i == index ? 20 : 4,
+            margin: const EdgeInsets.only(left: 6),
+            decoration: BoxDecoration(
+              color: i <= index ? _snow : Colors.white38,
+              borderRadius: BorderRadius.circular(4),
             ),
           ),
-        ),
-        const SizedBox(width: 12),
-        Text(
-          '${(index + 1).toString().padLeft(2, "0")}   /   ${count.toString().padLeft(2, "0")}',
-          style: TextStyle(
-            fontSize: small ? 12 : 15,
-            color: _snow,
-            letterSpacing: 1.3,
-            shadows: _serif.shadows,
-          ),
-        ),
       ],
     );
   }
@@ -146,17 +125,16 @@ class MemoryStage extends StatelessWidget {
       card: card,
       index: index,
       onInspect: onInspect,
-      small: small,
     );
   }
 
   Widget _content(bool small) {
     return LayoutBuilder(
       builder: (context, bounds) {
-        final textWidth = card.portrait == null ? 56 : 50;
+        final textWidth = card.portrait == null ? 54 : 50;
         final fs = math
-            .min(bounds.maxHeight * .089, bounds.maxWidth * .032)
-            .clamp(small ? 14.0 : 17.0, 34.0);
+            .min(bounds.maxHeight * .082, bounds.maxWidth * .026)
+            .clamp(small ? 14.0 : 17.0, 30.0);
         return Row(
           children: [
             Expanded(flex: textWidth, child: _lines(context, fs)),
@@ -168,121 +146,123 @@ class MemoryStage extends StatelessWidget {
     );
   }
 
-  bool get _reply =>
-      card.speaker == '你' ||
-      card.speaker == '你的回信' ||
-      (card.portrait != null && card.speaker != '我');
   String get _voice =>
-      card.inspect != null &&
-          card.portrait == null &&
-          sequence.kind == MemoryKind.encounter
+      card.inspect != null && card.portrait == null && sequence.kind == MemoryKind.encounter
       ? StoryChapter.chapters[sequence.world].title
       : card.speaker;
 
   Widget _lines(BuildContext context, double fs) {
     final reduce = MediaQuery.disableAnimationsOf(context);
+    final letter = sequence.kind == MemoryKind.letter && card.portrait == null;
+    final text = SingleChildScrollView(
+      key: ValueKey(index),
+      primary: false,
+      child: Semantics(liveRegion: true, child: _paragraph(fs, letter)),
+    );
     return AnimatedBuilder(
       animation: turn,
       builder: (_, child) {
-        final t = reduce
-            ? 1.0
-            : Curves.easeOutCubic.transform((turn.value * 1.6).clamp(0, 1));
+        final t = reduce ? 1.0 : Curves.easeOutCubic.transform(turn.value);
         return Opacity(
           opacity: t,
-          child: Transform.translate(
-            offset: Offset(0, (1 - t) * 15),
-            child: child,
-          ),
+          child: Transform.translate(offset: Offset(0, (1 - t) * 9), child: child),
         );
       },
-      child: SingleChildScrollView(
-        key: ValueKey(index),
-        primary: false,
-        child: Semantics(
-          liveRegion: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: fs * 1.5,
-                    height: 1.6,
-                    color: _reply ? const Color(0xffffabb9) : _gold,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      _voice,
-                      style: _serif.copyWith(
-                        fontSize: (fs * .76).clamp(13, 23),
-                        letterSpacing: 3,
-                        color: _reply ? const Color(0xffffc8cd) : _gold,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: fs * .64),
-              Text(card.text, style: _serif.copyWith(fontSize: fs)),
-            ],
-          ),
-        ),
-      ),
+      child: Align(alignment: Alignment.centerLeft, child: letter ? _letter(text, fs) : text),
     );
   }
 
-  String _hint(bool small) {
-    if (card.portrait != null) return small ? '轻触或下滑' : '轻触人物  ·  向下滑动  ·  空格';
-    return small ? '触碰发光的物件' : '点击物件  ·  空格调查';
-  }
+  Widget _paragraph(double fs, bool letter) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Row(
+        children: [
+          if (letter) ...[BlossomSeal(size: fs), SizedBox(width: fs * .6)],
+          Expanded(
+            child: Text(
+              _voice,
+              style: Keepsake.serif.copyWith(
+                fontSize: fs * 1.12,
+                letterSpacing: 1.8,
+                color: letter ? Keepsake.rose : Keepsake.blush,
+              ),
+            ),
+          ),
+        ],
+      ),
+      SizedBox(height: fs * .68),
+      Text(
+        card.text,
+        style: TextStyle(
+          color: letter ? _ink : _snow,
+          height: 1.74,
+          letterSpacing: fs * .039,
+          fontSize: fs,
+          shadows: letter ? null : const [Shadow(blurRadius: 6, color: Color(0x8021343e))],
+        ),
+      ),
+    ],
+  );
+
+  Widget _letter(Widget text, double fs) => Container(
+    width: double.infinity,
+    padding: EdgeInsets.symmetric(horizontal: fs * 1.26, vertical: fs),
+    decoration: const BoxDecoration(
+      color: Keepsake.paper,
+      borderRadius: BorderRadius.all(Radius.circular(3)),
+      boxShadow: [BoxShadow(color: Color(0x37171e28), blurRadius: 24, offset: Offset(2, 7))],
+    ),
+    child: text,
+  );
 
   Widget _footer(bool small) {
     final fork = card.choice;
-    final size = small ? 13.0 : 17.0;
+    final size = small ? 14.0 : 18.0;
     if (fork != null) {
       return Row(
         children: [
           Expanded(child: _answer(1, fork.first.action, size)),
-          SizedBox(width: small ? 10 : 24),
+          SizedBox(width: small ? 12 : 22),
           Expanded(child: _answer(2, fork.second.action, size)),
         ],
       );
     }
-    final label = last ? (finishing ? '读完这一幕' : '回到跑道') : '继续';
+    final action = card.inspect;
+    final next = last ? (finishing ? '读完这一幕' : '回到跑道') : '继续';
+    final unveiling = action != null && card.portrait != null;
     return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        Expanded(child: _progress(small)),
-        SizedBox(width: small ? 18 : 38),
-        if (card.inspect == null)
-          TextButton(
-            key: const ValueKey('memory.next'),
-            style: TextButton.styleFrom(
-              foregroundColor: _snow,
-              minimumSize: Size(90, small ? 42 : 56),
-            ),
-            onPressed: onNext,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  label,
-                  style: _serif.copyWith(fontSize: size, letterSpacing: 2),
-                ),
-                const SizedBox(width: 7),
-                Icon(Icons.arrow_forward_rounded, size: size + 6, color: _gold),
-              ],
+        if (unveiling)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(
+              '轻触人物或向下滑动',
+              style: TextStyle(fontSize: size, color: _snow),
             ),
           )
         else
           Flexible(
-            child: Align(
-              alignment: Alignment.centerRight,
+            child: TextButton(
+              key: ValueKey(action == null ? 'memory.next' : 'memory.inspect'),
+              style: TextButton.styleFrom(
+                foregroundColor: action == null ? _snow : _ink,
+                backgroundColor: action == null ? Colors.transparent : _snow,
+                minimumSize: Size(94, small ? 44 : 52),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                padding: EdgeInsets.symmetric(horizontal: small ? 16 : 22),
+              ),
+              onPressed: action == null ? onNext : onInspect,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(
-                  _hint(small),
-                  style: _serif.copyWith(fontSize: size),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(action ?? next, style: TextStyle(fontSize: size, letterSpacing: 1.2)),
+                    const SizedBox(width: 10),
+                    Icon(Icons.east_rounded, size: size + 4),
+                  ],
                 ),
               ),
             ),
@@ -291,49 +271,31 @@ class MemoryStage extends StatelessWidget {
     );
   }
 
-  Widget _progress(bool small) => SizedBox(
-    height: small ? 39 : 54,
-    child: Row(
-      children: [
-        for (var i = 0; i < count; i++)
-          Expanded(
-            child: Container(
-              height: i == index ? 3 : 1.5,
-              margin: const EdgeInsets.only(right: 5),
-              color: i <= index ? _gold : Colors.white38,
-            ),
+  Widget _answer(int number, String text, double fs) => OutlinedButton(
+    key: ValueKey('memory.path.$number'),
+    onPressed: () => onChoose(number == 2),
+    style: OutlinedButton.styleFrom(
+      padding: EdgeInsets.symmetric(horizontal: fs, vertical: fs * .74),
+      minimumSize: Size(0, fs * 3.3),
+      side: const BorderSide(color: Color(0x9cfffaf1)),
+      backgroundColor: const Color(0xdb17272e),
+      foregroundColor: _snow,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+    ),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        children: [
+          Text(
+            '0$number',
+            style: TextStyle(fontSize: fs * .8, letterSpacing: 1.1, color: Keepsake.blush),
           ),
-      ],
+          SizedBox(width: fs),
+          Text(text, style: TextStyle(fontSize: fs, letterSpacing: .6)),
+        ],
+      ),
     ),
   );
-
-  Widget _answer(int number, String text, double fs) {
-    return OutlinedButton(
-      key: ValueKey('memory.path.$number'),
-      onPressed: () => onChoose(number == 2),
-      style: OutlinedButton.styleFrom(
-        padding: EdgeInsets.symmetric(horizontal: fs * .65, vertical: fs * .77),
-        minimumSize: Size(0, fs * 3.25),
-        side: const BorderSide(color: Color(0xd9ffe5b6)),
-        backgroundColor: const Color(0xd02d1b2a),
-        foregroundColor: _snow,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          children: [
-            Text(
-              '0$number',
-              style: _serif.copyWith(fontSize: fs * .85, color: _gold),
-            ),
-            SizedBox(width: fs),
-            Text(text, style: _serif.copyWith(fontSize: fs)),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class _Scenery extends StatelessWidget {
@@ -346,11 +308,7 @@ class _Scenery extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         Image(
-          image: playLandscape(
-            sequence.world,
-            sequence.level,
-            View.of(context).physicalSize,
-          ),
+          image: playLandscape(sequence.world, sequence.level, View.of(context).physicalSize),
           fit: BoxFit.cover,
           alignment: const Alignment(.1, 0),
           filterQuality: FilterQuality.high,
@@ -364,10 +322,10 @@ class _Scenery extends StatelessWidget {
               end: Alignment.centerRight,
               stops: [0, .41, .77, 1],
               colors: [
-                Color(0xe7150f1c),
-                Color(0xbf1d1422),
-                Color(0x33221920),
-                Color(0x451b111c),
+                Color(0xe5122027),
+                Color(0xb31a2930),
+                Color(0x30242931),
+                Color(0x3529383a),
               ],
             ),
           ),
@@ -379,10 +337,10 @@ class _Scenery extends StatelessWidget {
               end: Alignment.bottomCenter,
               stops: [0, .22, .67, 1],
               colors: [
-                Color(0x95201424),
+                Color(0x9b14232a),
                 Colors.transparent,
                 Colors.transparent,
-                Color(0xd4140c19),
+                Color(0xbd101e26),
               ],
             ),
           ),

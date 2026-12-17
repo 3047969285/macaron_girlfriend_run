@@ -14,15 +14,19 @@ import 'package:macaron_girlfriend_run/game/render/boyfriend_art.dart';
 import 'package:macaron_girlfriend_run/game/render/love_power.dart';
 import 'package:macaron_girlfriend_run/game/render/lumei_look.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
-import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
+import 'package:macaron_girlfriend_run/theme/keepsake.dart';
 import 'package:macaron_girlfriend_run/ui/controls.dart';
 import 'package:macaron_girlfriend_run/ui/download_settings.dart'
     if (dart.library.js_interop) 'package:macaron_girlfriend_run/ui/download_settings_web.dart';
 import 'package:macaron_girlfriend_run/ui/input_mode.dart';
 import 'package:macaron_girlfriend_run/ui/home_cover.dart';
 import 'package:macaron_girlfriend_run/ui/macaron_dialogs.dart';
+import 'package:macaron_girlfriend_run/ui/menu_page.dart';
 import 'package:macaron_girlfriend_run/ui/play_page.dart';
+import 'package:macaron_girlfriend_run/ui/runner_portrait.dart';
 import 'package:macaron_girlfriend_run/ui/shop_page.dart';
+
+part 'settings_page.dart';
 
 /// 首页
 class HomePage extends StatefulWidget {
@@ -51,10 +55,7 @@ class _HomePageState extends State<HomePage> {
     if (!mounted) {
       return;
     }
-    await Navigator.push(
-      context,
-      CupertinoPageRoute<void>(builder: (_) => page),
-    );
+    await Navigator.push(context, CupertinoPageRoute<void>(builder: (_) => page));
     _refresh();
   }
 
@@ -74,11 +75,8 @@ class _HomePageState extends State<HomePage> {
     await Navigator.push(
       context,
       CupertinoPageRoute<void>(
-        builder: (_) => PlayPage(
-          worldIndex: pos.$1,
-          levelIndex: pos.$2,
-          origin: PlayOrigin.home,
-        ),
+        builder: (_) =>
+            PlayPage(worldIndex: pos.$1, levelIndex: pos.$2, origin: PlayOrigin.home),
       ),
     );
     _refresh();
@@ -100,13 +98,8 @@ class _HomePageState extends State<HomePage> {
       onHow: () => _open(const HowToPlayPage()),
       onTasks: () => _open(const AchievementsPage()),
       onSettings: () => _open(const SettingsPage()),
-      portrait:
-          save.playerRole == PlayerRole.boyfriend &&
-          save.equippedCosmeticId == 'classic',
-      hero: _HeroFigure(
-        role: save.playerRole,
-        cosmeticId: save.equippedCosmeticId,
-      ),
+      portrait: save.playerRole == PlayerRole.boyfriend && save.equippedCosmeticId == 'classic',
+      hero: _HeroFigure(role: save.playerRole, cosmeticId: save.equippedCosmeticId),
     );
   }
 }
@@ -177,10 +170,9 @@ class _HeroFigureState extends State<_HeroFigure> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.role != widget.role) {
       if (widget.role == PlayerRole.boyfriend) _art = BoyfriendArt.preload();
-      _player =
-          GirlfriendPlayer(role: widget.role, cosmeticId: widget.cosmeticId)
-            ..onGround = true
-            ..update(0.6);
+      _player = GirlfriendPlayer(role: widget.role, cosmeticId: widget.cosmeticId)
+        ..onGround = true
+        ..update(0.6);
     } else {
       _player.cosmeticId = widget.cosmeticId;
     }
@@ -191,16 +183,11 @@ class _HeroFigureState extends State<_HeroFigure> {
     shaderCallback: (rect) => const LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
-      colors: [
-        Colors.transparent,
-        Colors.white,
-        Colors.white,
-        Colors.transparent,
-      ],
+      colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
       stops: [0, .026, .74, 1],
     ).createShader(rect),
     child: Image.asset(
-      BoyfriendArt.portrait,
+      widget.role.portraitAsset,
       fit: BoxFit.contain,
       alignment: Alignment.bottomCenter,
       filterQuality: FilterQuality.high,
@@ -216,12 +203,8 @@ class _HeroFigureState extends State<_HeroFigure> {
       if (widget.cosmeticId == 'classic') return _boyfriendPortrait();
       return FutureBuilder<void>(
         future: _art,
-        builder: (context, state) =>
-            state.connectionState == ConnectionState.done
-            ? CustomPaint(
-                key: ValueKey(widget.cosmeticId),
-                painter: _HeroPainter(_player),
-              )
+        builder: (context, state) => state.connectionState == ConnectionState.done
+            ? CustomPaint(key: ValueKey(widget.cosmeticId), painter: _HeroPainter(_player))
             : const SizedBox.expand(),
       );
     }
@@ -230,20 +213,15 @@ class _HeroFigureState extends State<_HeroFigure> {
       fit: StackFit.expand,
       children: [
         Image.asset(
-          role == PlayerRole.lumei
-              ? LumeiArt.asset
-              : 'assets/character/hero.webp',
+          role.portraitAsset,
           filterQuality: FilterQuality.high,
           fit: BoxFit.contain,
           alignment: Alignment.bottomCenter,
           excludeFromSemantics: true,
-          errorBuilder: (_, _, _) =>
-              CustomPaint(painter: _HeroPainter(_player)),
+          errorBuilder: (_, _, _) => CustomPaint(painter: _HeroPainter(_player)),
         ),
         if (widget.cosmeticId != 'classic')
-          CustomPaint(
-            painter: _HeroPainter(_player, overlay: widget.cosmeticId),
-          ),
+          CustomPaint(painter: _HeroPainter(_player, overlay: widget.cosmeticId)),
       ],
     );
   }
@@ -281,8 +259,7 @@ class _HeroPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_HeroPainter old) =>
-      old.player != player || old.overlay != overlay;
+  bool shouldRepaint(_HeroPainter old) => old.player != player || old.overlay != overlay;
 }
 
 /// 选关反馈
@@ -299,15 +276,9 @@ class _LevelTileFeedbackState extends State<LevelTileFeedback> {
   @override
   Widget build(BuildContext context) => GestureDetector(
     onTap: widget.onTap,
-    onTapDown: widget.onTap == null
-        ? null
-        : (_) => setState(() => _pressed = true),
-    onTapUp: widget.onTap == null
-        ? null
-        : (_) => setState(() => _pressed = false),
-    onTapCancel: widget.onTap == null
-        ? null
-        : () => setState(() => _pressed = false),
+    onTapDown: widget.onTap == null ? null : (_) => setState(() => _pressed = true),
+    onTapUp: widget.onTap == null ? null : (_) => setState(() => _pressed = false),
+    onTapCancel: widget.onTap == null ? null : () => setState(() => _pressed = false),
     child: AnimatedScale(
       scale: _pressed ? 0.96 : 1,
       duration: const Duration(milliseconds: 100),
@@ -358,9 +329,7 @@ class _WorldMapPageState extends State<WorldMapPage> {
     final stars = SaveService.instance.starsOf(global);
     final best = SaveService.instance.bestScoreOf(global);
     final isBoss = level == GameConstants.levelsPerWorld - 1;
-    final starLine = stars > 0
-        ? '历史最高 ${List.filled(stars, '★').join()} · 纪录 $best'
-        : '尚未通关 · 冲一颗星试试';
+    final starLine = stars > 0 ? '历史最高 ${List.filled(stars, '★').join()} · 纪录 $best' : '首次挑战';
     await showMacaronDialog<void>(
       context: context,
       title: isBoss ? 'Boss 关预览' : '关卡预览',
@@ -369,13 +338,10 @@ class _WorldMapPageState extends State<WorldMapPage> {
           '$name\n'
           '${SongWorldTheme.forWorld(selectedWorld).signatureSkill.shortLabel} · ${SongWorldTheme.forWorld(selectedWorld).skillTip}\n'
           '$starLine\n'
-          '${isBoss ? '先踩扁 Boss 才能摸旗\n' : ''}'
+          '${isBoss ? '跳踩首领，或在它入镜时释放「恋语花散」。\n' : ''}'
           '${LyricWorld.memories[selectedWorld].clue}',
       actions: [
-        MacaronDialogAction(
-          label: '再逛逛',
-          onPressed: (ctx) => Navigator.pop(ctx),
-        ),
+        MacaronDialogAction(label: '再逛逛', onPressed: (ctx) => Navigator.pop(ctx)),
         MacaronDialogAction(
           label: '开始',
           primary: true,
@@ -385,8 +351,7 @@ class _WorldMapPageState extends State<WorldMapPage> {
             Navigator.push(
               context,
               CupertinoPageRoute<void>(
-                builder: (_) =>
-                    PlayPage(worldIndex: selectedWorld, levelIndex: level),
+                builder: (_) => PlayPage(worldIndex: selectedWorld, levelIndex: level),
               ),
             ).then((_) {
               if (mounted) {
@@ -403,7 +368,7 @@ class _WorldMapPageState extends State<WorldMapPage> {
   Widget build(BuildContext context) {
     final theme = SongWorldTheme.forWorld(world);
     return Scaffold(
-      backgroundColor: Color.lerp(theme.light, MacaronColors.softWhite, .92),
+      backgroundColor: Keepsake.page,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -429,9 +394,7 @@ class _WorldMapPageState extends State<WorldMapPage> {
     final wide = box.maxWidth >= 620 && box.maxHeight >= 260;
     final spacing = box.maxWidth >= 800 ? 14.0 : 8.0;
     final contentHeight = box.maxHeight - 44 - spacing * 3;
-    final height = wide
-        ? (contentHeight / chapters.length).clamp(76.0, 222.0)
-        : 109.0;
+    final height = wide ? (contentHeight / chapters.length).clamp(76.0, 222.0) : 109.0;
     final cover = _TrackCover(world);
     final list = SingleChildScrollView(
       key: ValueKey(world),
@@ -440,15 +403,7 @@ class _WorldMapPageState extends State<WorldMapPage> {
         children: [
           if (!wide) SizedBox(height: 186, child: cover),
           for (var i = 0; i < chapters.length; i++)
-            _chapterRow(
-              chapters[i],
-              i,
-              levels[i],
-              unlocked,
-              theme,
-              height,
-              spacing,
-            ),
+            _chapterRow(chapters[i], i, levels[i], unlocked, theme, height, spacing),
         ],
       ),
     );
@@ -506,12 +461,7 @@ class _WorldMapPageState extends State<WorldMapPage> {
     );
   }
 
-  Widget _chapterHeading(
-    LyricChapter chapter,
-    int index,
-    SongWorldTheme theme,
-    double height,
-  ) {
+  Widget _chapterHeading(LyricChapter chapter, int index, SongWorldTheme theme, double height) {
     return SizedBox(
       height: height < 94 ? 22 : 30,
       child: Row(
@@ -544,16 +494,13 @@ class _WorldMapPageState extends State<WorldMapPage> {
       Expanded(
         child: LayoutBuilder(
           builder: (context, box) {
-            final tabWidth = (box.maxWidth / SongProfile.songs.length).clamp(
-              85.0,
-              200.0,
-            );
+            final tabWidth = (box.maxWidth / SongProfile.songs.length).clamp(85.0, 200.0);
             return SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
                   for (var i = 0; i < SongProfile.songs.length; i++)
-                    SizedBox(width: tabWidth, child: _trackTab(i, theme)),
+                    SizedBox(width: tabWidth, child: _trackTab(i)),
                 ],
               ),
             );
@@ -563,31 +510,33 @@ class _WorldMapPageState extends State<WorldMapPage> {
     ],
   );
 
-  Widget _trackTab(int index, SongWorldTheme theme) {
+  void _showTrack(BuildContext context, int index) {
+    Scrollable.ensureVisible(context, duration: Keepsake.motion(context, 180), alignment: .5);
+    setState(() => world = index);
+  }
+
+  Widget _trackTab(int index) {
     final active = index == world;
-    final ink = active ? Colors.white : MacaronColors.cocoa;
+    final ink = active ? Keepsake.rose : Keepsake.muted;
     return Semantics(
       selected: active,
       button: true,
       child: Builder(
         builder: (context) => InkWell(
-          onTap: () {
-            Scrollable.ensureVisible(
-              context,
-              duration: const Duration(milliseconds: 180),
-              alignment: .5,
-            );
-            setState(() => world = index);
-          },
+          onTap: () => _showTrack(context, index),
           borderRadius: BorderRadius.circular(14),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
+            duration: Keepsake.motion(context, 160),
             height: 44,
             margin: const EdgeInsets.symmetric(horizontal: 3),
             padding: const EdgeInsets.symmetric(horizontal: 5),
             decoration: BoxDecoration(
-              color: active ? theme.dark : Colors.white,
-              borderRadius: BorderRadius.circular(14),
+              border: Border(
+                bottom: BorderSide(
+                  width: active ? 2 : 1,
+                  color: active ? Keepsake.rose : Keepsake.line,
+                ),
+              ),
             ),
             child: Center(
               child: FittedBox(
@@ -627,10 +576,7 @@ class _WorldMapPageState extends State<WorldMapPage> {
     await Navigator.push(
       context,
       CupertinoPageRoute<void>(
-        builder: (_) => PlayPage(
-          worldIndex: world,
-          levelIndex: GameConstants.depthLevelIndex,
-        ),
+        builder: (_) => PlayPage(worldIndex: world, levelIndex: GameConstants.depthLevelIndex),
       ),
     );
     if (mounted) setState(() {});
@@ -646,7 +592,7 @@ class _WorldMapPageState extends State<WorldMapPage> {
     final color = current
         ? Colors.white
         : locked
-        ? const Color(0xff716875)
+        ? Keepsake.muted
         : theme.dark;
     return Semantics(
       button: true,
@@ -661,44 +607,23 @@ class _WorldMapPageState extends State<WorldMapPage> {
         child: Container(
           decoration: _tileBackground(theme, current, locked),
           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-          child: CustomPaint(
-            painter: _RouteStamp(theme, level, current),
-            child: _levelLabel(level, global, locked, color),
-          ),
+          child: _levelLabel(level, global, locked, color),
         ),
       ),
     );
   }
 
-  BoxDecoration _tileBackground(
-    SongWorldTheme theme,
-    bool current,
-    bool locked,
-  ) {
+  BoxDecoration _tileBackground(SongWorldTheme theme, bool current, bool locked) {
     return BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: current
-            ? <Color>[Color.lerp(theme.dark, theme.light, .23)!, theme.dark]
-            : [
-                Colors.white,
-                Color.lerp(Colors.white, theme.light, locked ? 0.12 : 0.32)!,
-              ],
-      ),
-      borderRadius: BorderRadius.circular(13),
+      color: current
+          ? Keepsake.ink
+          : locked
+          ? const Color(0xfff2efe9)
+          : Colors.white,
+      borderRadius: BorderRadius.circular(9),
       border: Border.all(
-        color: theme.dark.withValues(alpha: locked ? .09 : .24),
+        color: locked || current ? Colors.transparent : theme.dark.withValues(alpha: .2),
       ),
-      boxShadow: locked
-          ? null
-          : [
-              BoxShadow(
-                color: theme.dark.withValues(alpha: .13),
-                blurRadius: 6,
-                offset: const Offset(0, 3),
-              ),
-            ],
     );
   }
 
@@ -770,43 +695,6 @@ class _WorldMapPageState extends State<WorldMapPage> {
   }
 }
 
-/// 关卡小票上的远山和金色星轨只在边缘绘制，不盖住关名。
-class _RouteStamp extends CustomPainter {
-  const _RouteStamp(this.theme, this.level, this.current);
-  final SongWorldTheme theme;
-  final int level;
-  final bool current;
-
-  @override
-  void paint(Canvas canvas, Size s) {
-    final ink = Paint()
-      ..color = current ? Colors.white24 : theme.dark.withValues(alpha: .14);
-    final w = s.width, h = s.height;
-    final ridge = Path()..moveTo(1, h - 1);
-    for (var i = 0; i < 9; i++) {
-      final x = (i + .5) * w / 9;
-      final y = h * (.95 - ((i * 3 + level * 5 + theme.index) % 7) * .019);
-      ridge.quadraticBezierTo(x, y, (i + 1) * w / 9, h - 1);
-    }
-    canvas.drawPath(ridge..close(), ink);
-    final x = w - 12, y = h * .22;
-    canvas.drawPath(
-      Path()
-        ..moveTo(x, y - 6)
-        ..quadraticBezierTo(x, y, x + 5, y)
-        ..quadraticBezierTo(x, y, x, y + 6)
-        ..quadraticBezierTo(x, y, x - 5, y)
-        ..quadraticBezierTo(x, y, x, y - 6),
-      ink,
-    );
-    canvas.drawCircle(Offset(x - 7, y - 3), 1.4, ink);
-  }
-
-  @override
-  bool shouldRepaint(_RouteStamp old) =>
-      level != old.level || theme != old.theme || current != old.current;
-}
-
 class _MemoryTarget extends StatelessWidget {
   const _MemoryTarget(this.world, this.chapter, this.theme);
   final int world;
@@ -828,11 +716,7 @@ class _MemoryTarget extends StatelessWidget {
         const SizedBox(width: 4),
         Text(
           found ? '已收好' : '单关收集 ${LyricWorld.targets[chapter]} 个',
-          style: TextStyle(
-            fontSize: 11,
-            color: theme.dark,
-            fontWeight: FontWeight.w600,
-          ),
+          style: TextStyle(fontSize: 11, color: theme.dark, fontWeight: FontWeight.w600),
         ),
       ],
     );
@@ -891,11 +775,7 @@ class _TrackCover extends StatelessWidget {
             fit: BoxFit.scaleDown,
             child: Row(
               children: [
-                const Icon(
-                  Icons.photo_camera_rounded,
-                  size: 16,
-                  color: Colors.white,
-                ),
+                const Icon(Icons.photo_camera_rounded, size: 16, color: Colors.white),
                 const SizedBox(width: 6),
                 Text(
                   '回忆  0${world + 1}   /   0${SongProfile.songs.length}',
@@ -913,10 +793,7 @@ class _TrackCover extends StatelessWidget {
           Expanded(
             child: Align(
               alignment: Alignment.bottomLeft,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: _storyDetails(theme),
-              ),
+              child: FittedBox(fit: BoxFit.scaleDown, child: _storyDetails(theme)),
             ),
           ),
         ],
@@ -996,20 +873,20 @@ class HowToPlayPage extends StatelessWidget {
     title: '爱的力量 · ${role.moveName}',
     body:
         '在首页点跑者名字就能换人。连吃三颗糖，或连续跑七秒，就会自动起舞。普通跑动时展翼飞起，冲刺、下楼或有路线提示时贴地展翼，照常按跳。\n'
-        '${role.flightHint}。左右控制方向，按下提前落地。二十秒后能再次蓄力。\n'
+        '${role.flightHint}。左右控制方向，按下提前落地。落地后「恋语花散」会清掉屏幕里的所有怪物，包括首领。二十秒后能再次蓄力。\n'
         '${role.routeHint}每组收齐三件信物，另加 ${3 * GameConstants.coinScore} 分。',
   );
 
   @override
   Widget build(BuildContext context) {
-    return _SimplePage(
+    return MenuPage(
       title: '玩法说明',
       children: [
         _TipCard(
           icon: Icons.flag_outlined,
           title: '本关目标',
           body:
-              '限时内跑到旗杆通关。第 11 关是 Boss 关，需先踩扁大 Boss 才能摸旗。\n每关前三颗糖，跳着吃，音会更高。纸鸟记住《素颜》的三个音，在《Lost》里回给你。',
+              '限时内跑到旗杆通关。第 11 关先击败首领再碰旗。错过时，点上方「返回首领」或按 R。\n每关前三颗糖，跳着吃，音会更高。纸鸟记住《素颜》的三个音，在《Lost》里回给你。',
         ),
         SizedBox(height: 10),
         _TipCard(
@@ -1050,8 +927,7 @@ class HowToPlayPage extends StatelessWidget {
         _TipCard(
           icon: Icons.star_outline,
           title: '评分与生命',
-          body:
-              '通关 1 星；收集约 58% 以上 2 星；约 88% 且剩余 45 秒以上 3 星。\n开局 3 命，检查点只在本局有效。',
+          body: '通关 1 星；收集约 58% 以上 2 星；约 88% 且剩余 45 秒以上 3 星。\n开局 3 命，检查点只在本局有效。',
         ),
       ],
     );
@@ -1066,60 +942,28 @@ class _TipCard extends StatelessWidget {
   final String body;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Colors.white, MacaronColors.blush.withValues(alpha: 0.25)],
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 9),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: Keepsake.rose, size: 24),
+        const SizedBox(width: 18),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+              const SizedBox(height: 5),
+              Text(body, style: const TextStyle(height: 1.68, color: Keepsake.muted)),
+            ],
+          ),
         ),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x12000000),
-            blurRadius: 12,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 24, color: MacaronColors.rose),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                    color: MacaronColors.cocoa,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  body,
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.35,
-                    color: MacaronColors.cocoa.withValues(alpha: 0.72),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+      ],
+    ),
+  );
 }
 
-/// 成就页
 class AchievementsPage extends StatelessWidget {
   const AchievementsPage({super.key});
 
@@ -1127,207 +971,55 @@ class AchievementsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final list = SaveService.instance.achievements();
     final done = list.where((e) => e.unlocked).length;
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFF1E4EA), MacaronColors.cream, Color(0xFFE4EEEC)],
-          ),
+    return MenuPage(
+      title: '甜蜜任务',
+      summary: '已完成 $done / ${list.length} 项甜蜜挑战',
+      children: [for (final item in list) _achievement(item)],
+    );
+  }
+
+  Widget _achievement(AchievementItem item) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 15),
+    child: Row(
+      children: [
+        Icon(
+          item.unlocked ? Icons.task_alt_rounded : Icons.radio_button_unchecked_rounded,
+          size: 23,
+          color: item.unlocked ? Keepsake.rose : Keepsake.muted,
         ),
-        child: SafeArea(
+        const SizedBox(width: 18),
+        Expanded(
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _pageHeader(context, '甜蜜任务'),
-              _progressSummary(done, list.length),
-              Expanded(
-                child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-                  itemCount: list.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (_, i) {
-                    final a = list[i];
-                    return _AchievementCard(item: a);
-                  },
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      item.title,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  Text(
+                    '${item.progress} / ${item.target}',
+                    style: const TextStyle(color: Keepsake.muted),
+                  ),
+                ],
+              ),
+              Text(item.desc, style: const TextStyle(color: Keepsake.muted, fontSize: 13)),
+              const SizedBox(height: 10),
+              LinearProgressIndicator(
+                minHeight: 3,
+                value: item.ratio,
+                backgroundColor: Keepsake.line,
+                color: item.unlocked ? Keepsake.rose : Keepsake.muted,
               ),
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _progressSummary(int done, int total) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.85),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          children: [
-            const Text('🎀', style: TextStyle(fontSize: 22)),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                '已完成 $done / $total 项甜蜜挑战',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: MacaronColors.cocoa,
-                ),
-              ),
-            ),
-            Text(
-              '${((done / total) * 100).round()}%',
-              style: const TextStyle(
-                fontWeight: FontWeight.w800,
-                color: MacaronColors.rose,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _AchievementCard extends StatelessWidget {
-  const _AchievementCard({required this.item});
-
-  final AchievementItem item;
-
-  @override
-  Widget build(BuildContext context) {
-    final unlocked = item.unlocked;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: unlocked
-              ? [Colors.white, MacaronColors.lemon.withValues(alpha: 0.35)]
-              : [
-                  Colors.white.withValues(alpha: 0.92),
-                  MacaronColors.blush.withValues(alpha: 0.12),
-                ],
-        ),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: unlocked
-              ? MacaronColors.rose.withValues(alpha: 0.55)
-              : Colors.white,
-          width: 1.4,
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x14000000),
-            blurRadius: 14,
-            offset: Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 54,
-            height: 54,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: unlocked
-                  ? MacaronColors.rose.withValues(alpha: 0.18)
-                  : Colors.black.withValues(alpha: 0.05),
-            ),
-            child: Text(
-              unlocked ? item.icon : '🔒',
-              style: const TextStyle(fontSize: 26),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        item.title,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                          color: unlocked
-                              ? MacaronColors.cocoa
-                              : MacaronColors.cocoa.withValues(alpha: 0.75),
-                        ),
-                      ),
-                    ),
-                    if (unlocked)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: MacaronColors.rose,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Text(
-                          '完成',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  item.desc,
-                  style: TextStyle(
-                    color: MacaronColors.cocoa.withValues(alpha: 0.58),
-                    fontSize: 12,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: LinearProgressIndicator(
-                    value: item.ratio,
-                    minHeight: 8,
-                    color: unlocked ? MacaronColors.mint : MacaronColors.rose,
-                    backgroundColor: MacaronColors.blush.withValues(
-                      alpha: 0.28,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    '${item.progress} / ${item.target}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: MacaronColors.cocoa.withValues(alpha: 0.5),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+      ],
+    ),
+  );
 }
 
 /// 关于页
@@ -1336,470 +1028,17 @@ class AboutPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _SimplePage(
+    return MenuPage(
       title: '关于',
       children: [
-        Text(
-          '马卡龙跑酷',
-          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
-        ),
-        Text('版本 1.5.0 · 完全体'),
-        SizedBox(height: 10),
-        Text(
-          '原创甜蜜平台跳跃单机。${SongProfile.songs.length * GameConstants.levelsPerWorld} 关、真暂停、Boss 血条、检查点、狂暴 Boss、'
-          '耐打红胖怪、糖果商店、真拖尾外观、视差、分世界 BGM、键盘操作、'
-          '关卡预览与通关仪式、本地存档，无联网无广告。'
-          '已优化继续冒险、粘键、超时续时、问号砖三星、触控反馈、'
-          '相机前瞻、长关性能与 iPhone 网页加载。',
-        ),
-        SizedBox(height: 10),
-        Text('隐私：进度仅保存在本机，无账号、无联网、无广告追踪。'),
-        SizedBox(height: 10),
-        Text('适龄提示：休闲益智，建议 4+。'),
+        Text('马卡龙跑酷', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+        Text('遗失的六首歌   /   1.5.0'),
+        SizedBox(height: 12),
+        Text('六颗马卡龙，一张空了一半的合照。跟着纸鸟，再走一遍我们相遇的路。'),
+        SizedBox(height: 18),
+        Text('隐私与存档', style: TextStyle(fontWeight: FontWeight.w700)),
+        Text('游戏进度保存在当前设备。网页版需要联网下载资源，缓存后可离线游玩。同步歌词需要网络。'),
       ],
     );
   }
-}
-
-/// 设置页
-class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key});
-
-  @override
-  State<SettingsPage> createState() => _SettingsPageState();
-}
-
-/// 音量滑块规则：开关关时显示 0；拖到 0 即关，大于 0 即开。
-class AudioSliderRules {
-  AudioSliderRules._();
-
-  /// enabled 为 false 时返回 0，否则返回 volume。
-  static double display({required bool enabled, required double volume}) =>
-      enabled ? volume : 0;
-
-  /// 返回新的开关和音量：(enabled: value > 0, volume: value)。
-  static ({bool enabled, double volume}) apply(double value) =>
-      (enabled: value > 0, volume: value);
-}
-
-class _SettingsPageState extends State<SettingsPage> {
-  late int fpsMode;
-  late int webFrameLimit;
-  late RunEffects effects;
-  late PlayerRole role;
-  late bool sound;
-  late bool music;
-  late bool haptic;
-  late double soundVol;
-  late double musicVol;
-  late double controlScale;
-
-  @override
-  void initState() {
-    super.initState();
-    fpsMode = SaveService.instance.fpsMode;
-    webFrameLimit = SaveService.instance.webFrameLimit;
-    effects = SaveService.instance.runEffects;
-    role = SaveService.instance.playerRole;
-    sound = SaveService.instance.soundEnabled;
-    music = SaveService.instance.musicEnabled;
-    haptic = SaveService.instance.hapticEnabled;
-    soundVol = SaveService.instance.soundVolume;
-    musicVol = SaveService.instance.musicVolume;
-    controlScale = SaveService.instance.controlScale;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: MacaronColors.cream,
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          children: [
-            _pageHeader(context, '设置'),
-            if (kIsWeb) downloadSettings(),
-            _runEffects(),
-            ..._volumeControls(),
-            _musicCredits(),
-            ..._inputControls(),
-            if (kIsWeb)
-              ..._webRefreshRates()
-            else if (FpsBootstrap.isSupported)
-              ..._nativeRefreshRates(),
-            _section('角色外观'),
-            _runnerPicker(),
-            const SizedBox(height: 8),
-            const Text(
-              '更多装扮请去首页「糖果商店」',
-              style: TextStyle(fontSize: 12, color: MacaronColors.cocoa),
-            ),
-            const SizedBox(height: 16),
-            ..._progressControls(),
-            ListTile(
-              title: const Text('关于'),
-              trailing: const Icon(CupertinoIcons.info),
-              onTap: () => Navigator.push(
-                context,
-                CupertinoPageRoute<void>(builder: (_) => const AboutPage()),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _runEffects() => ListTile(
-    title: const Text('跑酷特效'),
-    subtitle: Text(switch (effects) {
-      RunEffects.full => '星光、心形光翼和花雨',
-      RunEffects.gentle => '保留光翼和爱心，减少闪动',
-      RunEffects.system =>
-        MediaQuery.disableAnimationsOf(context)
-            ? '系统已减少动态效果，使用轻柔模式'
-            : '当前使用完整特效',
-    }, style: const TextStyle(fontSize: 12)),
-    trailing: DropdownButton<RunEffects>(
-      value: effects,
-      underline: const SizedBox.shrink(),
-      items: [
-        for (final mode in RunEffects.values)
-          DropdownMenuItem(value: mode, child: Text(mode.label)),
-      ],
-      onChanged: (mode) async {
-        if (mode == null) return;
-        setState(() => effects = mode);
-        await SaveService.instance.setRunEffects(mode);
-      },
-    ),
-  );
-
-  List<Widget> _volumeControls() => [
-    _section('音效与触感'),
-    ListTile(
-      title: const Text('音效音量'),
-      subtitle: Slider(
-        value: AudioSliderRules.display(enabled: sound, volume: soundVol),
-        activeColor: MacaronColors.rose,
-        onChanged: (v) async {
-          final r = AudioSliderRules.apply(v);
-          setState(() {
-            sound = r.enabled;
-            soundVol = r.volume;
-          });
-          await SaveService.instance.setSoundEnabled(r.enabled);
-          await SaveService.instance.setSoundVolume(r.volume);
-          await AudioService.instance.applyVolumes();
-        },
-      ),
-    ),
-    ListTile(
-      title: const Text('音乐音量'),
-      subtitle: Slider(
-        value: AudioSliderRules.display(enabled: music, volume: musicVol),
-        activeColor: MacaronColors.lilac,
-        onChanged: (v) async {
-          final r = AudioSliderRules.apply(v);
-          final wasAudible = music && musicVol > 0;
-          setState(() {
-            music = r.enabled;
-            musicVol = r.volume;
-          });
-          await SaveService.instance.setMusicEnabled(r.enabled);
-          await SaveService.instance.setMusicVolume(r.volume);
-          await AudioService.instance.applyVolumes();
-          if (wasAudible && !r.enabled) {
-            // ignore: unawaited_futures
-            AudioService.instance.stopBgm();
-          } else if (!wasAudible && r.enabled) {
-            // ignore: unawaited_futures
-            AudioService.instance.resumeBgm();
-          }
-        },
-      ),
-    ),
-  ];
-
-  Widget _musicCredits() => ExpansionTile(
-    tilePadding: EdgeInsets.zero,
-    leading: const Icon(CupertinoIcons.music_note_2),
-    title: const Text('音乐来源与授权'),
-    subtitle: const Text('Kevin MacLeod · CC BY 4.0'),
-    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-    children: const [
-      Align(
-        alignment: Alignment.centerLeft,
-        child: Text(
-          'Slow Jam — Kevin MacLeod\n'
-          'https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600015',
-        ),
-      ),
-      SizedBox(height: 8),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: Text(
-          'Smooth Lovin — Kevin MacLeod\n'
-          'https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700077',
-        ),
-      ),
-      SizedBox(height: 8),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: Text(
-          'Morning — Kevin MacLeod\n'
-          'https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2300003',
-        ),
-      ),
-      SizedBox(height: 8),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: Text(
-          '每个世界循环播放对应歌曲，进关后可在设置中调整音量。\n'
-          '许可：Creative Commons Attribution 4.0 International\n'
-          'https://creativecommons.org/licenses/by/4.0/',
-        ),
-      ),
-    ],
-  );
-
-  List<Widget> _inputControls() => [
-    SwitchListTile(
-      title: const Text('震动反馈'),
-      value: haptic,
-      activeThumbColor: MacaronColors.rose,
-      onChanged: (v) async {
-        setState(() => haptic = v);
-        await SaveService.instance.setHapticEnabled(v);
-      },
-    ),
-    _section('触控'),
-    ListTile(
-      title: const Text('按钮大小'),
-      subtitle: Slider(
-        value: controlScale,
-        min: 0.85,
-        max: 1.25,
-        divisions: 8,
-        label: controlScale.toStringAsFixed(2),
-        activeColor: MacaronColors.mint,
-        onChanged: (v) async {
-          setState(() => controlScale = v);
-          await SaveService.instance.setControlScale(v);
-        },
-      ),
-    ),
-  ];
-
-  List<Widget> _webRefreshRates() => [
-    _section('画面刷新率'),
-    Wrap(
-      spacing: 8,
-      runSpacing: 4,
-      children: [
-        for (final option in const [
-          (0, '自动'),
-          (120, '120 帧上限'),
-          (60, '60 帧上限'),
-          (30, '30 帧省电'),
-        ])
-          ChoiceChip(
-            label: Text(option.$2),
-            selected: webFrameLimit == option.$1,
-            selectedColor: MacaronColors.blush,
-            onSelected: (selected) async {
-              if (!selected) return;
-              setState(() => webFrameLimit = option.$1);
-              await SaveService.instance.setWebFrameLimit(option.$1);
-            },
-          ),
-      ],
-    ),
-    const SizedBox(height: 8),
-    Text(
-      '设备和浏览器支持高刷新率时才可能达到 120 帧。上限只限制关卡画面重绘，不改变操作和游戏速度。',
-      style: Theme.of(context).textTheme.bodySmall,
-    ),
-    const SizedBox(height: 16),
-  ];
-
-  List<Widget> _nativeRefreshRates() => [
-    _section('帧率'),
-    Wrap(
-      spacing: 8,
-      children: [
-        for (final e in const [(0, '自动'), (1, '60'), (2, '90'), (3, '120')])
-          ChoiceChip(
-            label: Text(e.$2),
-            selected: fpsMode == e.$1,
-            selectedColor: MacaronColors.blush,
-            onSelected: (_) async {
-              setState(() => fpsMode = e.$1);
-              await SaveService.instance.setFpsMode(e.$1);
-              await FpsBootstrap.applyMode(e.$1);
-            },
-          ),
-      ],
-    ),
-    const SizedBox(height: 16),
-  ];
-
-  List<Widget> _progressControls() => [
-    _section('教程与存档'),
-    ListTile(
-      title: const Text('重看新手教程'),
-      subtitle: const Text('下次进关卡时再次显示'),
-      trailing: const Icon(CupertinoIcons.refresh),
-      onTap: () async {
-        await SaveService.instance.resetTutorial();
-        if (!mounted) {
-          return;
-        }
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('已重置教程，下次进关会再出现')));
-      },
-    ),
-    ListTile(
-      title: const Text('清除游戏进度'),
-      subtitle: const Text('星级、解锁、钱包与外观购买会清空'),
-      trailing: const Icon(CupertinoIcons.trash, color: MacaronColors.rose),
-      onTap: () async {
-        final ok = await showCupertinoDialog<bool>(
-          context: context,
-          builder: (ctx) => CupertinoAlertDialog(
-            title: const Text('确认清档？'),
-            content: const Text('此操作不可撤销，音量与帧率设置会保留'),
-            actions: [
-              CupertinoDialogAction(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('取消'),
-              ),
-              CupertinoDialogAction(
-                isDestructiveAction: true,
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('清除'),
-              ),
-            ],
-          ),
-        );
-        if (ok == true) {
-          await SaveService.instance.resetProgress();
-          if (mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(const SnackBar(content: Text('进度已清除')));
-          }
-        }
-      },
-    ),
-  ];
-
-  Widget _runnerPicker() => Wrap(
-    spacing: 8,
-    children: [
-      for (final runner in const [
-        PlayerRole.lumei,
-        PlayerRole.girlfriend,
-        PlayerRole.boyfriend,
-      ])
-        ChoiceChip(
-          avatar: runner == PlayerRole.lumei
-              ? Image.asset(
-                  LumeiArt.asset,
-                  width: 24,
-                  height: 24,
-                  fit: BoxFit.contain,
-                  excludeFromSemantics: true,
-                  errorBuilder: (context, error, stackTrace) =>
-                      const Icon(Icons.favorite, size: 16),
-                )
-              : null,
-          label: Text(runner.runnerName),
-          selected: role == runner,
-          selectedColor: runner == PlayerRole.boyfriend
-              ? MacaronColors.sky
-              : MacaronColors.blush,
-          onSelected: (_) async {
-            setState(() => role = runner);
-            await SaveService.instance.setPlayerRole(runner);
-          },
-        ),
-    ],
-  );
-
-  Widget _section(String t) => Padding(
-    padding: const EdgeInsets.only(top: 8, bottom: 8),
-    child: Text(
-      t,
-      style: TextStyle(
-        fontWeight: FontWeight.w700,
-        color: MacaronColors.cocoa.withValues(alpha: 0.55),
-      ),
-    ),
-  );
-}
-
-class _SimplePage extends StatelessWidget {
-  const _SimplePage({required this.title, required this.children});
-
-  final String title;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: MacaronColors.cream,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _pageHeader(context, title),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.all(20),
-                children: [
-                  for (final c in children) ...[
-                    DefaultTextStyle.merge(
-                      style: const TextStyle(
-                        fontFamily: MacaronColors.fontFamily,
-                        fontFamilyFallback: MacaronColors.fontFallback,
-                        color: MacaronColors.cocoa,
-                        height: 1.45,
-                        fontSize: 14,
-                      ),
-                      child: c,
-                    ),
-                    const SizedBox(height: 4),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-Widget _pageHeader(BuildContext context, String title) {
-  return Padding(
-    padding: const EdgeInsets.fromLTRB(8, 4, 16, 8),
-    child: Row(
-      children: [
-        CupertinoButton(
-          padding: const EdgeInsets.all(8),
-          onPressed: () => Navigator.pop(context),
-          child: const Icon(CupertinoIcons.back, color: MacaronColors.cocoa),
-        ),
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: MacaronColors.cocoa,
-          ),
-        ),
-      ],
-    ),
-  );
 }

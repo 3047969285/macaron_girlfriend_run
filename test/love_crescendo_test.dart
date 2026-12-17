@@ -14,6 +14,7 @@ void main() {
     test('恋语花散在 $size 的移动镜头里形成大心，保留题字空间', () => _framing(size));
   }
   test('先描边再铺满两翼花雨，结束、非法时间和空镜头不留残影', _timing);
+  test('清屏时刻心形收拢，题字、角色和落点保留空间，三位角色各有光色', _bloom);
   test('舞台有立体光圈，三位跑者有独立的翼形，减弱动画时光翼静止', _flight);
 }
 
@@ -70,6 +71,32 @@ Future<void> _timing() async {
     fx.paintFinale(canvas, const Rect.fromLTRB(0, 0, double.infinity, 50), 1.5);
   });
   expect(end.any((byte) => byte != 0), isFalse);
+}
+
+Future<void> _bloom() async {
+  const size = Size(844, 390);
+  final variants = <int>{};
+  for (final role in PlayerRole.values) {
+    final fx = LoveCrescendo(role);
+    addTearDown(fx.dispose);
+    Future<Uint8List> draw(double t) =>
+        _record(size, (c, view) => fx.paintFinale(c, view, t));
+    final peak = await draw(LovePower.bloomTime);
+    variants.add(Object.hashAll(peak));
+    final area = size.width * size.height;
+    expect(_area(peak, size), inInclusiveRange(area * .039, area * .11));
+    const knot = Rect.fromLTRB(.455, .22, .545, .32);
+    final before = await draw(LovePower.bloomTime - .48);
+    expect(
+      _area(peak, size, knot),
+      greaterThan(_area(before, size, knot) + 280),
+    );
+    const words = Rect.fromLTRB(.36, .455, .64, .58);
+    const path = Rect.fromLTRB(.24, .78, .8, .92);
+    expect(_area(peak, size, words), lessThan(area * .0003));
+    expect(_area(peak, size, path), lessThan(area * .0013));
+  }
+  expect(variants, hasLength(3));
 }
 
 Future<void> _flight() async {

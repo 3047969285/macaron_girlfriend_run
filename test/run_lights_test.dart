@@ -36,6 +36,7 @@ void main() {
   testWidgets('手机实际起跑时补发礼花，跑跳和拾糖都能看到光效', _phoneFull);
   testWidgets('手机跟随系统减弱动态，整屏爱心、题字与起跑光饰仍可见且稳定', _phoneStill);
   testWidgets('轻柔模式拾取后点亮徽章，三拍心形、伴飞和花朵不再闪动', _quietRewards);
+  testWidgets('恋语花散中切到手机近景，首字不会被主角挡住', _closeTitle);
   testWidgets('八颗糖、存档旗和技能触发后衰减，连发有上限', _events);
   testWidgets('减少动画、传送、死亡、重新进入不会重放旧烟火', _clear);
   testWidgets('起跳和落地分别只触发一次，在地面回弹的帧也能触发', _jump);
@@ -124,8 +125,9 @@ Future<void> _play(WidgetTester t, int hz) async {
 
 Future<({int count, int hash})> _pixels(
   RunLights lights,
-  void Function(Canvas) draw,
-) async {
+  void Function(Canvas) draw, {
+  int threshold = 96,
+}) async {
   final view = lights.game.camera.visibleWorldRect;
   final recorder = PictureRecorder();
   final c = Canvas(recorder)
@@ -143,7 +145,7 @@ Future<({int count, int hash})> _pixels(
   picture.dispose();
   var count = 0;
   for (var i = 3; i < bytes.length; i += 4) {
-    if (bytes[i] > 96) count++;
+    if (bytes[i] > threshold) count++;
   }
   return (count: count, hash: Object.hashAll(bytes));
 }
@@ -222,6 +224,43 @@ Future<void> _phoneStill(WidgetTester t) async {
   }
   expect(fx.finale.active, isFalse);
   expect(g.userPaused, isFalse);
+  await _close(t);
+}
+
+Future<void> _closeTitle(WidgetTester t) async {
+  await SaveService.instance.setPlayerRole(PlayerRole.lumei);
+  final fx = await _open(t, phone: true, reduced: true);
+  final g = fx.game;
+  g.rightPressed = true;
+  for (var i = 0; i < 300 && fx.finale.power.stage != LoveStage.airborne; i++) {
+    g.update(1 / 60);
+  }
+  g.rightPressed = false;
+  for (var i = 0; i < 240 && !fx.finale.active; i++) {
+    g.update(1 / 60);
+  }
+  expect(fx.finale.active, isTrue);
+  final dance = g.world.children.whereType<HeartDance>().single;
+  final wide = await t.runAsync(() => _pixels(fx, dance.render));
+  g.setCloseCamera(true);
+  expect(g.camera.viewfinder.zoom, greaterThan(1));
+  final near = await t.runAsync(() => _pixels(fx, dance.render));
+  expect(near!.count, closeTo(wide!.count, wide.count * .04));
+  final p = g.player.position.toOffset();
+  final body = Rect.fromLTRB(p.dx - 36, p.dy - 88, p.dx + 38, p.dy);
+  final hidden = await t.runAsync(
+    () => _pixels(fx, (c) {
+      c.save();
+      c.clipRect(body);
+      fx.finale.render(c);
+      c.restore();
+    }, threshold: 224),
+  );
+  expect(hidden!.count, 0);
+  final shown = await t.runAsync(
+    () => _pixels(fx, fx.finale.render, threshold: 224),
+  );
+  expect(shown!.count, greaterThan(450));
   await _close(t);
 }
 

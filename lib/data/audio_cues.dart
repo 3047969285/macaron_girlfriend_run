@@ -20,6 +20,7 @@ enum AudioCue {
   shutter(SynthWav.shutter),
   surprise(SynthWav.surprise),
   combo(SynthWav.combo),
+  blossom(SynthWav.blossom),
   postcardDo(null, pitchHz: 261.63),
   postcardRe(null, pitchHz: 293.66),
   postcardMi(null, pitchHz: 329.63),
@@ -71,6 +72,7 @@ enum AudioCue {
     PlayerRole.lumei => lumeiVoice,
   };
 
+  bool get isFinale => spoken || this == blossom;
   final bool spoken;
   final Uint8List Function()? _synthesize;
   final double? pitchHz;

@@ -216,7 +216,7 @@ class AudioService {
       _interruptSongStart();
     }
     if (!identical(nextOwner, _owner)) {
-      _stopVoice();
+      stopFinale();
       unawaited(stopTheme());
     }
     _owner = nextOwner;
@@ -233,7 +233,7 @@ class AudioService {
     if (owner == null || identical(owner, _owner)) {
       _interruptSongStart();
       _owner = null;
-      _stopVoice();
+      stopFinale();
       unawaited(stopTheme());
     }
     return _music.leave(owner);
@@ -265,12 +265,20 @@ class AudioService {
     _syncInterlude();
   }
 
-  /// 收翼后由跑者自己说「恋语花散」，不抢道具主题或切换歌曲。
-  void longing(PlayerRole role) {
-    _playFx(AudioCue.voiceOf(role));
+  /// 一局只在首次收翼时轻声念出暗号，后续用相同节奏的琴声回应。
+  bool longing(PlayerRole role, {bool reprise = false}) {
+    final speak = !reprise && SaveService.instance.loveVoiceEnabled;
+    return _playFx(speak ? AudioCue.voiceOf(role) : AudioCue.blossom) && speak;
   }
 
-  void _stopVoice() {
+  void previewFinale(PlayerRole role) {
+    if (!soundOn) return;
+    _warmEffects();
+    _effects.unlock();
+    longing(role);
+  }
+
+  void stopFinale() {
     if (_effects case final VoiceCueBank bank) bank.stopVoice();
   }
 
@@ -299,7 +307,7 @@ class AudioService {
   }
 
   Future<void> pauseBgm() {
-    _stopVoice();
+    stopFinale();
     _interruptSongStart();
     unawaited(stopTheme());
     return _music.pause();

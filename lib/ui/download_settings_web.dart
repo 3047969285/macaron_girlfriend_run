@@ -22,10 +22,7 @@ extension type _Downloads(JSObject _) implements JSObject {
 
 void prioritizeWorld(int world, Size physical) {
   final song = SongProfile.songIndexOf(world);
-  _downloads?.prioritize(
-    AudioService.songs[song].asset,
-    useCompactLandscape(physical),
-  );
+  _downloads?.prioritize(AudioService.songs[song].asset, useCompactLandscape(physical));
 }
 
 Widget downloadSettings() {
@@ -80,12 +77,13 @@ class _DownloadTileState extends State<_DownloadTile> {
     final loading = data.phase == 'loading';
     final canStart = const ['paused', 'retry'].contains(data.phase);
     return ListTile(
+      contentPadding: EdgeInsets.zero,
       title: const Text('游戏资源'),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(_status(data), style: const TextStyle(fontSize: 12)),
-          if (data.total > 0) ...[
+          if (data.total > 0 && data.phase != 'complete') ...[
             const SizedBox(height: 6),
             LinearProgressIndicator(
               value: data.loaded / data.total,

@@ -2,21 +2,16 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:macaron_girlfriend_run/data/game_models.dart';
-import 'package:macaron_girlfriend_run/game/render/light_ink.dart';
+import 'package:macaron_girlfriend_run/game/render/love_power.dart';
+import 'package:macaron_girlfriend_run/game/render/love_silk.dart';
 
-/// 起舞在脚下展开，收翼时镜头内的两束烟火会合成心形。所有绘制只依赖当前时间。
+typedef _Stitch = ({Offset p, Offset normal});
+
+/// 起舞时的丝带沿螺旋上升，收翼时在镜头内会合成心。
 class LoveCrescendo {
-  LoveCrescendo(PlayerRole role) : ink = LightInk(role) {
-    _petalPaint.shader = Gradient.linear(
-      const Offset(-10, 0),
-      const Offset(10, 2),
-      [const Color(0xffbd235d), _rose, _cream],
-      const [0, .6, 1],
-    );
-  }
+  LoveCrescendo(PlayerRole role) : silk = LoveSilk(role);
 
-  final LightInk ink;
-  final _petalPaint = Paint();
+  final LoveSilk silk;
   final _fill = Paint();
   final _stroke = Paint()
     ..style = PaintingStyle.stroke
@@ -24,50 +19,29 @@ class LoveCrescendo {
     ..strokeCap = StrokeCap.round;
   final _arc = Path();
   final _thread = Path();
-  static const _cream = Color(0xfffffff0);
-  static const _gold = Color(0xffffd577);
-  static const _rose = Color(0xffff588c);
+  final _edge = <Offset>[];
+  static const _cream = LoveSilk.ivory;
+  static const _gold = LoveSilk.champagne;
   static const _sides = [-1.0, 1.0];
-  static final _petal = Path()
-    ..moveTo(-11, 1)
-    ..cubicTo(-4, -6, 9, -10, 8, -2)
-    ..quadraticBezierTo(15, 4, 6, 6)
-    ..quadraticBezierTo(-2, 8, -11, 1);
-  static final _vein = Path()
-    ..moveTo(-9, 1)
-    ..quadraticBezierTo(2, 3, 8, -2);
 
   void dispose() {
-    ink.dispose();
-    _petalPaint.shader?.dispose();
+    silk.dispose();
   }
 
-  /// 圆环随三拍起伏。两股光带沿各自的轨道从脚边往上盘旋。
+  /// 脚下的光带随舞步明暗起伏，花瓣沿同一条轨道旋起。
   void dance(Canvas c, double phase) {
-    final open = 1 - math.pow(1 - (phase * 4).clamp(0.0, 1.0), 3);
-    final pulse = math.sin(phase * math.pi * 6);
-    final reach = (.3 + .7 * open) * (1 + .045 * pulse);
+    final pulse = .5 + .5 * math.sin(phase * math.pi * 6);
+    final open = _ease(phase * 4);
     c.save();
-    c.translate(0, -7);
-    c.scale(reach);
-    c.save();
-    c.scale(1, .21);
-    ink.glow(c, Offset.zero, 170, .75);
-    c.restore();
-    final ring = Rect.fromCenter(center: Offset.zero, width: 281, height: 36);
+    c.translate(0, -10);
+    c.scale(.43 + .57 * open);
+    silk.halo(c, Offset.zero, 187, .86, aspect: .18);
     _arc.reset();
-    _arc.addOval(ring);
-    ink.thread(c, _arc, ink.second, 3.4, .95);
-    _arc.reset();
-    for (var k = 0; k < 8; k++) {
-      _arc.addArc(ring.inflate(6), k * math.pi / 4 + phase * 3, .52);
-    }
-    ink.thread(c, _arc, ink.color, 2.2, .75);
-    for (var i = 0; i < 18; i++) {
-      final angle = i * math.pi / 9 - phase * math.pi * 2;
-      final at = Offset(119 * math.cos(angle), 15 * math.sin(angle));
-      ink.spark(c, at, i % 3 == 0 ? 11 : 4, .96, angle);
-    }
+    _arc.addOval(const Rect.fromLTRB(-140, -18, 140, 18));
+    _stroke.color = silk.color.withValues(alpha: .33 + .17 * pulse);
+    c.drawPath(_arc, _stroke..strokeWidth = 8);
+    _stroke.color = _cream;
+    c.drawPath(_arc, _stroke..strokeWidth = 1.6);
     for (final side in _sides) {
       c.save();
       c.scale(side, 1);
@@ -79,46 +53,67 @@ class LoveCrescendo {
 
   void _spiral(Canvas c, double phase) {
     _arc.reset();
-    final spin = phase * math.pi * 3;
-    for (var i = 0; i <= 28; i++) {
-      final t = i / 28;
-      final angle = spin + t * 4.7;
-      final x = math.sin(angle) * (132 - 41 * t);
-      final y = 15 * math.cos(angle) - 114 * t;
+    final spin = phase * math.pi * 2.3;
+    for (var i = 0; i <= 38; i++) {
+      final t = i / 38;
+      final angle = spin + t * 5;
+      final x = math.sin(angle) * (142 - 51 * t);
+      final y = 15 * math.cos(angle) - 98 * t;
       if (i == 0) {
         _arc.moveTo(x, y);
       } else {
         _arc.lineTo(x, y);
       }
-      if (i % 4 == 0) {
-        ink.spark(c, Offset(x, y), 4 + 12 * t * t, .88, 0);
+      if (i % 9 == 0) {
+        silk.glint(c, Offset(x, y), 6 + 8 * t, .93);
       }
-      final drift = (phase * 1.5 + i * .37) % 1;
-      final at = Offset(x + 12 * math.cos(i * 7), y - 29 * drift);
-      c.drawCircle(
-        at,
-        2.3 * math.sin(drift * math.pi),
-        _fill..color = i.isEven ? _gold : _cream,
-      );
+      final drift = (phase * .91 + i * .37) % 1;
+      final at = Offset(x + 14 * math.cos(i * 7), y - 32 * drift);
+      if (i % 7 == 0) {
+        silk.petal(c, at, 9, angle, math.sin(i + phase), .95);
+      } else {
+        c.drawCircle(
+          at,
+          1.85 * math.sin(drift * math.pi),
+          _fill..color = _gold,
+        );
+      }
     }
-    ink.thread(c, _arc, ink.color, 3, .85);
+    _stroke.color = silk.color.withValues(alpha: .32);
+    c.drawPath(_arc, _stroke..strokeWidth = 7.5);
+    _stroke.color = _cream;
+    c.drawPath(_arc, _stroke..strokeWidth = 1.66);
   }
 
-  // 两段贝塞尔按弧长只采样一次，两道光从心尖向上爬升，在中间汇合。
-  static final _heart = _sampleHeart();
-  static List<Offset> _sampleHeart() {
-    final path = Path()
-      ..moveTo(0, 193)
-      ..cubicTo(66, 134, 309, 82, 309, -63)
-      ..cubicTo(309, -212, 114, -248, 0, -109);
+  // 左右两笔走不同的弧线。尾梢交叠后渐隐，顶端的交点留给最后一束光。
+  static const _steps = 96;
+  static final _left = _sample(
+    Path()
+      ..moveTo(91, 206)
+      ..cubicTo(19, 208, -24, 153, -86, 128)
+      ..cubicTo(-207, 76, -299, 43, -306, -61)
+      ..cubicTo(-315, -216, -113, -225, 6, -94),
+  );
+  static final _right = _sample(
+    Path()
+      ..moveTo(-39, 213)
+      ..cubicTo(43, 122, 271, 85, 306, -62)
+      ..cubicTo(342, -218, 151, -247, 6, -94),
+  );
+
+  static List<_Stitch> _sample(Path path) {
     final curve = path.computeMetrics().first;
-    return List.generate(
-      81,
-      (i) => curve.getTangentForOffset(curve.length * i / 80)!.position,
-    );
+    return List.generate(_steps + 1, (i) {
+      final t = curve.getTangentForOffset(curve.length * i / _steps)!;
+      return (p: t.position, normal: Offset(-t.vector.dy, t.vector.dx));
+    });
   }
 
-  /// 老镜头有超宽横屏和竖屏旋转两种模式，按实际画面比例适配，预留顶栏和落点。
+  static double _ease(double t) {
+    final f = t.clamp(0.0, 1.0);
+    return f * f * (3 - 2 * f);
+  }
+
   void paintFinale(Canvas c, Rect view, double seconds) {
     if (view.isEmpty ||
         !view.isFinite ||
@@ -127,154 +122,175 @@ class LoveCrescendo {
         seconds >= 2.55) {
       return;
     }
-    final width = math.min(view.width * .715, view.height * 1.44);
+    final width = math.min(view.width * .702, view.height * 1.44);
     final height = math.min(view.height * .64, width * .84);
     final sx = width / 618;
     final sy = height / 386;
     final frame = Size(view.width / sx, view.height / sy);
-    final progress = (seconds / .81).clamp(0.0, 1.0);
-    final count = (progress * (_heart.length - 1)).floor();
-    final alpha = ((2.02 - seconds) / .36).clamp(0.0, 1.0);
     c.save();
-    // 先抵消镜头，而后在局部坐标布局，长地图末段也不会因大数取整抖动。
     c.translate(view.left, view.top);
     c.clipRect(Offset.zero & view.size);
-    c.translate(view.width * .5, view.height * .44);
+    c.translate(view.width * .5, view.height * .428);
     c.scale(sx, sy);
-    for (final side in _sides) {
-      c.save();
-      c.scale(side, 1);
-      if (alpha > 0) _traceHeart(c, count, seconds, alpha);
-      _shower(c, frame, seconds, side);
-      c.restore();
-    }
-    if (seconds > .76 && seconds < 1.55) {
-      final shine = math.sin((seconds - .76) / .79 * math.pi);
-      ink.spark(c, _heart.last, 42 * shine, shine, 0);
+    _weave(c, _left, seconds, -1, frame);
+    _weave(c, _right, seconds, 1, frame);
+    final after = seconds - LovePower.bloomTime;
+    final open = _ease((after + .4) * 2.5);
+    final drift = _ease((after - .2) * 2.1);
+    silk.bloom(c, _left.last.p, 23, open, drift);
+    if (open > 0) {
+      silk.bloom(c, _left[54].p, 15, open, drift);
+      silk.bloom(c, _right[64].p, 13, open, drift);
+      final shine = _ease((after + .22) * 4.6) * _ease((.36 - after) * 2.8);
+      silk.glint(c, _left.last.p, 31 * shine, .78 * shine);
     }
     c.restore();
   }
 
-  void _traceHeart(Canvas c, int count, double t, double alpha) {
-    _arc.reset();
-    _thread.reset();
-    _arc.moveTo(_heart.first.dx, _heart.first.dy);
-    _thread.moveTo(_heart.first.dx, _heart.first.dy);
-    for (var i = 1; i <= count; i++) {
-      final p = _heart[i];
-      final sway = i * .28 - t * 7;
-      _arc.lineTo(p.dx, p.dy);
-      _thread.lineTo(p.dx + 12 * math.sin(sway), p.dy + 12 * math.cos(sway));
-    }
-    _stroke.color = ink.second.withValues(alpha: .28 * alpha);
-    c.drawPath(_arc, _stroke..strokeWidth = 34);
-    _stroke.color = _rose.withValues(alpha: .86 * alpha);
-    c.drawPath(_arc, _stroke..strokeWidth = 21);
-    _stroke.color = _gold.withValues(alpha: alpha);
-    c.drawPath(_arc, _stroke..strokeWidth = 14);
-    _stroke.color = ink.color.withValues(alpha: alpha);
-    c.drawPath(_arc, _stroke..strokeWidth = 9);
-    _stroke.color = _cream.withValues(alpha: alpha);
-    c.drawPath(_arc, _stroke..strokeWidth = 4);
-    ink.thread(c, _thread, _gold, 2.75, alpha);
-    for (var i = 0; i <= count; i++) {
-      final seed = i * 2.382;
-      final burn = (t * 1.42 + i * .617) % 1;
-      final p = _heart[i].translate(
-        (22 + 35 * burn) * math.sin(seed),
-        (15 + 35 * burn) * math.cos(seed),
-      );
-      final flare = alpha * math.sin(burn * math.pi);
-      if (i % 5 == 0) {
-        ink.spark(c, p, 6 + 11 * flare, flare, seed);
-      } else {
-        final color = i.isEven ? _gold : _cream;
-        c.drawCircle(
-          p,
-          1.4 + flare * 2.8,
-          _fill..color = color.withValues(alpha: flare),
-        );
+  /// 前两拍引出丝线，第三拍在花心会合。最后一个字响起后从尾梢开始松散。
+  void _weave(Canvas c, List<_Stitch> line, double t, double side, Size frame) {
+    final delay = side < 0 ? .02 : .13;
+    final head = _ease((t - delay) / .97);
+    if (head <= 0) return;
+    final tail = _ease((t - LovePower.bloomTime - .18 + .06 * side) / .74);
+    final first = _steps * tail;
+    final end = _steps * head;
+    final alpha = _ease(t * 5) * _ease((2.14 - t) * 2.5);
+    if (end - first >= 1 && alpha > .01) {
+      _veil(c, line, first, end, t, alpha);
+      if (t < 1.2) {
+        final tip = _tipAt(line, end);
+        silk.glint(c, tip, 16, alpha * _ease((1.2 - t) * 4));
       }
     }
-    final head = _heart[count];
-    ink.glow(c, head, 60, alpha);
-    ink.spark(c, head, 28, alpha, t * 3);
+    _dust(c, line, t, side, head);
+    _blossoms(c, line, t, side, frame);
   }
 
-  /// 轮廓里的花瓣在第二小节向外扬起。另有高处落花，让宽屏两侧也有前景。
-  void _shower(Canvas c, Size frame, double t, double side) {
-    final fade = ((2.55 - t) / .45).clamp(0.0, 1.0);
-    for (var i = 0; i < 40; i++) {
-      final birth = .82 * i / 40;
-      if (birth > t) break;
-      final seed = i * 2.382 + side;
-      final wind = math.cos(seed);
-      final age = math.max(0.0, t - 1.34 - .18 * wind);
-      final point = _heart[2 * i + 1].translate(
-        (26 + frame.width * age * .17) * wind +
-            15 * math.sin(seed + t * 3) +
-            62 * age,
-        23 * math.sin(seed) + age * (253 * age - 106 - 89 * wind),
-      );
-      final opacity = fade * ((t - birth) * 10).clamp(0.0, 1.0);
-      _flake(
-        c,
-        point,
-        frame,
-        turn: seed + t * (1 + wind),
-        opacity: opacity,
-        scale: .76 + .30 * wind,
-        emblem: i % 7 == 4,
-      );
-    }
-    if (t < 1.09) return;
-    for (var i = 0; i < 41; i++) {
-      final seed = i * 2.621 + side;
-      final age = t - 1.09 - (i * .377 % .64);
-      if (age <= 0) continue;
-      final p = Offset(
-        (i + .5) * frame.width / 82 + 39 * math.cos(age * 4 + seed),
-        frame.height * (-.47 + age * (.56 + .34 * math.cos(seed))),
-      );
-      final size = 1.1 + .64 * math.sin(seed + age * 2);
-      _flake(
-        c,
-        p,
-        frame,
-        turn: seed + age * 4,
-        opacity: fade * .92,
-        scale: size,
-        emblem: false,
-      );
-    }
+  // 高刷屏上光点可走半个采样间隔，避免按整段移动造成顿挫。
+  Offset _tipAt(List<_Stitch> line, double position) {
+    final nearest = position.floor();
+    if (nearest == _steps) return line.last.p;
+    return Offset.lerp(
+      line[nearest].p,
+      line[nearest + 1].p,
+      position - nearest,
+    )!;
   }
 
-  void _flake(
+  /// 以弧长的法线控制丝带的宽窄。光沿折面流动，核心亮线不做等距描边。
+  void _veil(
     Canvas c,
-    Offset p,
-    Size frame, {
-    required double turn,
-    required double scale,
-    required double opacity,
-    required bool emblem,
-  }) {
-    // 保留中间题字与文字外发光的空间。
-    if (p.dx.abs() < frame.width * .228 && p.dy.abs() < frame.height * .121) {
-      return;
+    List<_Stitch> line,
+    double start,
+    double end,
+    double t,
+    double alpha,
+  ) {
+    _arc.reset();
+    _thread.reset();
+    _edge.clear();
+    final first = start.floor(), last = end.ceil();
+    for (var i = first; i <= last; i++) {
+      final u = i / _steps;
+      final fade = math.min(i - start, end - i).clamp(0.0, 9.0) / 9;
+      final fold = math.sin(u * 11 + t * 2.65);
+      final knot = line[i];
+      final p = i == first
+          ? _tipAt(line, start)
+          : i == last
+          ? _tipAt(line, end)
+          : knot.p + knot.normal * (4.2 * fold * fade);
+      final width = (.8 + 11.7 * fold.abs()) * fade;
+      final outer = p + knot.normal * width;
+      if (i == first) {
+        _arc.moveTo(outer.dx, outer.dy);
+        _thread.moveTo(p.dx, p.dy);
+      } else {
+        _arc.lineTo(outer.dx, outer.dy);
+        _thread.lineTo(p.dx, p.dy);
+      }
+      _edge.add(p - knot.normal * (width * .55));
     }
-    if (emblem) {
-      ink.seal(c, p, scale * 12, turn, opacity);
-      return;
+    for (final p in _edge.reversed) {
+      _arc.lineTo(p.dx, p.dy);
     }
-    c.save();
-    c.translate(p.dx, p.dy);
-    c.rotate(turn);
-    c.scale(scale, scale * (.7 + .35 * math.cos(2 * turn)));
-    _petalPaint.color = _cream.withValues(alpha: opacity);
-    c.drawPath(_petal, _petalPaint);
-    _stroke.color = _cream.withValues(alpha: opacity);
-    c.drawPath(_petal, _stroke..strokeWidth = 1.25);
-    c.drawPath(_vein, _stroke..strokeWidth = .8);
-    c.restore();
+    _arc.close();
+    silk.ribbon(c, _arc, .49 * alpha);
+    _stroke.color = silk.color.withValues(alpha: alpha * .13);
+    c.drawPath(_thread, _stroke..strokeWidth = 12);
+    _stroke.color = _gold.withValues(alpha: alpha * .52);
+    c.drawPath(_thread, _stroke..strokeWidth = 3.4);
+    _stroke.color = _cream.withValues(alpha: alpha);
+    c.drawPath(_thread, _stroke..strokeWidth = 1.25);
+  }
+
+  void _dust(Canvas c, List<_Stitch> line, double t, double side, double head) {
+    final fade = _ease((2.46 - t) * 2.1);
+    for (var i = 0; i < 92; i++) {
+      final u = (i * .618 + .26 * side) % 1;
+      if (u > head) continue;
+      final seed = i * 3.976 + side * 3.3;
+      final pulse = .5 + .5 * math.sin(t * 5 + seed);
+      final release = math.max(0.0, t - LovePower.bloomTime - u * .42);
+      final across = 7 + 33 * math.pow(math.sin(seed), 6);
+      final anchor = line[(u * _steps).floor()];
+      final point =
+          anchor.p +
+          anchor.normal * (across * math.sin(seed * 3 + t * .65)) +
+          Offset(
+            -57 * release + 27 * release * math.cos(seed),
+            -90 * release * math.sin(seed),
+          );
+      final a = (.36 + .64 * pulse) * fade;
+      if (i % 13 == 0) {
+        silk.glint(c, point, 3 + 6 * pulse, a);
+      } else if (i % 8 == 0) {
+        silk.halo(c, point, 11 + 19 * pulse, a * .72);
+      } else {
+        _fill.color = (i.isEven ? _cream : _gold).withValues(alpha: a);
+        c.drawCircle(point, .65 + 1.3 * pulse, _fill);
+      }
+    }
+  }
+
+  void _blossoms(
+    Canvas c,
+    List<_Stitch> line,
+    double t,
+    double side,
+    Size frame,
+  ) {
+    final fade = _ease((2.55 - t) * 2.1);
+    for (var i = 0; i < 22; i++) {
+      final u = (.113 + i * .382 + side * .047) % 1;
+      final born = .22 + .83 * u - .04 * side;
+      if (t <= born) continue;
+      final seed = 17.75 * i + side;
+      final depth = .5 + .5 * math.cos(i * 4.23);
+      final drift = math.max(0.0, t - LovePower.bloomTime - .21 * u);
+      final age = t - born;
+      final origin = line[(u * _steps).floor()];
+      final wind = side * frame.width * (.14 + .24 * depth);
+      final lift = (105 + 190 * depth) * math.cos(seed * 3);
+      final dx = (wind - frame.width * .057) * drift + 9 * math.sin(seed + age);
+      final dy = lift * drift + frame.height * .46 * drift * drift;
+      final start =
+          origin.p +
+          origin.normal * ((11 + depth * 24) * math.sin(seed * 3.7 + age * .8));
+      final point = start.translate(dx, dy);
+      // 宽屏的题字更接近下方花枝，掠过字面的花瓣在接近时逐渐虚化。
+      final dxText = (point.dx.abs() / frame.width - .15) / .052;
+      final dyText = ((point.dy / frame.height - .092).abs() - .056) / .045;
+      final alpha = _ease(age * 4) * fade * _ease(math.max(dxText, dyText));
+      final size = (4.1 + 9.8 * depth) * (1 + drift * .53);
+      final turn = seed + .56 * age + 1.3 * drift * side;
+      if (i % 7 == 1) {
+        final glimmer = _ease(drift * 4) * alpha;
+        silk.halo(c, point, 51, .6 * glimmer);
+      }
+      if (i % 5 == 0) silk.halo(c, point, size * 2.3, alpha * .46);
+      silk.petal(c, point, size, turn, math.sin(seed + 2 * age), alpha);
+    }
   }
 }
