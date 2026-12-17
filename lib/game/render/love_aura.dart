@@ -14,7 +14,6 @@ import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 class LoveAura {
   LoveAura(this.power);
   final LovePower power;
-  bool reduceMotion = false;
   PlayerRole get _role => power.game.role;
   final _fill = Paint();
   final _stroke = Paint()
@@ -28,8 +27,6 @@ class LoveAura {
   LoveSilk get _silk => _crescendo.silk;
   LoveWings? _wings;
   final _wash = Paint();
-  Picture? _stillHeart;
-  Size _stillSize = Size.zero;
 
   static final _heart = Path()
     ..moveTo(0, 7)
@@ -37,7 +34,6 @@ class LoveAura {
     ..cubicTo(6, -13, 18, -3, 0, 7);
 
   void dispose() {
-    _stillHeart?.dispose();
     _wings?.dispose();
     _crescendo.dispose();
     _caption?.dispose();
@@ -45,7 +41,7 @@ class LoveAura {
   }
 
   void update(double dt) {
-    if (power.stage != LoveStage.airborne || reduceMotion) {
+    if (power.stage != LoveStage.airborne) {
       _trail.clear();
       _sample = 0;
       return;
@@ -61,18 +57,14 @@ class LoveAura {
     final stage = power.stage;
     final t = power.age;
     if (stage == LoveStage.running && power.hearts == 0) return;
-    if (!reduceMotion && _trail.length > 1) _ribbons(c);
+    if (_trail.length > 1) _ribbons(c);
     if (stage == LoveStage.longing) {
       final camera =
           CameraComponent.currentCamera ??
           (power.game.levelReady ? power.game.camera : null);
       final view = camera?.visibleWorldRect;
       if (view != null && view.isFinite && !view.isEmpty) {
-        if (reduceMotion) {
-          _paintStillHeart(c, view);
-        } else {
-          _crescendo.paintFinale(c, view, t);
-        }
+        _crescendo.paintFinale(c, view, t);
         return;
       }
     }
@@ -85,39 +77,18 @@ class LoveAura {
           _heartLight(c, 20 * (i - (power.hearts - 1) / 2), -h);
         }
       case LoveStage.dance:
-        _crescendo.dance(c, reduceMotion ? .52 : t / _role.danceLength);
+        _crescendo.dance(c, t / _role.danceLength);
         _say(c, '爱的力量', -h - 28);
       case LoveStage.airborne:
         _wings ??= LoveWings(_role, _silk);
-        _wings!.paint(c, t, h, still: reduceMotion);
+        _wings!.paint(c, t, h);
         _say(c, power.steeringFlight ? _role.moveName : '贴地展翼', -h - 30);
       case LoveStage.landing:
-        if (!reduceMotion && t < .58) _fallingPetals(c, t / .58);
+        if (t < .58) _fallingPetals(c, t / .58);
       case LoveStage.longing:
         _heartLight(c, 0, -h - 44);
         _say(c, '恋语花散', -h - 12);
     }
-    c.restore();
-  }
-
-  // 轻柔模式不必逐帧重新计算花瓣和曲线，镜头大小改变时才重录绘制指令。
-  void _paintStillHeart(Canvas c, Rect view) {
-    if (_stillHeart == null ||
-        (_stillSize.width - view.width).abs() > .01 ||
-        (_stillSize.height - view.height).abs() > .01) {
-      _stillHeart?.dispose();
-      _stillSize = view.size;
-      final recorder = PictureRecorder();
-      _crescendo.paintFinale(
-        Canvas(recorder),
-        Offset.zero & _stillSize,
-        LovePower.bloomTime,
-      );
-      _stillHeart = recorder.endRecording();
-    }
-    c.save();
-    c.translate(view.left, view.top);
-    c.drawPicture(_stillHeart!);
     c.restore();
   }
 

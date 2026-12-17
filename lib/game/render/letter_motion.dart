@@ -15,7 +15,6 @@ class LetterMotion extends Component {
   LetterMotion(this.game, {this.onImpact}) : super(priority: 38);
 
   final void Function(Offset)? onImpact;
-  bool reduceMotion = false;
 
   final MacaronGame game;
   late final _wings = LetterWings(game.songTheme);
@@ -29,7 +28,7 @@ class LetterMotion extends Component {
   double _takeoff = double.negativeInfinity;
   double _chargedUntil = 0;
   int _collected = 0;
-  bool _cooling = false;
+  int _lastHop = 0;
   Offset? _last;
 
   @visibleForTesting
@@ -44,7 +43,7 @@ class LetterMotion extends Component {
     super.onMount();
     game.world.children.register<EnemyDeathVisual>();
     _collected = game.collected;
-    _cooling = game.cooldownRatioOf(HeroSkill.airHop) > 0;
+    _lastHop = game.airHopSerial;
   }
 
   @override
@@ -61,9 +60,8 @@ class LetterMotion extends Component {
     final p = game.player;
     _clock += dt.clamp(0.0, 1 / 30);
     final feet = p.position.toOffset();
-    final cooling = game.cooldownRatioOf(HeroSkill.airHop) > 0;
-    final takeoff = cooling && !_cooling;
-    _cooling = cooling;
+    final takeoff = _lastHop != game.airHopSerial;
+    _lastHop = game.airHopSerial;
     final previous = _collected;
     _collected = game.collected;
 
@@ -75,19 +73,17 @@ class LetterMotion extends Component {
     _last = reset ? null : feet;
     if (reset) {
       _blossoms.clear();
-    } else {
-      _impacts();
-    }
-    if (reset || reduceMotion) {
       _silk.samples.clear();
       _flowers.clear();
       _takeoff = double.negativeInfinity;
       _chargedUntil = 0;
       return;
     }
-    if (takeoff) _takeoff = _clock;
+    _impacts();
     if (p.visuallyGrounded || p.flying || p.bridgeHanging) {
       _takeoff = double.negativeInfinity;
+    } else if (takeoff) {
+      _takeoff = _clock;
     }
     if (_collected > previous) {
       const interval = SongWorldTheme.rewardInterval;
@@ -112,7 +108,6 @@ class LetterMotion extends Component {
         _blossoms.add((at: at.translate(0, -hit.height * .5), birth: _clock));
         continue;
       }
-      if (reduceMotion) continue;
       if (_flowers.length == 3) _flowers.removeAt(0);
       onImpact?.call(at);
       _flowers.add((at: at, birth: _clock));
@@ -125,22 +120,26 @@ class LetterMotion extends Component {
     if (p.dead || p.reachedGoal) return;
     for (final flower in _blossoms) {
       final silk = _petals ??= LoveSilk(game.role);
-      final t = reduceMotion ? 0.0 : (_clock - flower.birth) / _flowerTime;
+      final t = (_clock - flower.birth) / _flowerTime;
       final gust = t * t;
       final at = flower.at.translate(26 * gust, -32 * t);
       silk.bloom(canvas, at, 21, 1, gust);
     }
-    if (reduceMotion) return;
     final charge = ((_chargedUntil - _clock) * 3).clamp(0.0, 1.0);
     _silk.paint(canvas, _clock, charge);
     for (final flower in _flowers) {
       _wings.impact(canvas, flower.at, (_clock - flower.birth) / _flowerTime);
     }
     if (airborne) {
+      // 从半展的姿势起跳，首帧就能辨认羽尖。
+      final t = (_clock - _takeoff) / _wingTime;
       _wings.unfold(
         canvas,
-        p.position.toOffset(),
-        (_clock - _takeoff) / _wingTime,
+        p.position.toOffset().translate(
+          0,
+          game.role == PlayerRole.lumei ? -8 : -31,
+        ),
+        .075 + .925 * t,
       );
     }
   }

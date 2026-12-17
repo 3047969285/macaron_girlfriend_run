@@ -223,7 +223,6 @@ Future<void> _depth(WidgetTester t) async {
   final target = g.totalCoins;
   final score = g.score;
   final keepsakes = RoleRoutePlan(g.level, g.role).keepsakes();
-  route.reduceMotion = true;
   for (final item in [...keepsakes, ...keepsakes]) {
     g.player.position.setValues(item.dx, item.dy + g.player.hitHeight * .5);
     route.update(1 / 60);

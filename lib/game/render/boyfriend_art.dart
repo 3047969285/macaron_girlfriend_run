@@ -8,12 +8,10 @@ import 'package:macaron_girlfriend_run/game/player/girlfriend_player.dart';
 import 'package:macaron_girlfriend_run/game/render/game_sheet.dart';
 import 'package:macaron_girlfriend_run/game/render/treat_art.dart';
 
-/// 每张图集都是相同的成年男主。缺帧时只从已经解码的同一套原画里选。
+/// 每张图集都是同一位十八岁的男主。缺帧时只从已经解码的同一套原画里选。
 enum _Sheet {
-  dance,
-  stride,
-  swing,
-  air,
+  poses,
+  run,
   ride;
 
   static final _atlases = [
@@ -25,29 +23,29 @@ enum _Sheet {
 /// source 是图集中的独立裁切区。以骨盆的横坐标和鞋底为基准，
 /// 伸出去的脚和抬起的手不参与居中。悬挂时改用手心对齐横杆。
 enum BoyfriendFrame {
-  idle(_Sheet.dance, Rect.fromLTRB(220, 5, 419, 622), 314, 122),
-  invite(_Sheet.dance, Rect.fromLTRB(835, 3, 1060, 621), 934, 122),
-  turn(_Sheet.dance, Rect.fromLTRB(179, 633, 587, 1247), 313, 126),
-  bow(_Sheet.dance, Rect.fromLTRB(731, 680, 1125, 1250), 895, 111),
+  idle(_Sheet.poses, Rect.fromLTRB(161, 2, 297, 442), 217, 127),
+  invite(_Sheet.poses, Rect.fromLTRB(586, 2, 734, 442), 663, 127),
+  turn(_Sheet.poses, Rect.fromLTRB(980, 0, 1270, 441), 1097, 129),
+  bow(_Sheet.poses, Rect.fromLTRB(1491, 20, 1634, 442), 1564, 121),
 
-  reach(_Sheet.stride, Rect.fromLTRB(12, 4, 608, 616), 304, 110, lift: 3),
-  plant(_Sheet.stride, Rect.fromLTRB(793, 2, 1105, 617), 924, 111),
-  dash(_Sheet.stride, Rect.fromLTRB(16, 631, 618, 1239), 311, 109),
-  push(_Sheet.stride, Rect.fromLTRB(773, 633, 1084, 1250), 925, 112),
-  pass(_Sheet.swing, Rect.fromLTRB(16, 5, 581, 613), 302, 111, lift: 2),
-  step(_Sheet.swing, Rect.fromLTRB(754, 5, 1068, 619), 923, 113),
-  drive(_Sheet.swing, Rect.fromLTRB(42, 632, 512, 1249), 293, 111, lift: 2),
-  contact(_Sheet.swing, Rect.fromLTRB(679, 632, 1190, 1249), 920, 110),
+  reach(_Sheet.run, Rect.fromLTRB(13, 0, 443, 397), 228, 113, lift: 9),
+  plant(_Sheet.run, Rect.fromLTRB(549, 1, 812, 433), 674, 122),
+  pass(_Sheet.run, Rect.fromLTRB(1026, 1, 1217, 434), 1112, 121),
+  push(_Sheet.run, Rect.fromLTRB(1427, 1, 1687, 434), 1553, 123),
+  dash(_Sheet.run, Rect.fromLTRB(12, 444, 443, 847), 224, 115, lift: 8),
+  contact(_Sheet.run, Rect.fromLTRB(526, 444, 834, 879), 666, 122),
+  step(_Sheet.run, Rect.fromLTRB(1022, 444, 1223, 880), 1111, 121),
+  drive(_Sheet.run, Rect.fromLTRB(1402, 444, 1687, 880), 1553, 123),
 
-  jump(_Sheet.air, Rect.fromLTRB(58, 3, 512, 648), 285, 110, lift: 3),
-  fall(_Sheet.air, Rect.fromLTRB(693, 2, 1062, 621), 936, 116),
-  duck(_Sheet.air, Rect.fromLTRB(25, 853, 620, 1219), 240, 67),
-  hang(_Sheet.air, Rect.fromLTRB(782, 625, 1101, 1216), 945, 105),
+  jump(_Sheet.poses, Rect.fromLTRB(67, 450, 381, 885), 247, 124, lift: 4),
+  fall(_Sheet.poses, Rect.fromLTRB(506, 455, 763, 885), 645, 122),
+  duck(_Sheet.poses, Rect.fromLTRB(1010, 619, 1223, 887), 1081, 72),
+  hang(_Sheet.poses, Rect.fromLTRB(1477, 444, 1666, 839), 1556, 107),
 
-  saddle(_Sheet.ride, Rect.fromLTRB(21, 54, 600, 636), 282, 126),
-  gallop(_Sheet.ride, Rect.fromLTRB(604, 107, 1254, 560), 906, 97, lift: 11),
-  car(_Sheet.ride, Rect.fromLTRB(0, 805, 621, 1121), 292, 74),
-  plane(_Sheet.ride, Rect.fromLTRB(622, 785, 1254, 1120), 918, 81);
+  saddle(_Sheet.ride, Rect.fromLTRB(30, 33, 555, 604), 278, 129),
+  gallop(_Sheet.ride, Rect.fromLTRB(555, 98, 1247, 554), 906, 102, lift: 11),
+  car(_Sheet.ride, Rect.fromLTRB(0, 768, 625, 1124), 290, 78),
+  plane(_Sheet.ride, Rect.fromLTRB(625, 780, 1246, 1124), 920, 82);
 
   const BoyfriendFrame(
     this._sheet,
@@ -86,12 +84,12 @@ class BoyfriendArt {
   static const _stride = [
     BoyfriendFrame.reach,
     BoyfriendFrame.plant,
-    BoyfriendFrame.push,
-    BoyfriendFrame.drive,
     BoyfriendFrame.pass,
+    BoyfriendFrame.push,
+    BoyfriendFrame.dash,
     BoyfriendFrame.contact,
     BoyfriendFrame.step,
-    BoyfriendFrame.jump,
+    BoyfriendFrame.drive,
   ];
   double? _lastX;
   double _phase = 0;
@@ -130,12 +128,7 @@ class BoyfriendArt {
   // 某张图集还在下载时保留人物。完全没有可用图像才交给游戏的兜底画法。
   BoyfriendFrame? _available(BoyfriendFrame target) {
     if (target.image != null) return target;
-    for (final spare in const [
-      BoyfriendFrame.idle,
-      BoyfriendFrame.step,
-      BoyfriendFrame.plant,
-      BoyfriendFrame.fall,
-    ]) {
+    for (final spare in const [BoyfriendFrame.idle, BoyfriendFrame.step]) {
       if (spare.image != null) return spare;
     }
     return null;

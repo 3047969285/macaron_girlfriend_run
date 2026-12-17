@@ -15,12 +15,11 @@ class LoopyFinish extends StatelessWidget {
     required this.world,
     required this.level,
     required this.masked,
-    required this.gentle,
     required this.progress,
   });
 
   final int world, level;
-  final bool masked, gentle;
+  final bool masked;
   final Animation<double> progress;
 
   static const contact = .46;
@@ -65,7 +64,7 @@ class LoopyFinish extends StatelessWidget {
               SafeArea(
                 child: RepaintBoundary(
                   child: CustomPaint(
-                    painter: _Embrace(world, progress, masked, gentle),
+                    painter: _Embrace(world, progress, masked),
                   ),
                 ),
               ),
@@ -81,12 +80,12 @@ class LoopyFinish extends StatelessWidget {
 enum _Frame { scarf, open, leap, hiddenHug, catchHug, rest }
 
 class _Embrace extends CustomPainter {
-  _Embrace(int world, this.progress, this.masked, this.gentle)
+  _Embrace(int world, this.progress, this.masked)
     : effects = LoveEffects(world),
       super(repaint: progress);
 
   final Animation<double> progress;
-  final bool masked, gentle;
+  final bool masked;
   final LoveEffects effects;
   final _ink = Paint()..filterQuality = FilterQuality.medium;
   final _light = Paint()
@@ -103,7 +102,7 @@ class _Embrace extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final t = gentle ? 1.0 : progress.value;
+    final t = progress.value;
     final close = const Interval(
       .25,
       .73,
@@ -123,7 +122,7 @@ class _Embrace extends CustomPainter {
     canvas.scale(198, 14);
     canvas.drawCircle(Offset.zero, 1, _light);
     canvas.restore();
-    if (!gentle) _lights(canvas, t, after);
+    _lights(canvas, t, after);
     if (after < 0) {
       _approach(canvas, t / LoopyFinish.contact);
     } else {
@@ -266,6 +265,5 @@ class _Embrace extends CustomPainter {
   bool shouldRepaint(_Embrace old) =>
       progress != old.progress ||
       masked != old.masked ||
-      gentle != old.gentle ||
       effects != old.effects;
 }

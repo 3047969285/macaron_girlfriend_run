@@ -69,10 +69,16 @@ function transfer(file, request) {
   return task;
 }
 
+// 角色换装会替换同名图和资源清单，HTTP 缓存也要与离线缓存使用同一个指纹。
+function characterResource(file) {
+  return file.startsWith('assets/assets/character/') || file === 'assets/AssetManifest.bin.json';
+}
+
 async function cacheFirst(event, file) {
   const cached = await matchCache(event.request);
   if (cached) return cached;
-  const task = transfer(file, event.request);
+  const request = characterResource(file) ? new Request(fileKey(file), event.request) : event.request;
+  const task = transfer(file, request);
   event.waitUntil(task.saved);
   return (await task.response).clone();
 }
@@ -121,7 +127,7 @@ async function downloadFile(file, reload) {
     if (previous && await saveFile(file, previous)) return true;
   }
   const script = file === 'main.dart.js' || file === 'flutter_bootstrap.js';
-  const url = script || reload ? fileKey(file) : new URL(file, BASE);
+  const url = script || reload || characterResource(file) ? fileKey(file) : new URL(file, BASE);
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 110000);
   try {

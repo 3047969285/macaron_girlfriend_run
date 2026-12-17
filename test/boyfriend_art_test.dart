@@ -33,8 +33,23 @@ Future<void> _checkSheets() async {
     expect(used.any(rect.overlaps), isFalse, reason: f.name);
     used.add(rect);
   }
-  expect(groups.length, 5);
-  expect(groups.values.every((r) => r.length == 4), isTrue);
+  expect(groups.values.map((r) => r.length), unorderedEquals([8, 8, 4]));
+  for (final entry in groups.entries) {
+    final pixels = (await entry.key.toByteData())!;
+    for (final rect in entry.value) {
+      var clear = 0;
+      var solid = 0;
+      for (var y = rect.top.toInt(); y < rect.bottom; y += 4) {
+        for (var x = rect.left.toInt(); x < rect.right; x += 4) {
+          final alpha = pixels.getUint8((y * entry.key.width + x) * 4 + 3);
+          if (alpha == 0) clear++;
+          if (alpha > 200) solid++;
+        }
+      }
+      expect(clear, greaterThan(100), reason: '动作底图需要透明 $rect');
+      expect(solid, greaterThan(100), reason: '人物没有落在裁切范围内 $rect');
+    }
+  }
 }
 
 void _checkStride() {
@@ -50,6 +65,7 @@ void _checkStride() {
     art.update();
   }
   expect(frames.length, 8);
+  expect(frames, isNot(contains(BoyfriendFrame.jump)));
   final frame = art.pose;
   player.facingRight = false;
   player.x += 320;

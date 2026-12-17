@@ -98,7 +98,6 @@ class _HomePageState extends State<HomePage> {
       onHow: () => _open(const HowToPlayPage()),
       onTasks: () => _open(const AchievementsPage()),
       onSettings: () => _open(const SettingsPage()),
-      portrait: save.playerRole == PlayerRole.boyfriend && save.equippedCosmeticId == 'classic',
       hero: _HeroFigure(role: save.playerRole, cosmeticId: save.equippedCosmeticId),
     );
   }
@@ -178,29 +177,10 @@ class _HeroFigureState extends State<_HeroFigure> {
     }
   }
 
-  Widget _boyfriendPortrait() => ShaderMask(
-    blendMode: BlendMode.dstIn,
-    shaderCallback: (rect) => const LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
-      stops: [0, .026, .74, 1],
-    ).createShader(rect),
-    child: Image.asset(
-      widget.role.portraitAsset,
-      fit: BoxFit.contain,
-      alignment: Alignment.bottomCenter,
-      filterQuality: FilterQuality.high,
-      excludeFromSemantics: true,
-      errorBuilder: (_, _, _) => CustomPaint(painter: _HeroPainter(_player)),
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
     final role = widget.role;
-    if (role == PlayerRole.boyfriend) {
-      if (widget.cosmeticId == 'classic') return _boyfriendPortrait();
+    if (role == PlayerRole.boyfriend && widget.cosmeticId != 'classic') {
       return FutureBuilder<void>(
         future: _art,
         builder: (context, state) => state.connectionState == ConnectionState.done

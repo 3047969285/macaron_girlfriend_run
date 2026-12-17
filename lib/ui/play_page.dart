@@ -108,7 +108,6 @@ class _PlayPageState extends State<PlayPage>
   AnimationController? _embrace;
   Timer? _achievementTimer;
   VoidCallback? _dismissAchievement;
-  bool _gentle = false;
   bool _scheduled = false;
   bool? _picked;
 
@@ -261,13 +260,7 @@ class _PlayPageState extends State<PlayPage>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final reduced = SaveService.instance.runEffects.reduced(
-      MediaQuery.disableAnimationsOf(context),
-    );
     prioritizeWorld(widget.worldIndex, View.of(context).physicalSize);
-    _gentle = reduced;
-    _dance.reduceMotion = _route.reduceMotion = reduced;
-    _love.reduceMotion = _lights.reduceMotion = _motion.reduceMotion = reduced;
   }
 
   void _syncControls() {
@@ -499,13 +492,7 @@ class _PlayPageState extends State<PlayPage>
           col < SuyanCanyon.rightWall.col;
       // 到达最高点后留约 90 毫秒的反应时间，之后回到原有的落地跳跃缓冲。
       const apexWindow = GameConstants.gravity * .09;
-      if (!hero.onGround &&
-          hero.coyoteTimer <= 0 &&
-          !hero.flying &&
-          !hero.bridgeHanging &&
-          !hero.dead &&
-          !betweenWalls &&
-          hero.velocity.y <= apexWindow) {
+      if (hero.canChainJump && !betweenWalls && hero.velocity.y <= apexWindow) {
         game.activateSkill(HeroSkill.airHop);
       }
     }
@@ -806,7 +793,7 @@ class _PlayPageState extends State<PlayPage>
     final motion = AnimationController(
       vsync: this,
       animationBehavior: AnimationBehavior.preserve,
-      duration: Duration(milliseconds: _gentle ? 760 : 2320),
+      duration: const Duration(milliseconds: 2320),
     );
     var caught = false;
     motion.addListener(() {
@@ -1172,7 +1159,6 @@ class _PlayPageState extends State<PlayPage>
                 level: widget.levelIndex,
                 progress: motion,
                 masked: !SaveService.instance.hasSeenFace(game.role),
-                gentle: _gentle,
               ),
           ],
         ),

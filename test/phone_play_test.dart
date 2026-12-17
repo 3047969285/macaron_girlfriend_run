@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +8,7 @@ import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/game/render/heart_dance.dart';
+import 'package:macaron_girlfriend_run/game/render/letter_motion.dart';
 import 'package:macaron_girlfriend_run/main.dart';
 import 'package:macaron_girlfriend_run/ui/controls.dart';
 import 'package:macaron_girlfriend_run/ui/dance_button.dart';
@@ -44,6 +47,12 @@ void main() {
   testWidgets('按住跳暂停后，继续的第一次按下仍能起跳', _resume);
   testWidgets('其他歌曲空中再按跳不会自动触发闪冲', _otherSkill);
   for (final keyboard in [false, true]) {
+    for (final role in PlayerRole.values) {
+      testWidgets(
+        '首关${keyboard ? "键盘" : "触屏"}二段跳时${role.name}显出双翼，落地收起',
+        (t) => _jumpWings(t, keyboard, role),
+      );
+    }
     testWidgets(
       '清水湾${keyboard ? "键盘" : "触屏"}在最高点再按跳可到达爱心平台',
       (tester) => _crossBay(tester, keyboard),
@@ -387,6 +396,58 @@ Future<void> _otherSkill(WidgetTester t) async {
   expect(game.cooldownRatioOf(HeroSkill.dash), 0);
   expect(game.cooldownRatioOf(HeroSkill.airHop), 0);
   await t.pumpWidget(const SizedBox.shrink());
+}
+
+Future<void> _jumpWings(WidgetTester t, bool keyboard, PlayerRole role) async {
+  await SaveService.instance.setPlayerRole(role);
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setString('run_effects', 'gentle');
+  t.platformDispatcher.accessibilityFeaturesTestValue =
+      FakeAccessibilityFeatures(disableAnimations: !keyboard);
+  addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+  final game = await _play(t);
+  final motion = game.world.children.whereType<LetterMotion>().single;
+  final controls = _BayControls(t, keyboard);
+  await controls.jump(true);
+  _ticks(game, 15);
+  await controls.jump(false);
+  expect(motion.airborne, isFalse);
+  await controls.jump(true);
+  game.update(1 / 60);
+  expect(game.cooldownRatioOf(HeroSkill.airHop), greaterThan(0));
+  expect(motion.airborne, isTrue);
+  final first = await t.runAsync(() => _wingArea(motion, 60));
+  expect(first, greaterThan(100), reason: '第二跳首帧左右都能看到羽翼');
+  _ticks(game, 12);
+  final open = await t.runAsync(() => _wingArea(motion, 158));
+  expect(open, greaterThan(320), reason: '展翼后两侧羽尖越过窄幅光环');
+  await controls.jump(false);
+  _ticks(game, 70);
+  expect(game.player.visuallyGrounded, isTrue);
+  expect(motion.airborne, isFalse);
+  expect(await t.runAsync(() => _wingArea(motion, 60)), 0);
+  await t.pumpWidget(const SizedBox.shrink());
+}
+
+Future<int> _wingArea(LetterMotion motion, int inner) async {
+  final feet = motion.game.player.position.toOffset();
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder)..translate(240 - feet.dx, 240 - feet.dy);
+  motion.render(canvas);
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(480, 280);
+  final bytes = (await image.toByteData())!;
+  image.dispose();
+  picture.dispose();
+  var left = 0;
+  var right = 0;
+  for (var y = 0; y < 280; y++) {
+    for (var x = 0; x < 240 - inner; x++) {
+      if (bytes.getUint8((y * 480 + x) * 4 + 3) > 128) left++;
+      if (bytes.getUint8((y * 480 + 479 - x) * 4 + 3) > 128) right++;
+    }
+  }
+  return left < right ? left : right;
 }
 
 Future<void> _crossBay(WidgetTester t, bool keyboard) async {

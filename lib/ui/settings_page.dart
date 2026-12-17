@@ -24,7 +24,6 @@ class AudioSliderRules {
 class _SettingsPageState extends State<SettingsPage> {
   late int fpsMode;
   late int webFrameLimit;
-  late RunEffects effects;
   late PlayerRole role;
   late bool sound;
   late bool music;
@@ -42,7 +41,6 @@ class _SettingsPageState extends State<SettingsPage> {
     voice = _save.loveVoiceEnabled;
     fpsMode = _save.fpsMode;
     webFrameLimit = _save.webFrameLimit;
-    effects = _save.runEffects;
     role = _save.playerRole;
     sound = _save.soundEnabled;
     music = _save.musicEnabled;
@@ -247,7 +245,6 @@ class _SettingsPageState extends State<SettingsPage> {
         padding: EdgeInsets.fromLTRB(inset, 12, inset, 32),
         children: [
           if (kIsWeb) downloadSettings(),
-          _runEffects(),
           _section('声音'),
           _slider(
             '音效音量',
@@ -285,29 +282,6 @@ class _SettingsPageState extends State<SettingsPage> {
         const SizedBox(width: 16),
         const Expanded(child: Divider(color: Keepsake.line)),
       ],
-    ),
-  );
-
-  Widget _runEffects() => ListTile(
-    contentPadding: EdgeInsets.zero,
-    title: const Text('跑酷特效'),
-    subtitle: Text(
-      effects.reduced(MediaQuery.disableAnimationsOf(context)) ? '保留花雨和光翼，减少闪动' : '展翼、花雨与心形光轨',
-    ),
-    trailing: DropdownButton<RunEffects>(
-      value: effects,
-      underline: const SizedBox.shrink(),
-      borderRadius: BorderRadius.circular(12),
-      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Keepsake.rose),
-      items: [
-        for (final mode in RunEffects.values)
-          DropdownMenuItem(value: mode, child: Text(mode.label)),
-      ],
-      onChanged: (mode) async {
-        if (mode == null) return;
-        setState(() => effects = mode);
-        await _save.setRunEffects(mode);
-      },
     ),
   );
 

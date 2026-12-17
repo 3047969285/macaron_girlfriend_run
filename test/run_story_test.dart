@@ -22,7 +22,7 @@ void main() {
   test('最后一章回应第一次选择，兼容未做选择的旧存档', _finale);
   test('同角色同路线重玩少打断，改选、切换角色与旧进度仍能看到新故事', _replay);
   test('选择存档支持跨关、覆盖、隔离、重置和无效输入', _save);
-  test('起落和回信各触发一次，暂停冻结，传送和减少动画及时清除', _motion);
+  test('起落和回信各触发一次，暂停冻结，传送和死亡及时清除', _motion);
 }
 
 void _arcs() {
@@ -246,8 +246,9 @@ void _motion() {
   p.x += 400;
   fx.update(.016);
   expect(fx.together, isFalse);
-  fx.reduceMotion = true;
+  p.kill();
   fx.answer();
   fx.catchLetter(p.position.toOffset());
+  fx.update(.016);
   expect(fx.together || fx.unfolding, isFalse);
 }

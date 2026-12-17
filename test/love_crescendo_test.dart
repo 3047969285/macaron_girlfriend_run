@@ -15,7 +15,7 @@ void main() {
   }
   test('先描边再铺满两翼花雨，结束、非法时间和空镜头不留残影', _timing);
   test('清屏时刻心形收拢，题字、角色和落点保留空间，三位角色各有光色', _bloom);
-  test('舞台有立体光圈，三位跑者有独立的翼形，减弱动画时光翼静止', _flight);
+  test('舞台有立体光圈，三位跑者的舞步和独立翼形随时间变化', _flight);
 }
 
 Future<void> _framing(Size size) async {
@@ -133,17 +133,16 @@ Future<void> _flight() async {
       greaterThan(450),
     );
     appearances.add(Object.hashAll(wings));
-    fx.reduceMotion = true;
-    final still = await draw(LoveStage.dance, .03);
-    expect(_area(still, size), greaterThan(1200));
+    final invitation = await draw(LoveStage.dance, .03);
+    expect(_area(invitation, size), greaterThan(1200));
     expect(
       Object.hashAll(await draw(LoveStage.dance, .8)),
-      Object.hashAll(still),
+      isNot(Object.hashAll(invitation)),
     );
     final early = await draw(LoveStage.airborne, .12);
     expect(_area(early, size), greaterThan(1200));
     final late = await draw(LoveStage.airborne, 1.54);
-    expect(Object.hashAll(early), Object.hashAll(late));
+    expect(Object.hashAll(early), isNot(Object.hashAll(late)));
     final words = await draw(LoveStage.longing, .8);
     expect(_area(words, size), greaterThan(60));
     expect(_area(words, size, const Rect.fromLTRB(0, 0, .25, 1)), 0);

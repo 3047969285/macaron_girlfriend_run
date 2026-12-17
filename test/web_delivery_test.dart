@@ -109,6 +109,7 @@ def release(root):
     key = "const DELIVERY_REVISION = "
     revision = worker.split(key)[1].split(';')[0]
     assert key + revision in script and revision != 'null'
+    assert "register('offline_sw.js?v=" + revision.strip("'") + "'" in (root/'index.html').read_text()
     files = json.loads(worker.split("const DELIVERY_FILES = ")[1].split(';')[0])
     for name,(size,digest) in files.items():
         data = (root/name).read_bytes()

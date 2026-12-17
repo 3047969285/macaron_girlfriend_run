@@ -85,22 +85,21 @@ class PetalLights {
     }
   }
 
-  void paint(Canvas c, Offset feet, bool right, {bool still = false}) {
-    if (!still) _pickupPetals(c);
+  void paint(Canvas c, Offset feet, bool right) {
+    _pickupPetals(c);
     if (_sinceStep < 1.36) {
       c.save();
       c.translate(_stage.dx, _stage.dy);
-      _ribbons(c, still);
-      if (!still && _beat == 3) {
+      _ribbons(c);
+      if (_beat == 3) {
         _shower(c, const Offset(0, -116), _sinceStep / 1.36, 34, 147);
       }
       c.restore();
     }
-    // 三拍和追糖仍按游戏时间结算，轻柔模式只保留各阶段的静态构图。
     if (inBloom) {
-      _flowerRain(c, feet, still || right, still ? 1.26 : _sinceRain);
+      _flowerRain(c, feet, right, _sinceRain);
     }
-    if (flightLeft > 0) _butterflies(c, feet, right, still ? .7 : _sinceWin);
+    if (flightLeft > 0) _butterflies(c, feet, right, _sinceWin);
   }
 
   void _pickupPetals(Canvas c) {
@@ -140,10 +139,10 @@ class PetalLights {
     }
   }
 
-  void _ribbons(Canvas c, bool still) {
-    final t = still ? 1.0 : (_sinceStep / .46).clamp(0.0, 1.0);
-    final intensity = still ? 1.0 : (1.36 - _sinceStep).clamp(0.0, .6) / .6;
-    final phase = still ? 0.0 : _clock * 10;
+  void _ribbons(Canvas c) {
+    final t = (_sinceStep / .46).clamp(0.0, 1.0);
+    final intensity = (1.36 - _sinceStep).clamp(0.0, .6) / .6;
+    final phase = _clock * 10;
     final start = const [0.0, .36, .75][_beat - 1];
     final end = const [.36, .75, 1.0][_beat - 1];
     final progress = start + (end - start) * (1 - (1 - t) * (1 - t));

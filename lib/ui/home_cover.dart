@@ -24,7 +24,6 @@ class HomeCover extends StatelessWidget {
     required this.level,
     required this.cleared,
     required this.hero,
-    this.portrait = false,
     required this.role,
     required this.onSwitch,
     required this.onContinue,
@@ -37,7 +36,6 @@ class HomeCover extends StatelessWidget {
 
   final int world, level, cleared;
   final Widget hero;
-  final bool portrait;
   final PlayerRole role;
   final VoidCallback onSwitch;
   final VoidCallback onContinue, onMap, onShop, onHow, onTasks, onSettings;
@@ -104,16 +102,19 @@ class HomeCover extends StatelessWidget {
     final bottom = (h * .061 - 11).clamp(0.0, 72.0);
     final tall = h / w > .78;
     final foot = h - bottom - math.max(47.0, 43 * u) - (tall ? h * .065 : 0);
-    final figure = math.min(h * .52, w * .47);
+    // 两张全身立绘留足面部细节，裙摆和鞋底在切换按钮上方对齐。
+    final figure = role == PlayerRole.lumei
+        ? math.min(h * .52, w * .47)
+        : math.min(math.min(h * .66, w * .55), foot - top - 46 * u);
     final center = w * .764;
     return Stack(
       fit: StackFit.expand,
       children: [
         Positioned(
-          left: portrait ? w * .53 : center - figure * .39,
-          width: portrait ? w * .47 : figure * .78,
-          top: portrait ? top + 45 * u : foot - figure,
-          bottom: portrait ? 0 : h - foot,
+          left: center - figure * .39,
+          width: figure * .78,
+          top: foot - figure,
+          bottom: h - foot,
           child: _runner(context),
         ),
         Positioned(top: top, left: margin, right: margin, child: _masthead(u)),
@@ -148,7 +149,7 @@ class HomeCover extends StatelessWidget {
         Stack(fit: StackFit.expand, children: [...previous, ?current]),
     child: CustomPaint(
       key: ValueKey(role),
-      painter: portrait ? null : const _GroundLight(),
+      painter: const _GroundLight(),
       child: hero,
     ),
   );

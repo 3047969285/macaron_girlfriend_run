@@ -134,6 +134,7 @@ class GirlfriendPlayer extends PositionComponent {
 
   void reviveAt(Vector2 pos) {
     dead = false;
+    _hasFooting = false;
     ducking = false;
     size = Vector2(standWidth, standHeight);
     position.setFrom(pos);
@@ -160,6 +161,16 @@ class GirlfriendPlayer extends PositionComponent {
   /// 不到 4.5 像素时，仍按站立姿态绘制，并把脚钉在落地高度。
   double _groundGrace = 0;
   double _lastGroundY = 0;
+  bool _hasFooting = false;
+
+  /// 出生后碰撞检测要过几帧才能确认脚底。此时第一跳仍应走普通跳跃缓冲。
+  bool get canChainJump =>
+      (_hasFooting || velocity.y < 0) &&
+      !onGround &&
+      coyoteTimer <= 0 &&
+      !flying &&
+      !bridgeHanging &&
+      !dead;
 
   bool get visuallyGrounded =>
       onGround ||
@@ -205,6 +216,7 @@ class GirlfriendPlayer extends PositionComponent {
     }
     _plantShotTimer = math.max(0, _plantShotTimer - dt);
     if (onGround) {
+      _hasFooting = true;
       _groundGrace = 0.15;
       _lastGroundY = position.y;
     } else {

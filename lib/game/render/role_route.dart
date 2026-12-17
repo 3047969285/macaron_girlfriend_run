@@ -15,7 +15,6 @@ class RoleRoute extends Component {
   RoleRoute(this.game) : super(priority: 14);
 
   final MacaronGame game;
-  bool reduceMotion = false;
   final _steps = <_RouteDeck>[];
   final _tokens = <Offset>[];
   final _claimed = <int>{};
@@ -53,7 +52,7 @@ class RoleRoute extends Component {
   void update(double dt) {
     final p = game.player;
     if (dt <= 0 || game.userPaused || p.dead || p.reachedGoal) return;
-    if (!reduceMotion) _age += math.min(dt, 1 / 30);
+    _age += math.min(dt, 1 / 30);
     if (_tokens.isEmpty) return;
     final center = Offset(p.x, p.y - p.hitHeight * .5);
     for (var i = 0; i < _tokens.length; i++) {
@@ -88,7 +87,7 @@ class RoleRoute extends Component {
     };
     AudioService.instance.collectNote(notes[count - 1]);
     final at = Vector2(marker.dx, marker.dy);
-    if (!reduceMotion) game.fx.coinSparkle(at);
+    game.fx.coinSparkle(at);
     final label = switch (game.role) {
       PlayerRole.boyfriend => '信送到了',
       PlayerRole.girlfriend => '花开了',
@@ -118,7 +117,7 @@ class RoleRoute extends Component {
 
   void _showToken(Canvas c, int i, Offset at, bool open) {
     if (_claimed.contains(i)) return;
-    _art.charm(c, at, reduceMotion ? 0 : _age * 2.8 + i, open: open);
+    _art.charm(c, at, _age * 2.8 + i, open: open);
   }
 }
 

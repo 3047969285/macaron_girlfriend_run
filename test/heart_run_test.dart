@@ -39,7 +39,7 @@ Future<void> _run(WidgetTester tester, PlayerRole role) async {
   await tester.pumpWidget(GameWidget(game: g));
   await tester.pump(const Duration(milliseconds: 110));
   g.pauseEngine();
-  final dance = HeartDance(g)..reduceMotion = role == PlayerRole.girlfriend;
+  final dance = HeartDance(g);
   g.world.add(dance);
   for (var i = 0; i < 20; i++) {
     g.update(1 / 60);

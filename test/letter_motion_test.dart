@@ -23,9 +23,7 @@ void main() {
   }
   testWidgets('普通跳与二段展翼区分，冷却不重复，传送、死亡不留旧轨迹', _leap);
   testWidgets('击败时只在原地绽一次花，连续击败数有上限', _blooms);
-  for (final gentle in [false, true]) {
-    testWidgets('清屏每个位置各出一朵花，不叠加撞击烟花，轻柔模式 $gentle', (t) => _cleared(t, gentle));
-  }
+  testWidgets('清屏时各个落点依次开花，不叠加撞击烟花', _cleared);
 }
 
 Future<LetterMotion> _start(
@@ -131,10 +129,9 @@ Future<void> _blooms(WidgetTester t) async {
   expect(motion.blooms, 0);
 }
 
-Future<void> _cleared(WidgetTester t, bool gentle) async {
+Future<void> _cleared(WidgetTester t) async {
   var impacts = 0;
   final motion = await _start(t, impact: (_) => impacts++);
-  motion.reduceMotion = gentle;
   final game = motion.game;
   final enemy = game.enemies.first;
   final points = List.generate(5, (i) => Offset(192.0 * i + 160, 290));
@@ -156,7 +153,7 @@ Future<void> _cleared(WidgetTester t, bool gentle) async {
   game.userPaused = false;
   _advance(game, .25);
   final next = await t.runAsync(() => _pixels(motion, points.first));
-  expect(next, gentle ? equals(first) : isNot(equals(first)));
+  expect(next, isNot(equals(first)));
   _advance(game, .4);
   for (final at in points) {
     expect(await t.runAsync(() => _pixels(motion, at)), 0);

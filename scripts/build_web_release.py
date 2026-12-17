@@ -150,7 +150,10 @@ def stamp_startup(build: Path) -> None:
     script = script.replace(key, f"const ENTRY_REVISION = '{entry}'")
     files = delivery_files(build)
     manifest = json.dumps(files, separators=(",", ":"))
-    revision = hashlib.sha256((manifest + script + page).encode()).hexdigest()
+    sw = worker.read_text(encoding="utf-8") if worker.exists() else ""
+    revision = hashlib.sha256((manifest + script + page + sw).encode()).hexdigest()
+    if sw:
+        page = page.replace("'offline_sw.js'", f"'offline_sw.js?v={revision}'")
     version = f"const DELIVERY_REVISION = '{revision}'"
     loader.write_text(script.replace(version_key, version), encoding="utf-8")
     # 旧浏览器可能只刷新 HTML，预载与实际执行必须一起切到新引导脚本。
@@ -159,8 +162,7 @@ def stamp_startup(build: Path) -> None:
     if page.count(loader.name) != 2:
         raise RuntimeError("引导脚本的预载和执行地址不一致")
     index.write_text(page.replace(loader.name, f"{loader.name}?v={digest}"), encoding="utf-8")
-    if worker.exists():
-        sw = worker.read_text(encoding="utf-8")
+    if sw:
         file_key = "const DELIVERY_FILES = {}"
         if sw.count(file_key) != 1 or sw.count(version_key) != 1:
             raise RuntimeError("离线下载清单版本标记不匹配")

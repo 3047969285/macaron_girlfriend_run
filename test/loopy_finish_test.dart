@@ -38,9 +38,9 @@ void main() {
   });
 
   testWidgets('第一关碰旗，读完故事才跑向小蓝，相拥后结算一次', _first);
-  testWidgets('相认后重玩不再遮面，轻柔模式直接相拥', _gentle);
+  testWidgets('相认后旧设置不再遮面，完整跑向小蓝', _replay);
   for (final reduced in [false, true]) {
-    testWidgets('跟随系统设置减少动态效果 $reduced', (t) => _system(t, reduced));
+    testWidgets('完整拥抱不受设备动画偏好影响 $reduced', (t) => _system(t, reduced));
   }
   testWidgets('拥抱途中销毁页面，不把上一局的回调带到新页面', _exit);
   testWidgets('歌曲深处也有拥抱，不影响主线星级', _depth);
@@ -85,7 +85,6 @@ Future<void> _close(WidgetTester t) async {
 }
 
 Future<void> _first(WidgetTester t) async {
-  await _save.setRunEffects(RunEffects.full);
   final game = await _reach(t);
   expect(game.player.reachedGoal, isTrue);
   expect(find.byType(MemoryScene), findsOneWidget);
@@ -94,7 +93,6 @@ Future<void> _first(WidgetTester t) async {
   await _afterStory(t);
   final clip = t.widget<LoopyFinish>(_finish);
   expect(clip.masked, isTrue);
-  expect(clip.gentle, isFalse);
   expect(Partner.otter.nickname, '小蓝');
   await t.pump(const Duration(milliseconds: 510));
   expect(clip.progress.value, inExclusiveRange(0, LoopyFinish.contact));
@@ -123,22 +121,24 @@ Future<void> _system(WidgetTester t, bool reduced) async {
   t.platformDispatcher.accessibilityFeaturesTestValue =
       FakeAccessibilityFeatures(disableAnimations: reduced);
   addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
-  expect(_save.runEffects, RunEffects.system);
   await _reach(t);
   await _afterStory(t);
-  expect(t.widget<LoopyFinish>(_finish).gentle, reduced);
+  await t.pump(const Duration(milliseconds: 900));
+  expect(t.widget<LoopyFinish>(_finish).progress.value, closeTo(.39, .025));
   await _close(t);
 }
 
-Future<void> _gentle(WidgetTester t) async {
+Future<void> _replay(WidgetTester t) async {
   await _save.rememberFace(PlayerRole.lumei);
-  await _save.setRunEffects(RunEffects.gentle);
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setString('run_effects', 'gentle');
   await _reach(t);
   await _afterStory(t);
   final clip = t.widget<LoopyFinish>(_finish);
   expect(clip.masked, isFalse);
-  expect(clip.gentle, isTrue);
   await t.pump(const Duration(milliseconds: 900));
+  expect(clip.progress.value, lessThan(LoopyFinish.contact));
+  await t.pump(const Duration(milliseconds: 1550));
   await t.pump();
   expect(find.byType(LevelPostcard), findsOneWidget);
   await _close(t);

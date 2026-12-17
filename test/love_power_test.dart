@@ -31,7 +31,7 @@ void main() {
   test('停止、按跳、按下和低顶能让出操作，载具与原飞行时间不受影响', _cancel);
   test('冲刺从起舞到收翼保留落点，降速或按跳不会被飞行接管', _precision);
   test('跑者要在五秒内接上下一颗，持续跑动也能攒满心情', _charge);
-  test('三条线的飞行和落地字幕都能绘制，减少动态效果保留台词', _render);
+  test('三条线的飞行、收翼和落地字幕都能绘制', _render);
 }
 
 double _max(double a, double b) => a > b ? a : b;
@@ -183,19 +183,16 @@ void _render() {
     final aura = LoveAura(s);
     final recorder = PictureRecorder();
     final canvas = Canvas(recorder);
-    for (final reduced in [true, false]) {
-      aura.reduceMotion = reduced;
-      for (final stage in LoveStage.values) {
-        s
-          ..stage = stage
-          ..hearts = 2
-          ..age = .6;
-        for (var i = 0; i < 24; i++) {
-          s.game.player.x += 4;
-          aura.update(1 / 30);
-        }
-        aura.paint(canvas, Offset.zero);
+    for (final stage in LoveStage.values) {
+      s
+        ..stage = stage
+        ..hearts = 2
+        ..age = .6;
+      for (var i = 0; i < 24; i++) {
+        s.game.player.x += 4;
+        aura.update(1 / 30);
       }
+      aura.paint(canvas, Offset.zero);
     }
     recorder.endRecording().dispose();
     aura.dispose();

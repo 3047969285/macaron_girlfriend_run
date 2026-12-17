@@ -11,7 +11,6 @@ class LoveFinale extends Component {
   LoveFinale(this.power) : super(priority: 98);
 
   final LovePower power;
-  bool reduceMotion = false;
   static const _words = '恋语花散';
   // 三段配音都在钢琴前奏后开口，第二个字和第三个字之间有短暂停顿。
   static const _beats = [.23, .58, 1.04, LovePower.bloomTime];
@@ -28,15 +27,13 @@ class LoveFinale extends Component {
       !power.game.player.dead &&
       !power.game.player.reachedGoal;
 
-  // 轻柔模式直接呈现题字完成后的构图，保持原有技能和配音时长。
-  double get _time => reduceMotion ? LovePower.bloomTime + .26 : power.age;
 
   double _ease(double value) {
     final t = value.clamp(0.0, 1.0);
     return t * t * (3 - 2 * t);
   }
 
-  double get _light => _ease(_time * 4) * _ease((2.57 - _time) * 2);
+  double get _light => _ease(power.age * 4) * _ease((2.57 - power.age) * 2);
 
   void paintBackdrop(Canvas c, Rect view) {
     if (!active || view.isEmpty || !view.isFinite) return;
@@ -59,7 +56,7 @@ class LoveFinale extends Component {
       _wash..color = LoveSilk.ivory.withValues(alpha: _light),
     );
     c.restore();
-    if (!reduceMotion && _time < .62) _summon(c, view);
+    if (power.age < .62) _summon(c, view);
   }
 
   // 收翼时的两缕余光从角色出发，落在爱心交叉处，只在钢琴前奏中出现。
@@ -67,8 +64,8 @@ class LoveFinale extends Component {
     final p = power.game.player;
     final start = p.position.toOffset().translate(0, -p.hitHeight * .56);
     final end = Offset(view.center.dx, view.top + view.height * .71);
-    final head = _ease(_time / .33);
-    final alpha = _ease(_time * 12) * _ease((.62 - _time) * 3);
+    final head = _ease(power.age / .33);
+    final alpha = _ease(power.age * 12) * _ease((.62 - power.age) * 3);
     for (final side in const [-1.0, 1.0]) {
       final control = start.translate(
         side * view.height * .27,
@@ -156,10 +153,10 @@ class LoveFinale extends Component {
   }
 
   void _reveal(Canvas c, int i) {
-    final t = _time - _beats[i];
+    final t = power.age - _beats[i];
     if (t < 0) return;
     final appear = _ease(t * 4.3);
-    final alpha = appear * _ease((2.54 - _time) * 2.3);
+    final alpha = appear * _ease((2.54 - power.age) * 2.3);
     if (alpha < .005) return;
     final letter = _letters[i];
     c.save();

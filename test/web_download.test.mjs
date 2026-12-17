@@ -18,13 +18,14 @@ const files = [current, original, photo, engine, 'canvaskit/canvaskit.wasm',
   'assets/assets/worlds/lost.webp', 'assets/assets/audio/morning.mp3',
   ...Array.from({ length: 9 }, (_, i) => 'assets/assets/character/' + i + '.webp')];
 
-function simulate({ saveData = false, slow = false, fail = () => false, disconnectAt } = {}) {
+function simulate({ saveData = false, slow = false, fail = () => false, disconnectAt, revision = 'release' } = {}) {
   const window = Object.assign(new EventTarget(), { isSecureContext: true });
   const worker = new EventTarget();
-  const records = { hits: [], max: 0, stored: new Set([engine]) };
+  const records = { hits: [], max: 0, stored: new Set([engine]), launches: 0 };
   const navigator = { serviceWorker: worker, onLine: true, connection: { saveData } };
   let active = 0;
   worker.controller = {
+    scriptURL: 'https://example.test/play/offline_sw.js?v=' + revision,
     async postMessage({ file, complete }, [port]) {
       if (complete) return port.postMessage(true);
       if (!file) {
@@ -50,7 +51,7 @@ function simulate({ saveData = false, slow = false, fail = () => false, disconne
     document: { baseURI: 'https://example.test/play/', createElement: () => ({ canPlayType: () => 'maybe' }) },
     innerWidth: 844, innerHeight: 390, localStorage: { setItem: (k, v) => settings.set(k, v) },
     performance: { now: () => slow ? 15000 : 50, getEntriesByType: () => [{ name: '/' + engine }] },
-    _flutter: { buildConfig: { builds: [build] }, loader: { load: async () => {} } },
+    _flutter: { buildConfig: { builds: [build] }, loader: { load: async () => records.launches++ } },
   });
   assert.equal(build.mainJsPath, 'https://example.test/play/main.dart.js?v=script');
   const api = window.macaronDownloads;
@@ -66,6 +67,26 @@ async function until(ready) {
   }
   assert.fail('下载状态未及时到达');
 }
+
+test('旧缓存升级先等新服务接管，同版刷新直接启动', async () => {
+  assert.equal(simulate({ saveData: true }).records.launches, 1);
+  const { records, navigator } = simulate({ revision: 'previous', saveData: true });
+  assert.equal(records.launches, 0);
+  const sw = navigator.serviceWorker;
+  sw.controller.scriptURL = 'https://example.test/play/offline_sw.js?v=release';
+  sw.dispatchEvent(new Event('controllerchange'));
+  await Promise.resolve();
+  assert.equal(records.launches, 1);
+});
+
+test('更新服务无回应时也能启动，迟来的接管不会重复启动', async () => {
+  const { records, navigator } = simulate({ revision: 'previous', saveData: true });
+  assert.equal(records.launches, 0);
+  await until(() => records.launches === 1);
+  navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
+  await sleep(5);
+  assert.equal(records.launches, 1);
+});
 
 test('快网并行，优先当前歌曲，已缓存引擎、原图及另一种音频不会重复下载', async () => {
   const { records, api, settings } = simulate();
@@ -117,6 +138,34 @@ test('轻量音频两次失败后用完整 MP3 补齐，不拖住其他资源', 
   assert.equal(records.hits.filter((name) => name === current).length, 2);
   assert.equal(records.hits.at(-1), original);
   assert.equal(api.loaded, api.total);
+});
+
+test('同名角色换图时，首帧和离线下载都请求新指纹，保留原音频请求', async () => {
+  const base = 'https://example.test/game/';
+  const hero = 'assets/assets/character/boyfriend.webp';
+  const manifest = 'assets/AssetManifest.bin.json';
+  const specs = { [hero]: [5, 'new'], [manifest]: [4, 'list'], [current]: [3, 'audio'] };
+  const code = readFileSync(new URL('../web/offline_sw.js', import.meta.url), 'utf8')
+    .replace('const DELIVERY_FILES = {}', 'const DELIVERY_FILES = ' + JSON.stringify(specs));
+  const hits = [];
+  const scope = {
+    self: { registration: { scope: base }, addEventListener() {} },
+    caches: { open: async () => ({ match: async () => undefined }) },
+    fetch: async (request) => {
+      hits.push(request.url);
+      return new Response(null, { status: 404 });
+    },
+    URL, Request, AbortController, setTimeout, clearTimeout,
+  };
+  runInNewContext(code, scope);
+  for (const file of [hero, manifest, current]) {
+    let saved;
+    await scope.cacheFirst({ request: new Request(base + file), waitUntil(p) { saved = p; } }, file);
+    await saved;
+    await scope.downloadFile(file, false);
+  }
+  const urls = [hero + '?v=new', manifest + '?v=list', current];
+  assert.deepEqual(hits, urls.flatMap((file) => [base + file, base + file]));
 });
 
 test('WebKit 探测、跨块偏移和末尾范围从同一首歌中精确切片', async () => {

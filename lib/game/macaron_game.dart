@@ -330,6 +330,8 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   double _comboTimer = 0;
   bool _pounding = false;
   bool _airHopUsed = false;
+  int _airHopSerial = 0;
+  int get airHopSerial => _airHopSerial;
   int _skillDirection = 1;
   double _hudAcc = 0;
   double _shakeTimer = 0;
@@ -1694,6 +1696,8 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     if (!started) {
       return;
     }
+    // 只记录真正施放的二段跳。渲染层不必从冷却条推断起跳时刻。
+    if (skillToCast == HeroSkill.airHop) _airHopSerial++;
     fx.stars.cast(
       skillToCast,
       origin,

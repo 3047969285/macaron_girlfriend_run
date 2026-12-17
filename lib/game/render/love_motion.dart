@@ -13,7 +13,6 @@ class LoveMotion extends Component {
 
   final MacaronGame game;
   late final _fx = LoveEffects(game.worldIndex);
-  bool reduceMotion = false;
   bool _grounded = false;
   Offset? _previous;
   double _clock = 0;
@@ -26,11 +25,11 @@ class LoveMotion extends Component {
   bool get together => _pair != null;
 
   void catchLetter(Offset at) {
-    if (!reduceMotion) _heart = _Pulse(at, _clock, 1.45);
+    _heart = _Pulse(at, _clock, 1.45);
   }
 
   void answer() {
-    if (reduceMotion || game.userPaused || game.player.dead) return;
+    if (game.userPaused || game.player.dead) return;
     _pair = _Pulse(game.player.position.toOffset(), _clock, 2);
   }
 
@@ -40,8 +39,7 @@ class LoveMotion extends Component {
     final p = game.player;
     final feet = p.position.toOffset();
     final previous = _previous;
-    if (reduceMotion ||
-        p.dead ||
+    if (p.dead ||
         p.reachedGoal ||
         previous != null && (previous - feet).distanceSquared > 96 * 96) {
       _clear();
@@ -77,7 +75,7 @@ class LoveMotion extends Component {
   @override
   void render(Canvas canvas) {
     final p = game.player;
-    if (reduceMotion || p.dead || p.reachedGoal) return;
+    if (p.dead || p.reachedGoal) return;
     if (_lift case final a?) _fx.takeoff(canvas, a.at, a.progress(_clock));
     if (_touch case final a?) _fx.landing(canvas, a.at, a.progress(_clock));
     if (_heart case final a?) {

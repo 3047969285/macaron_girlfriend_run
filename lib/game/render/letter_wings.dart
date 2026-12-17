@@ -72,15 +72,15 @@ class LetterWings {
 
   void unfold(Canvas canvas, Offset feet, double t) {
     if (t <= 0 || t >= 1) return;
-    final opening = math.min(1.0, t * 3.8);
+    final opening = math.min(1.0, t * 4.5);
     final spread = 1 - (1 - opening) * (1 - opening);
     final alpha = math.min(1.0, math.min(t * 12, (1 - t) * 3.3));
     // 羽根先抬、羽尖稍后下压，末段朝上收拢，让落点显露出来。
-    final tilt = -.11 + .19 * math.sin(8 * t - 2.15) + .52 * (1 - spread);
+    final tilt = -.1 + .22 * math.sin(8 * t - 2.15) - .14 * (1 - spread);
     for (final side in const [-1.0, 1.0]) {
       canvas.save();
       canvas.translate(feet.dx + 18 * side, feet.dy - 42);
-      canvas.scale(side * (.24 + .76 * spread), .47 + .53 * spread);
+      canvas.scale(side * (.43 + 1.18 * spread), .62 + .77 * spread);
       canvas.rotate(tilt);
       _fan(canvas, t, spread, alpha);
       canvas.restore();

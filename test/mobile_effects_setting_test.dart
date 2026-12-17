@@ -5,40 +5,26 @@ import 'package:macaron_girlfriend_run/ui/home_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  test('默认跟随系统，手动选择完整或轻柔时优先使用玩家设置', () async {
-    SharedPreferences.setMockInitialValues({'run_effects': 'invalid'});
-    final save = SaveService.instance;
-    await save.init();
-    expect(save.runEffects, RunEffects.system);
-    for (final system in [true, false]) {
-      expect(save.runEffects.reduced(system), system);
-      expect(RunEffects.full.reduced(system), isFalse);
-      expect(RunEffects.gentle.reduced(system), isTrue);
-    }
-  });
-
-  testWidgets('小屏可选择特效，退出设置后仍保存且不修改静音', (tester) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(568, 280);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
-    SharedPreferences.setMockInitialValues({'music_on': false});
-    final save = SaveService.instance;
-    await save.init();
-    await tester.pumpWidget(const MaterialApp(home: SettingsPage()));
-    for (final choice in [
-      RunEffects.full,
-      RunEffects.gentle,
-      RunEffects.system,
-    ]) {
-      await tester.tap(find.byType(DropdownButton<RunEffects>));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(choice.label).hitTestable().last);
-      await tester.pumpAndSettle();
+  for (final old in ['gentle', 'system', 'full']) {
+    testWidgets('小屏设置移除特效选项，旧值 $old 不影响声音和进度', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(568, 280);
+      addTearDown(t.view.resetDevicePixelRatio);
+      addTearDown(t.view.resetPhysicalSize);
+      SharedPreferences.setMockInitialValues({
+        'run_effects': old,
+        'music_on': false,
+        'unlocked_level': 5,
+      });
+      final save = SaveService.instance;
       await save.init();
-      expect(save.runEffects, choice);
+      await t.pumpWidget(const MaterialApp(home: SettingsPage()));
+      await t.scrollUntilVisible(find.text('音效音量'), 160);
+      expect(find.text('跑酷特效'), findsNothing);
+      expect(find.text('轻柔'), findsNothing);
       expect(save.musicEnabled, isFalse);
-      expect(tester.takeException(), isNull);
-    }
-  });
+      expect(save.unlockedGlobalIndex, 5);
+      expect(t.takeException(), isNull);
+    });
+  }
 }

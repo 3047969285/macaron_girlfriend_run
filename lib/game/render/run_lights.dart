@@ -47,14 +47,6 @@ class RunLights extends Component {
   int _skills = 0;
   Offset? _last;
   Offset? _flag;
-  bool get reduceMotion => finale.reduceMotion;
-  set reduceMotion(bool value) {
-    if (reduceMotion == value) return;
-    _reset();
-    finale.reduceMotion = value;
-    if (isMounted) _sync(game.player.position.toOffset());
-  }
-
   int get activeCount => _pulses.length;
   int get footsteps => _pulses.where((p) => p.cue == _Cue.foot).length;
   int get salutes => _pulses.where((p) => p.cue == _Cue.salute).length;
@@ -64,12 +56,10 @@ class RunLights extends Component {
   void onMount() {
     super.onMount();
     _sync(game.player.position.toOffset());
-    if (!reduceMotion) {
-      _energy = 1;
-      final feet = _last!;
-      _emit(_Cue.landing, feet);
-      _welcome(feet, 80, .18);
-    }
+    _energy = 1;
+    final feet = _last!;
+    _emit(_Cue.landing, feet);
+    _welcome(feet, 80, .18);
   }
 
   // 近景横屏的天空很矮，礼花中心要留在歌词栏之下。
@@ -97,10 +87,7 @@ class RunLights extends Component {
   }
 
   void _emit(_Cue cue, Offset at, {double delay = 0}) {
-    if (reduceMotion ||
-        game.userPaused ||
-        game.player.dead ||
-        game.player.reachedGoal) {
+    if (game.userPaused || game.player.dead || game.player.reachedGoal) {
       return;
     }
     if (_pulses.length == capacity) _pulses.removeAt(0);
@@ -171,9 +158,8 @@ class RunLights extends Component {
     // 加载遮罩或剧情可能挡住进场礼花，把第二束留给玩家第一次起跑。
     if (_firstStride && distance > 0) {
       _firstStride = false;
-      if (!reduceMotion) _welcome(feet, 156, 0);
+      _welcome(feet, 156, 0);
     }
-    if (reduceMotion) return;
     _stride += distance;
     const length = 62;
     if (_stride < length) return;
@@ -211,10 +197,6 @@ class RunLights extends Component {
     if (!view.isFinite || view.isEmpty) return;
     final stage = finale.power.stage;
     final lit = stage == LoveStage.airborne || stage == LoveStage.dance;
-    if (reduceMotion) {
-      _stillScene(canvas, view, lit);
-      return;
-    }
     _sky.paint(canvas, view, _clock, lit ? 1 : _energy);
     if (finale.active) {
       finale.paintBackdrop(canvas, view);
@@ -243,29 +225,6 @@ class RunLights extends Component {
 
   // 广角手机下世界坐标会缩到 56%，只补偿装饰线和徽章，保留原碰撞尺寸。
   double get _scale => (.82 / game.camera.viewfinder.zoom).clamp(1.0, 1.32);
-
-  void _stillScene(Canvas canvas, Rect view, bool lit) {
-    // 天幕固定在视口，镜头左右滚动也不会带动它漂移。
-    canvas.save();
-    canvas.translate(view.left, view.top);
-    _sky.paint(canvas, Offset.zero & view.size, 1.2, .45);
-    canvas.restore();
-    if (finale.active) {
-      finale.paintBackdrop(canvas, view);
-      return;
-    }
-    final p = game.player;
-    if (lit || p.ducking || p.bridgeHanging) return;
-    canvas.save();
-    canvas.translate(p.x, p.y + p.visualLift);
-    canvas.scale(_scale);
-    _art.steady(
-      canvas,
-      airborne: !p.visuallyGrounded || p.flying,
-      charged: _energy > 0,
-    );
-    canvas.restore();
-  }
 
   void _drawPulse(Canvas c, _Pulse item) {
     final t = (_clock - item.born) / item.cue.duration;

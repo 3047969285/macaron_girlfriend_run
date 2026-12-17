@@ -35,7 +35,6 @@ class HeartDance extends Component {
   DanceCue get cue => prompt.value.cue;
   late final power = LovePower(game);
   late final _aura = LoveAura(power);
-  set reduceMotion(bool value) => _aura.reduceMotion = value;
   late final _pose = _DancePose(game.player);
   late final _lights = PetalLights(game.songTheme.light);
   int _collected = 0;
@@ -146,7 +145,7 @@ class HeartDance extends Component {
     );
     _aura.update(dt);
     final stage = power.stage;
-    // 用模拟时间跨过盛放瞬间来结算。暂停、重绘、轻柔模式都不会重复命中。
+    // 用模拟时间跨过盛放瞬间来结算。暂停和重绘都不会重复命中。
     if (stage == LoveStage.longing &&
         previousAge < LovePower.bloomTime &&
         power.age >= LovePower.bloomTime) {
@@ -194,9 +193,7 @@ class HeartDance extends Component {
       return;
     }
     if (game.collected > _collected) {
-      if (!_aura.reduceMotion) {
-        _lights.pickup(p.position.toOffset(), p.facingRight);
-      }
+      _lights.pickup(p.position.toOffset(), p.facingRight);
       if (_lights.flightLeft > 0 && _found < 3) {
         _found = math.min(3, _found + game.collected - _collected);
         if (_found == 3) _lights.blossom();
@@ -228,12 +225,7 @@ class HeartDance extends Component {
   void render(Canvas canvas) {
     final p = game.player;
     if (p.dead) return;
-    _lights.paint(
-      canvas,
-      p.position.toOffset(),
-      p.facingRight,
-      still: _aura.reduceMotion,
-    );
+    _lights.paint(canvas, p.position.toOffset(), p.facingRight);
     _aura.paint(canvas, p.position.toOffset());
   }
 }

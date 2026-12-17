@@ -242,6 +242,22 @@
     }, { once: true });
   }
 
+  // 刷新版时旧服务可能仍用上版清单返回同名立绘。离线和同版启动不等待。
+  function waitForController(ms) {
+    return new Promise((resolve) => {
+      const finish = () => {
+        clearTimeout(timer);
+        sw.removeEventListener('controllerchange', finish);
+        resolve();
+      };
+      const timer = setTimeout(finish, ms);
+      sw.addEventListener('controllerchange', finish);
+      window.macaronWorker?.then((registration) => {
+        if (!registration) finish();
+      });
+    });
+  }
+
   async function startGame() {
     registerDownloads();
     const version = ENTRY_REVISION || await developmentBuildId();
@@ -252,13 +268,13 @@
       entry.searchParams.set('v', version);
       build.mainJsPath = entry.href;
     }
-    // WebKit 的页面和离线服务使用分开的 HTTP 缓存。首访让已并行启动的注册
-    // 短暂接管，避免再次请求整个引擎。注册失败或迟到照常启动。
-    if (sw && !sw.controller && navigator.vendor === 'Apple Computer, Inc.') {
-      await Promise.race([
-        new Promise((resolve) => sw.addEventListener('controllerchange', resolve, { once: true })),
-        wait(350),
-      ]);
+    const controller = sw?.controller;
+    if (controller && navigator.onLine && DELIVERY_REVISION &&
+        new URL(controller.scriptURL).searchParams.get('v') !== DELIVERY_REVISION) {
+      await waitForController(2000);
+    } else if (sw && !controller && navigator.vendor === 'Apple Computer, Inc.') {
+      // WebKit 首访尽量等接管，避免页面和离线服务重复下载引擎。
+      await waitForController(350);
     }
     await _flutter.loader.load({
       config: { fontFallbackBaseUrl: new URL('fonts/', document.baseURI).href },

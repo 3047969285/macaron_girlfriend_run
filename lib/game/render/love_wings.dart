@@ -41,12 +41,11 @@ class LoveWings {
     _edge.shader?.dispose();
   }
 
-  void paint(Canvas c, double time, double height, {required bool still}) {
-    final t = still ? .44 : time;
+  void paint(Canvas c, double t, double height) {
     final spread = (t / .3).clamp(0.0, 1.0);
     final fold = ((t - 1.53) / .27).clamp(0.0, 1.0);
     final open = (.12 + .88 * spread * (2 - spread)) * (1 - fold * fold * .84);
-    final wave = still ? .2 : math.sin(t * 5.8);
+    final wave = math.sin(t * 5.8);
     c.save();
     final shoulder = role == PlayerRole.lumei ? .52 : .58;
     c.translate(0, -height * shoulder);
@@ -64,7 +63,7 @@ class LoveWings {
         case PlayerRole.boyfriend:
           _swift(c, wave);
       }
-      if (!still) _slipstream(c, t, side);
+      _slipstream(c, t, side);
       c.restore();
     }
     c.restore();
