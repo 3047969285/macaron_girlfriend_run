@@ -8,10 +8,12 @@ import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/game/player/girlfriend_player.dart';
 import 'package:macaron_girlfriend_run/game/render/story_trail.dart';
 import 'package:macaron_girlfriend_run/main.dart';
-import 'package:macaron_girlfriend_run/ui/letter_story.dart';
+import 'package:macaron_girlfriend_run/ui/memory_scene.dart';
 import 'package:macaron_girlfriend_run/ui/play_page.dart';
 import 'package:macaron_girlfriend_run/ui/story_echo.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/memory_run.dart';
 
 void main() {
   test('六十六关各有两处接信点，脚下都有地面，且在终点前', _sites);
@@ -126,7 +128,7 @@ Future<MacaronGame> _start(WidgetTester t) async {
     game.update(1 / 60);
   }
   await _paint(t);
-  expect(find.text(LetterStory.forStage(0, 0)!.opening), findsOneWidget);
+  expect(find.byType(MemoryScene), findsNothing);
   return game;
 }
 
@@ -156,57 +158,46 @@ Future<void> _jump(WidgetTester t, int hz) async {
   _approachAndJump(game, hz);
   expect(trail.caught, isTrue);
   expect(game.userPaused, isFalse);
-  final reply = StoryEcho.forStage(0, 0)!;
-  final discovery = LetterStory.forStage(0, 0)!.discovery;
-  final seen = <String>[];
-  for (var i = 0; i < 26; i++) {
-    for (var j = 0; j < hz ~/ 2; j++) {
-      game.update(1 / hz);
-    }
-    await _paint(t);
-    for (final text in [reply, discovery]) {
-      if (find.textContaining(text).evaluate().isNotEmpty &&
-          (seen.isEmpty || seen.last != text)) {
-        seen.add(text);
-      }
-    }
-  }
-  expect(seen, [reply, discovery]);
+  await _runToScene(t, game, hz);
+  final seen = await readMemories(t);
+  expect(seen.where((s) => s == StoryEcho.forStage(0, 0)), hasLength(1));
   expect(game.userPaused, isFalse);
   await _close(t);
 }
 
+Future<void> _runToScene(WidgetTester t, MacaronGame game, int hz) async {
+  game.rightPressed = true;
+  for (var i = 0; i < hz * 9 && !game.userPaused; i++) {
+    game.update(1 / hz);
+    if (i % 10 == 0) await t.pump();
+  }
+  await _paint(t);
+  expect(game.userPaused, isTrue);
+  expect(game.rightPressed, isFalse);
+  expect(find.byType(MemoryScene), findsOneWidget);
+}
+
 Future<void> _timer(WidgetTester t) async {
   final game = await _start(t);
-  final opening = LetterStory.forStage(0, 0)!.opening;
-  for (var i = 0; i < 145; i++) {
-    game.update(1 / 60);
+  await _runToScene(t, game, 60);
+  for (final delta in [-2, 20]) {
+    game.timeLeft += delta;
+    game.onHudChanged!();
+    await t.pump(const Duration(seconds: 20));
+    expect(find.byKey(const ValueKey('memory.relic')), findsOneWidget);
   }
-  game.timeLeft -= 2;
-  game.onHudChanged!();
-  await _paint(t);
-  expect(find.text(opening), findsOneWidget);
-  game.timeLeft += 20;
-  for (var i = 0; i < 118; i++) {
-    game.update(1 / 60);
-  }
-  await _paint(t);
-  expect(find.text(opening), findsNothing);
   await _close(t);
 }
 
 Future<void> _walk(WidgetTester t) async {
   final game = await _start(t);
-  game.rightPressed = true;
-  for (var i = 0; i < 300; i++) {
-    game.update(1 / 60);
-  }
-  await _paint(t);
+  await _runToScene(t, game, 60);
   final trail = game.world.children.whereType<StoryTrail>().single;
   expect(trail.passed, isTrue);
   expect(trail.caught, isFalse);
-  expect(find.textContaining(StoryEcho.forStage(0, 0)!), findsNothing);
-  expect(find.text(LetterStory.forStage(0, 0)!.discovery), findsOneWidget);
+  final seen = await readMemories(t);
+  expect(seen, isNot(contains(StoryEcho.forStage(0, 0))));
+  expect(seen[1], contains('歌单'));
   expect(game.userPaused, isFalse);
   await _close(t);
 }

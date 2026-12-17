@@ -1,32 +1,28 @@
-import 'dart:math' as math;
+import 'package:macaron_girlfriend_run/ui/memory_choice.dart';
 
-/// 关内与回看使用相同的中文折行规则。留半个字的余量给标点和字距。
-double storyLineWidth(String text, double available, double characterWidth) {
-  if (available <= 0 || characterWidth <= 0) return 0;
-  final count = text.runes.length;
-  final lines = (count * characterWidth / available).ceil();
-  if (lines <= 1) return available;
-  final units = (count / lines).ceil() + .55;
-  return math.min(available, units * characterWidth);
-}
+enum MemoryKind { encounter, neighbor, letter }
 
-/// 同一张故事卡供跑动、暂停和结算阅读，插画由所在关卡决定。
+/// 一幕里的物件、对话或选择。调查和选择都需要玩家明确操作。
 class RunCard {
-  const RunCard({
-    required this.speaker,
-    required this.text,
-    required this.world,
-    required this.level,
-    this.answer = false,
-    this.part = 1,
-    this.parts = 1,
+  const RunCard(
+    this.speaker,
+    this.text, {
+    this.inspect,
+    this.choice,
+    this.illustration,
   });
 
   final String speaker;
   final String text;
+  final String? inspect;
+  final MemoryChoice? choice;
+  final int? illustration;
+}
+
+class MemorySequence {
+  const MemorySequence(this.world, this.level, this.kind, this.cards);
   final int world;
   final int level;
-  final bool answer;
-  final int part;
-  final int parts;
+  final MemoryKind kind;
+  final List<RunCard> cards;
 }

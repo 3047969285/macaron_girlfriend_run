@@ -11,7 +11,6 @@ Future<T?> showMacaronDialog<T>({
   required List<MacaronDialogAction> actions,
   bool landscape = false,
   bool celebration = false,
-  VoidCallback? onReplay,
 }) {
   return showGeneralDialog<T>(
     context: context,
@@ -40,7 +39,6 @@ Future<T?> showMacaronDialog<T>({
             body: body,
             actions: actions,
             celebration: celebration,
-            onReplay: onReplay,
           ),
         ),
       );
@@ -55,12 +53,10 @@ class _DialogPanel extends StatelessWidget {
     required this.body,
     required this.actions,
     required this.celebration,
-    required this.onReplay,
   });
   final String title, body;
   final List<MacaronDialogAction> actions;
   final bool celebration;
-  final VoidCallback? onReplay;
 
   @override
   Widget build(BuildContext context) => Material(
@@ -102,28 +98,14 @@ class _DialogPanel extends StatelessWidget {
   Widget _contents(BuildContext ctx) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Flexible(
-            child: Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-                color: MacaronColors.cocoa,
-              ),
-            ),
-          ),
-          if (onReplay != null)
-            IconButton(
-              tooltip: '回看故事卡',
-              onPressed: onReplay,
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.auto_stories_outlined, size: 20),
-            ),
-        ],
+      Text(
+        title,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontSize: 22,
+          fontWeight: FontWeight.w900,
+          color: MacaronColors.cocoa,
+        ),
       ),
       const SizedBox(height: 12),
       Flexible(

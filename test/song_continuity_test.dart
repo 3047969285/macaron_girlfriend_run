@@ -13,9 +13,11 @@ import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/main.dart';
 import 'package:macaron_girlfriend_run/ui/home_page.dart';
-import 'package:macaron_girlfriend_run/ui/letter_story.dart';
+import 'package:macaron_girlfriend_run/ui/memory_scene.dart';
 import 'package:macaron_girlfriend_run/ui/play_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/memory_run.dart';
 
 @JS('HTMLMediaElement.prototype')
 external _Media get _media;
@@ -144,27 +146,35 @@ Future<void> _runStory(WidgetTester t, Size size) async {
   final game = t
       .widget<GameWidget<MacaronGame>>(find.byType(GameWidget<MacaronGame>))
       .game!;
-  final story = LetterStory.forStage(0, 0)!;
   expect(game.levelReady, isTrue);
   expect(_audio.currentSong, 0);
   expect(_playing, isTrue);
   final before = (_starts, _pauses);
   await _frame(t);
-  expect(find.text(story.opening), findsOneWidget);
+  expect(find.byType(MemoryScene), findsNothing);
   final start = game.player.x;
+  game.pauseEngine();
+  await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
   await t.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
   try {
-    for (var i = 0; i < 300; i++) {
+    for (var i = 0; i < 540 && !game.userPaused; i++) {
       game.update(1 / 60);
+      if (i % 12 == 0) await t.pump();
     }
   } finally {
     await t.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
   }
   await _frame(t);
   expect(game.player.x, greaterThan(start));
-  expect(find.text(story.discovery), findsOneWidget);
+  expect(find.byType(MemoryScene), findsOneWidget);
   expect((_starts, _pauses), before);
+  expect(_playing, isTrue);
   await _background(t);
+  expect(game.userPaused, isTrue);
+  expect(_playing, isTrue);
+  expect(find.byType(MemoryScene), findsOneWidget);
+  await readMemories(t);
   expect(game.userPaused, isFalse);
   expect((_starts, _pauses), (before.$1 + 1, before.$2 + 1));
 }

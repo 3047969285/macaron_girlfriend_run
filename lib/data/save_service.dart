@@ -338,6 +338,39 @@ class SaveService {
     await _prefs?.setInt(_keyFirstPhrase, pattern);
   }
 
+  String get _keyChoices => _progress('story.paths.v1');
+
+  /// 全局关卡号从零开始。空位表示旧存档或还没做过选择。
+  bool? storyChoice(int global) {
+    final text = _prefs?.get(_keyChoices);
+    if (text is! String ||
+        global < 0 ||
+        global >= text.length ||
+        global >= SongProfile.storyLevels) {
+      return null;
+    }
+    return switch (text[global]) {
+      'a' => false,
+      'b' => true,
+      _ => null,
+    };
+  }
+
+  Future<void> keepStoryChoice(int global, bool alternate) async {
+    final count = SongProfile.storyLevels;
+    if (global < 0 || global >= count) return;
+    final saved = _prefs?.get(_keyChoices);
+    final paths = saved is String && saved.length <= count ? saved : '';
+    final next = paths
+        .padRight(global + 1, '-')
+        .replaceRange(global, global + 1, alternate ? 'b' : 'a');
+    try {
+      await _prefs?.setString(_keyChoices, next);
+    } catch (_) {
+      // 浏览器禁用持久化时，仍允许完成本次结算。
+    }
+  }
+
   String get _keySnapshots => _progress('snapshots');
   int get _snapshots => _prefs?.getInt(_keySnapshots) ?? 0;
 
@@ -390,6 +423,7 @@ class SaveService {
     await _prefs?.remove(_keyLastLevel);
     await _prefs?.remove(_keyAllClearSeen);
     await _prefs?.remove(_keyFirstPhrase);
+    await _prefs?.remove(_keyChoices);
     await _prefs?.remove(_keySnapshots);
     for (var w = 0; w < GameConstants.worldCount; w++) {
       await _prefs?.remove(_progress('world_clear_bonus_$w'));

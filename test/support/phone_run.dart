@@ -7,10 +7,12 @@ import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/ui/controls.dart';
 import 'package:macaron_girlfriend_run/ui/play_page.dart';
 
+import 'memory_run.dart';
+
 /// 从 PlayPage 真实控件落指：左手始终留在摇杆，右手可跳、蹲或放技能。
 /// 暂停的是自动时钟，手动逐帧推进。不改玩家状态、敌人、奖励、碰撞或存档。
 class PhoneRun {
-  const PhoneRun._(
+  PhoneRun._(
     this.tester,
     this.game,
     this.hz,
@@ -21,7 +23,7 @@ class PhoneRun {
   final WidgetTester tester;
   final MacaronGame game;
   final int hz;
-  final TestGesture _wheel;
+  TestGesture _wheel;
   final Offset _origin;
   final Offset _right;
 
@@ -103,7 +105,7 @@ class PhoneRun {
       game.player.position.x / GameConstants.tileSize,
       closeTo(column, tolerance),
     );
-    await tester.pump();
+    await _present();
   }
 
   Future<void> approach(SoftEnemy enemy, double distance) async {
@@ -151,7 +153,7 @@ class PhoneRun {
       expect(game.player.dead, isFalse);
     }
     await brake?.up();
-    await tester.pump();
+    await _present();
   }
 
   /// 双指连续转向。每帧仅通过真实控件发输入，判断条件只读物理和目标状态。
@@ -180,7 +182,20 @@ class PhoneRun {
     }
     await jump?.up();
     await _wheel.moveTo(_origin);
+    await _present();
+  }
+
+  // 开始阅读时游戏会撤销原触点，返回跑道要重新落指。
+  Future<void> _present() async {
     await tester.pump();
+    if (!game.userPaused) return;
+    final continuing = !game.player.reachedGoal;
+    if (continuing) await _wheel.up();
+    await readMemories(tester);
+    if (continuing) {
+      game.pauseEngine();
+      _wheel = await tester.startGesture(_origin);
+    }
   }
 
   Future<void> release() async {
@@ -188,6 +203,7 @@ class PhoneRun {
     expect(game.rightPressed, isFalse);
     expect(game.runPressed, isFalse);
     await tester.pump();
+    if (game.player.reachedGoal) await readMemories(tester);
     await tester.pump(const Duration(seconds: 7));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());

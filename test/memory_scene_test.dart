@@ -1,0 +1,173 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:macaron_girlfriend_run/ui/game_viewport.dart';
+import 'package:macaron_girlfriend_run/ui/memory_scene.dart';
+import 'package:macaron_girlfriend_run/ui/memory_stage.dart';
+import 'package:macaron_girlfriend_run/ui/run_card.dart';
+import 'package:macaron_girlfriend_run/ui/run_story.dart';
+import 'package:macaron_girlfriend_run/ui/story_chapter.dart';
+
+import 'support/memory_run.dart';
+
+void main() {
+  testWidgets('禁止空白调查、连续按键和自动翻页，退出仍可留下', _inspect);
+  testWidgets('强制选择，在转屏和放大时保留页码与键盘操作', _choice);
+  for (final size in [
+    const Size(568, 260),
+    const Size(390, 844),
+    const Size(1624, 998),
+  ]) {
+    testWidgets('大字与安全区内可完整点完调查、支线和选项 $size', (t) => _touch(t, size));
+  }
+}
+
+Future<void> _show(
+  WidgetTester t,
+  Size size,
+  MemorySequence seq,
+  ValueChanged<bool?> done, {
+  bool still = false,
+}) async {
+  t.view.devicePixelRatio = 1;
+  t.view.physicalSize = size;
+  t.view.padding = const FakeViewPadding(left: 22, right: 12, bottom: 8);
+  addTearDown(t.view.resetDevicePixelRatio);
+  addTearDown(t.view.resetPhysicalSize);
+  addTearDown(t.view.resetPadding);
+  await t.pumpWidget(
+    MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          disableAnimations: still,
+          textScaler: const TextScaler.linear(1.7),
+        ),
+        child: child!,
+      ),
+      home: GameViewport(
+        showHint: false,
+        child: MemoryScene(
+          key: ObjectKey(seq),
+          sequence: seq,
+          onDone: done,
+          onExit: () => fail('不应自动离开'),
+        ),
+      ),
+    ),
+  );
+  await t.pump();
+}
+
+Future<void> _turn(WidgetTester t) async {
+  await t.pump();
+  await t.pump(const Duration(milliseconds: 1100));
+  expect(t.takeException(), isNull);
+}
+
+Future<void> _inspect(WidgetTester t) async {
+  final first = RunStory(0, 0).take(won: false, caught: true)!;
+  await _show(t, const Size(844, 390), first, (_) => fail('不应自动完成'));
+  final relic = find.byKey(const ValueKey('memory.relic'));
+  await t.tap(relic);
+  await t.pump(const Duration(seconds: 14));
+  await t.tapAt(const Offset(100, 160));
+  await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+  await _turn(t);
+  expect(relic, findsOneWidget);
+  await t.sendKeyDownEvent(LogicalKeyboardKey.space);
+  await _turn(t);
+  await t.sendKeyRepeatEvent(LogicalKeyboardKey.space);
+  await t.sendKeyUpEvent(LogicalKeyboardKey.space);
+  await _turn(t);
+  expect(find.text(StoryChapter.chapters[0].pages[1]), findsOneWidget);
+  await t.sendKeyEvent(LogicalKeyboardKey.escape);
+  await _turn(t);
+  await t.sendKeyEvent(LogicalKeyboardKey.space);
+  await t.tap(find.text('留下来'));
+  await _turn(t);
+  expect(t.widget<MemoryStage>(find.byType(MemoryStage)).index, 1);
+  await t.sendKeyEvent(LogicalKeyboardKey.enter);
+  await t.sendKeyEvent(LogicalKeyboardKey.enter);
+  await _turn(t);
+  expect(t.widget<MemoryStage>(find.byType(MemoryStage)).index, 2);
+  await t.pumpWidget(const SizedBox.shrink());
+}
+
+Future<void> _choice(WidgetTester t) async {
+  final deck = RunStory(5, 0)..take(won: false, caught: false);
+  final seq = deck.take(won: false, caught: false)!;
+  final answered = <bool?>[];
+  await _show(t, const Size(568, 260), seq, answered.add);
+  await _turn(t);
+  for (var i = 0; i < 3; i++) {
+    await t.sendKeyEvent(LogicalKeyboardKey.space);
+    await _turn(t);
+  }
+  expect(find.text(seq.cards.last.text), findsOneWidget);
+  t.view.physicalSize = const Size(390, 844);
+  await _turn(t);
+  await t.tapAt(const Offset(150, 300));
+  await t.sendKeyEvent(LogicalKeyboardKey.space);
+  await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+  await _turn(t);
+  expect(find.text(seq.cards.last.text), findsOneWidget);
+  await t.sendKeyEvent(LogicalKeyboardKey.digit2);
+  await _turn(t);
+  expect(find.text(seq.cards.last.choice!.second.answer), findsOneWidget);
+  expect(answered, isEmpty);
+  await t.sendKeyEvent(LogicalKeyboardKey.space);
+  expect(answered, [true]);
+  await t.pumpWidget(const SizedBox.shrink());
+}
+
+Future<void> _touch(WidgetTester t, Size size) async {
+  for (final level in [0, 4, 8]) {
+    final deck = RunStory(2, level);
+    for (final branch in [null, false]) {
+      final seq = deck.take(won: false, caught: true)!;
+      final answers = <bool?>[];
+      final shown = ValueNotifier(true);
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = size;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      await t.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              padding: const EdgeInsets.fromLTRB(22, 0, 12, 10),
+              disableAnimations: true,
+              textScaler: const TextScaler.linear(1.7),
+            ),
+            child: child!,
+          ),
+          home: GameViewport(
+            showHint: false,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: shown,
+              builder: (_, active, _) => active
+                  ? MemoryScene(
+                      sequence: seq,
+                      onDone: (v) {
+                        answers.add(v);
+                        shown.value = false;
+                      },
+                      onExit: () => fail('不应退出'),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      );
+      final seen = await readMemories(t);
+      expect(answers, [branch]);
+      expect(seen.first, seq.cards.first.text);
+      if (branch != null) {
+        expect(seen.last, seq.cards.last.choice!.first.answer);
+      }
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox.shrink());
+      shown.dispose();
+    }
+  }
+}

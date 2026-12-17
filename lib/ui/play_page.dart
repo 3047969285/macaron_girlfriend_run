@@ -24,18 +24,17 @@ import 'package:macaron_girlfriend_run/game/render/love_motion.dart';
 import 'package:macaron_girlfriend_run/game/render/story_trail.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
-import 'package:macaron_girlfriend_run/ui/card_replay.dart';
+import 'package:macaron_girlfriend_run/ui/run_card.dart';
 import 'package:macaron_girlfriend_run/ui/controls.dart';
 import 'package:macaron_girlfriend_run/ui/dance_button.dart';
 import 'package:macaron_girlfriend_run/ui/game_viewport.dart';
 import 'package:macaron_girlfriend_run/ui/home_page.dart';
 import 'package:macaron_girlfriend_run/ui/input_mode.dart';
-import 'package:macaron_girlfriend_run/ui/letter_caption.dart';
+import 'package:macaron_girlfriend_run/ui/memory_scene.dart';
 import 'package:macaron_girlfriend_run/ui/letter_story.dart';
 import 'package:macaron_girlfriend_run/ui/level_postcard.dart';
 import 'package:macaron_girlfriend_run/ui/paper_flight.dart';
 import 'package:macaron_girlfriend_run/ui/run_story.dart';
-import 'package:macaron_girlfriend_run/ui/story_chapter.dart';
 import 'package:macaron_girlfriend_run/ui/story_echo.dart';
 import 'package:macaron_girlfriend_run/ui/macaron_dialogs.dart';
 
@@ -82,19 +81,20 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     widget.levelIndex,
   );
   late final _love = LoveMotion(game);
-  late final _deck = _letter == null
-      ? null
-      : RunStory(widget.worldIndex, widget.levelIndex, _letter);
+  late final _deck = _makeStory();
   late final _trail = _letter == null
       ? null
       : StoryTrail(game, onCatch: _love.catchLetter);
-  final _cardTick = ValueNotifier<Record?>(null);
+  MemorySequence? _scene;
+  LevelResult? _pendingWin;
+  bool _scheduled = false;
+  bool? _picked;
 
   FlightResult? _flight;
   bool _flying = false;
   String? get _reply {
     final replies = [
-      if (_trail?.caught == true)
+      if (_trail?.caught == true && _deck?.heard != true)
         StoryEcho.forStage(widget.worldIndex, widget.levelIndex),
       _flight?.answer(widget.worldIndex),
     ].whereType<String>();
@@ -135,18 +135,76 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     game.world.add(_dance);
   }
 
-  void _refreshCards() {
-    if (_deck == null || !game.levelReady) return;
-    _cardTick.value = (
-      ((_trail?.elapsed ?? 0) * 4).floor(),
-      _nearLetter,
-      _trail?.caught,
-      _trail?.passed,
-      game.player.dead,
-      game.collected,
-      game.userPaused,
-      game.boss?.dead,
+  RunStory? _makeStory() {
+    if (_letter == null) return null;
+    final save = SaveService.instance;
+    final global = SaveService.toGlobal(widget.worldIndex, widget.levelIndex);
+    return RunStory(
+      widget.worldIndex,
+      widget.levelIndex,
+      previous: save.storyChoice(global - 1),
+      firstChoice: save.storyChoice(0),
     );
+  }
+
+  bool get _canRead {
+    if (!game.levelReady || game.userPaused || _busy || _scene != null) {
+      return false;
+    }
+    final mark = _deck?.nextMark;
+    if (mark == null) return false;
+    final p = game.player;
+    if (p.dead ||
+        p.reachedGoal ||
+        p.ducking ||
+        p.flying ||
+        p.bridgeHanging ||
+        !p.visuallyGrounded) {
+      return false;
+    }
+    return p.x >= mark * game.level.width * GameConstants.tileSize;
+  }
+
+  // 等到本帧的碰撞和落点结算完成，避免在手势、HUD 通知、跳跃中途清空输入。
+  void _checkScene() {
+    if (_scheduled || !_canRead) return;
+    _scheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      if (mounted && _canRead) _openScene();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _openScene() {
+    final win = _pendingWin;
+    final next = _deck?.take(won: win != null, caught: _trail?.caught == true);
+    if (next == null) {
+      if (win != null) {
+        _pendingWin = null;
+        _commitWin(win);
+      }
+      return;
+    }
+    game.setPaused(true);
+    setState(() {
+      _touchGeneration++;
+      _scene = next;
+    });
+  }
+
+  void _finishScene(bool? answer) {
+    if (_scene == null) return;
+    _picked ??= answer;
+    setState(() => _scene = null);
+    if (_pendingWin != null) {
+      _openScene();
+      return;
+    }
+    game.setPaused(false);
+    _love.answer();
+    _focus.requestFocus();
+    _refreshHud();
   }
 
   @override
@@ -161,7 +219,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   void _refreshHud() {
     if (!mounted) return;
     _mountWorldEffects();
-    _refreshCards();
+    _checkScene();
     final controls = (
       game.weaponVisible,
       (game.cooldownRatioOf(game.songTheme.signatureSkill) * 100).ceil() / 100,
@@ -273,7 +331,6 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     AudioService.instance.stopBgm(owner: this);
     _focus.dispose();
     _hudTick.dispose();
-    _cardTick.dispose();
     _dance.prompt.dispose();
     _lyric.dispose();
     _controls.dispose();
@@ -317,7 +374,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
           // ignore: unawaited_futures
           AudioService.instance.resumeBgm();
         }
-      } else if (!game.userPaused || _flying) {
+      } else if (!game.userPaused || _flying || _scene != null) {
         // 不是由切后台造成的暂停（教程、结算期间）：回来时只需恢复音乐。
         // ignore: unawaited_futures
         AudioService.instance.resumeBgm();
@@ -475,6 +532,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (_scene != null) return KeyEventResult.handled;
     final down = event is KeyDownEvent;
     final up = event is KeyUpEvent;
     if (!down && !up) {
@@ -582,11 +640,22 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _handleWin(LevelResult result) async {
-    if (_busy || !mounted) {
+  void _handleWin(LevelResult result) {
+    if (_busy || !mounted) return;
+    _busy = true;
+    if (_deck == null) {
+      _commitWin(result);
       return;
     }
-    _busy = true;
+    _pendingWin = result;
+    // 最后一帧也可能跨过调查区。先完成所有缺失的镜头，再写入分数和解锁。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scene == null) _openScene();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  Future<void> _commitWin(LevelResult result) async {
     if (widget.levelIndex == GameConstants.depthLevelIndex) {
       await _finishDepth(result);
       return;
@@ -602,9 +671,6 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     final ending = [
       _letter?.ending ?? memory.ending,
       if (_reply case final line?) line,
-      if (_letter != null &&
-          widget.levelIndex == GameConstants.levelsPerWorld - 1)
-        '你的回信\n${StoryChapter.chapters[widget.worldIndex].reply}',
     ].join('\n');
     final storyFinished = global + 1 == SongProfile.storyLevels;
     if (storyFinished && !SaveService.instance.allClearCelebrated) {
@@ -617,6 +683,9 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   }
 
   Future<String> _saveLevelResult(LevelResult result, int global) async {
+    if (_picked case final picked?) {
+      await SaveService.instance.keepStoryChoice(global, picked);
+    }
     await SaveService.instance.setStars(global, result.stars);
     await SaveService.instance.setBestScore(global, result.score);
     await SaveService.instance.unlockThrough(global + 1);
@@ -671,16 +740,6 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     );
   }
 
-  VoidCallback? get _replayLevel {
-    final deck = _deck;
-    if (deck == null) return null;
-    return () => showCardReplay(
-      context,
-      deck.complete(caught: _trail?.caught == true),
-      initialIndex: deck.resumeIndex,
-    );
-  }
-
   Future<void> _celebrateAlbum(LevelResult result, String ending) async {
     await SaveService.instance.setAllClearCelebrated();
     if (!mounted) {
@@ -691,7 +750,6 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       landscape: true,
       celebration: true,
       title: '六首歌，终于重逢',
-      onReplay: _replayLevel,
       body:
           '$ending\n'
           '六首歌 · ${SongProfile.storyLevels} 关全部完成\n'
@@ -720,7 +778,6 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       landscape: true,
       celebration: true,
       title: '🌍 世界通关！',
-      onReplay: _replayLevel,
       body:
           '《${SongProfile.of(widget.worldIndex).title}》 · 合照 ${widget.worldIndex + 1}/${SongProfile.songs.length}\n'
           '$ending\n'
@@ -755,8 +812,6 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
         totalCoins: game.totalCoins,
         message: '$snapshot$phrase'.trim(),
         reply: _reply,
-        onReplay: _replayLevel,
-        resumeStory: (_deck?.resumeIndex ?? 0) > 0,
         starTips: game.starTips(),
         select: _levelSelectAction(),
         next: _nextAction(global, '下一关'),
@@ -845,7 +900,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   }
 
   void _togglePause() {
-    if (_showTutorial || _busy) {
+    if (_showTutorial || _busy || _scene != null) {
       return;
     }
     AudioService.instance.click();
@@ -914,7 +969,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   Widget _buildPlayView(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
     final sky = WorldCatalog.paletteOf(widget.worldIndex).skyBottom;
-    final playing = !game.userPaused && !_showTutorial;
+    final playing = !game.userPaused && !_showTutorial && !_busy;
     return Focus(
       focusNode: _focus,
       autofocus: true,
@@ -925,9 +980,8 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
           fit: StackFit.expand,
           children: [
             ColoredBox(color: sky),
-            _playfield(),
+            _playfield,
             _header(pad),
-            if (_letter case final letter?) _caption(pad, letter),
             if (playing && _letter != null) _flightButton(pad),
             if (playing) _touchControls(),
             if (playing)
@@ -941,7 +995,20 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
                 ),
               ),
             if (playing && _inputMode == InputMode.keyboard) _keyboardHint(pad),
-            if (game.userPaused && !_showTutorial && !_flying) _pauseMenu(),
+            if (game.userPaused &&
+                !_showTutorial &&
+                !_flying &&
+                _scene == null &&
+                !_busy)
+              _pauseMenu(),
+            if (_scene case final scene?)
+              MemoryScene(
+                key: ObjectKey(scene),
+                sequence: scene,
+                onDone: _finishScene,
+                onExit: _goToLevelSelect,
+                finishing: _pendingWin != null,
+              ),
             if (_showTutorial)
               TutorialOverlay(onDone: _dismissTutorial, inputMode: _inputMode),
           ],
@@ -949,39 +1016,6 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       ),
     );
   }
-
-  // 角色跳至信纸下方时让出上半屏，落回跑道再接着读。
-  bool get _nearLetter {
-    if (_letter == null || !game.levelReady || !game.isAttached) return false;
-    final view = game.camera.viewfinder;
-    final p = game.player;
-    // 女主的立绘高于碰撞盒，站上高台时也需让出头部空间。
-    final head =
-        p.y - p.hitHeight * (p.role == PlayerRole.girlfriend ? 1.85 : 1);
-    final top = game.size.y / 2 + (head - view.position.y) * view.zoom;
-    return top < 120;
-  }
-
-  Widget _caption(EdgeInsets pad, LetterStory story) => Positioned(
-    top: pad.top + 44,
-    left: pad.left + 103,
-    right: pad.right + 103,
-    child: ValueListenableBuilder<Record?>(
-      valueListenable: _cardTick,
-      builder: (_, _, _) => AnimatedOpacity(
-        opacity: _nearLetter ? 0 : 1,
-        duration: const Duration(milliseconds: 90),
-        child: LetterCaption(
-          story: story,
-          game: game,
-          deck: _deck,
-          onAnswer: _love.answer,
-          trail: _trail,
-          obscured: _nearLetter,
-        ),
-      ),
-    ),
-  );
 
   Widget _flightButton(EdgeInsets pad) => Positioned(
     right: pad.right + 12,
@@ -1014,7 +1048,8 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     ),
   );
 
-  Widget _playfield() => RepaintBoundary(
+  // 同一局复用画布。输入方式和回忆切换时重建 GameWidget 会触发尺寸回调，清掉刚按下的键。
+  late final _playfield = RepaintBoundary(
     child: Listener(
       behavior: HitTestBehavior.opaque,
       onPointerDown: (_) => _setInputMode(InputMode.touch),
@@ -1134,9 +1169,6 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   );
 
   Widget _pauseMenu() => _PauseOverlay(
-    onReplay: _deck == null || !_deck.hasRead
-        ? null
-        : () => showCardReplay(context, _deck.history),
     inputMode: _inputMode,
     closeCamera: game.focusCameraOnMobile,
     onCameraChanged: (close) {
@@ -1629,7 +1661,6 @@ class BossHpBar extends StatelessWidget {
 
 class _PauseOverlay extends StatelessWidget {
   const _PauseOverlay({
-    this.onReplay,
     required this.onResume,
     required this.onQuit,
     required this.onRetry,
@@ -1641,7 +1672,6 @@ class _PauseOverlay extends StatelessWidget {
     this.fromLifecycle = false,
   });
 
-  final VoidCallback? onReplay;
   final VoidCallback onResume;
   final VoidCallback onQuit;
   final VoidCallback onRetry;
@@ -1663,12 +1693,6 @@ class _PauseOverlay extends StatelessWidget {
           color: MacaronColors.cocoa,
         ),
       ),
-      if (onReplay != null)
-        TextButton.icon(
-          onPressed: onReplay,
-          icon: const Icon(Icons.auto_stories_outlined, size: 18),
-          label: const Text('回看故事卡'),
-        ),
       const SizedBox(height: 8),
       Text(
         fromLifecycle

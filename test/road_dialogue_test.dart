@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/ui/letter_story.dart';
+import 'package:macaron_girlfriend_run/ui/memory_moment.dart';
 import 'package:macaron_girlfriend_run/ui/road_dialogue.dart';
 import 'package:macaron_girlfriend_run/ui/story_chapter.dart';
 import 'package:macaron_girlfriend_run/ui/story_echo.dart';
@@ -19,7 +20,7 @@ void main() {
           story.opening,
           story.discovery,
           story.ending,
-          if (story.memory case final memory?) memory,
+          MemoryMoment.at(world, level).thought,
           StoryEcho.forStage(world, level)!,
         ]);
         final pair = RoadDialogue.forStage(world, level)!;

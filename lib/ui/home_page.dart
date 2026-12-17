@@ -18,7 +18,6 @@ import 'package:macaron_girlfriend_run/ui/home_cover.dart';
 import 'package:macaron_girlfriend_run/ui/macaron_dialogs.dart';
 import 'package:macaron_girlfriend_run/ui/play_page.dart';
 import 'package:macaron_girlfriend_run/ui/shop_page.dart';
-import 'package:macaron_girlfriend_run/ui/story_reader.dart';
 
 /// 首页
 class HomePage extends StatefulWidget {
@@ -81,7 +80,6 @@ class _HomePageState extends State<HomePage> {
       cleared: save.unlockedGlobalIndex.clamp(0, SongProfile.storyLevels),
       onContinue: _continue,
       onMap: () => _open(WorldMapPage(initialWorld: world)),
-      onStory: () => _open(const StoryReader()),
       onShop: () => _open(const ShopPage()),
       onHow: () => _open(const HowToPlayPage()),
       onTasks: () => _open(const AchievementsPage()),
@@ -960,7 +958,7 @@ class HowToPlayPage extends StatelessWidget {
           icon: Icons.mail_outline,
           title: '纸鸟与倒影',
           body:
-              '跳起接住跑道上的合照、黄伞等信物，读到对方的悄悄话。错过也能通关。\n点「纸鸟」或按 E，画线接住两半心。按空格或点「翻面」切换水面和倒影。',
+              '跳起接住跑道上的合照、黄伞等信物，读到对方的悄悄话。错过仍能前进。\n走进回忆后，点亮物件或按空格调查，逐张读完。遇到选择时点选回答，或按数字 1、2。\n点「纸鸟」或按 E，画线接住两半心。按空格或点「翻面」切换水面和倒影。',
         ),
         SizedBox(height: 10),
         _TipCard(

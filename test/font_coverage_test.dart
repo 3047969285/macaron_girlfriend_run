@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 const _fontFiles = [
   'assets/fonts/NotoSansSC-Regular.ttf',
   'assets/fonts/NotoSansSC-Bold.ttf',
+  'assets/fonts/LetterSerif.ttf',
 ];
 
 const _chinesePunctuation = '，。、；：？！“”‘’（）《》【】「」…—～·';
@@ -209,18 +210,22 @@ class _DartStrings {
 }
 
 void main() {
+  _checkCharacters(_sources());
+}
+
+List<File> _sources() =>
+    Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'))
+        .toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+
+void _checkCharacters(List<File> sources) {
   final cmaps = {
     for (final path in _fontFiles)
       path: _TtfCmap.parse(File(path).readAsBytesSync()),
   };
-  final sources =
-      Directory('lib')
-          .listSync(recursive: true)
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.dart'))
-          .toList()
-        ..sort((a, b) => a.path.compareTo(b.path));
-
   test('源码是有效 UTF-8 且没有替换字符，完整字体覆盖额外汉字', () {
     for (final file in sources) {
       final content = utf8.decode(file.readAsBytesSync());
@@ -249,7 +254,7 @@ final c = '''四''';
     );
   });
 
-  test('lib 字符串里的汉字和中文标点在两个字体里都有字形', () {
+  test('lib 字符串里的汉字和中文标点在正文、粗体和剧情宋体里都有字形', () {
     final filesByRune = <int, Set<String>>{};
     for (final file in sources) {
       for (final rune in _DartStrings(file.readAsStringSync()).read().runes) {
@@ -273,6 +278,6 @@ final c = '''四''';
         '出现于 ${filesByRune[rune]!.join('、')}',
       );
     }
-    expect(report, isEmpty, reason: '缺字 ${report.length} 个，改文案而非改字体');
+    expect(report, isEmpty, reason: '缺字 ${report.length} 个，请更新内置字体子集');
   });
 }

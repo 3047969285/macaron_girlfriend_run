@@ -25,9 +25,6 @@ class StoryTrail extends Component {
   Offset? _found;
   bool passed = false;
 
-  /// 局内可阅读的时间独立于关卡倒计时，机关扣秒和道具加时不改变翻卡速度。
-  double get elapsed => _seconds;
-
   bool get caught => _found != null;
 
   @override

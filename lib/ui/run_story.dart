@@ -1,138 +1,113 @@
-import 'dart:math' as math;
-
+import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/ui/letter_story.dart';
+import 'package:macaron_girlfriend_run/ui/memory_choice.dart';
+import 'package:macaron_girlfriend_run/ui/memory_moment.dart';
 import 'package:macaron_girlfriend_run/ui/road_dialogue.dart';
 import 'package:macaron_girlfriend_run/ui/run_card.dart';
 import 'package:macaron_girlfriend_run/ui/side_story.dart';
+import 'package:macaron_girlfriend_run/ui/story_chapter.dart';
 import 'package:macaron_girlfriend_run/ui/story_echo.dart';
 
-/// 一局内只向前读。每组的第一张由跑动触发，后面的卡片按阅读时间接上。
+/// 每一局独立推进。重生沿用同一份进度，越过触发区后在下一个落脚点开场。
 class RunStory {
-  RunStory(this.world, this.level, LetterStory story) {
-    _add(0, '我', story.opening);
-    _add(.35, '我', story.discovery);
-    if (story.memory case final text?) _add(.20, '那一天', text);
-    if (RoadDialogue.forStage(world, level) case final pair?) {
-      _add(.28, '我', pair.mine, part: 1, parts: 2);
-      _add(.28, '你', pair.yours, part: 2, parts: 2, answer: true);
-    }
-    for (final card in SideStory.onRoad(world, level)) {
-      _script.add((at: .52, card: card));
-    }
-    _add(.82, '我', story.ending);
-    if (StoryEcho.forStage(world, level) case final text?) {
-      _echo = RunCard(
-        world: world,
-        level: level,
-        speaker: '来信',
-        text: text,
-        answer: true,
-      );
-    }
-  }
+  RunStory(this.world, this.level, {this.previous, this.firstChoice});
 
   final int world, level;
-  final _script = <({double at, RunCard card})>[];
-  final _read = <RunCard>[];
-  RunCard? _echo;
-  int _next = 0;
-  bool _caught = false;
-  bool _heard = false;
-  bool _found = false;
-  double _furthest = 0;
-  double? _elapsed;
-  bool _visible = false;
-  double _age = 0;
+  final bool? previous, firstChoice;
+  late final _chapter = StoryChapter.chapters[world];
+  late final _story = LetterStory.forStage(world, level)!;
+  late final _choice = MemoryChoice.at(world, level);
+  bool _met = false;
+  bool _visited = false;
+  bool _sealed = false;
+  bool heard = false;
 
-  bool get hasRead => _read.isNotEmpty;
-  List<RunCard> get history => List.unmodifiable(_read);
-
-  /// 速通时从没读完的一组开头接着读，避免一进回看就只见回答。
-  int get resumeIndex {
-    if (_read.isEmpty || _next == _script.length) return 0;
-    final last = _read.last;
-    return last.part == last.parts ? _read.length : _read.length - last.part;
-  }
-
-  /// 过关时补上跑得太快而没读完的卡片，没接到的私信仍然保密。
-  List<RunCard> complete({required bool caught}) {
-    final cards = [..._read, for (final beat in _script.skip(_next)) beat.card];
-    if (caught && !_heard && _echo != null) {
-      // 保留暂停回看里的顺序。冲线时还没拆的信放在当前一组读完后。
-      var at = math.max(1, _read.length);
-      final last = cards[at - 1];
-      at += last.parts - last.part;
-      cards.insert(at, _echo!);
+  double? get nextMark {
+    if (!_met) {
+      if (_choice != null) return .22 + level * .01;
+      return level == GameConstants.levelsPerWorld - 1
+          ? .26
+          : .37 + (level % 3) * .035;
     }
-    return cards;
+    if (!_visited && _choice != null) return .68;
+    return null;
   }
 
-  void _add(
-    double at,
-    String speaker,
-    String text, {
-    int part = 1,
-    int parts = 1,
-    bool answer = false,
-  }) {
-    final card = RunCard(
-      world: world,
-      level: level,
-      text: text,
-      speaker: speaker,
-      answer: answer,
-      part: part,
-      parts: parts,
-    );
-    _script.add((at: at, card: card));
-  }
-
-  RunCard? read({
-    required double elapsed,
-    required bool visible,
-    required double fraction,
-    required bool found,
-    required bool caught,
-    required bool bossAlive,
-  }) {
-    if (_visible && visible && _elapsed != null) {
-      _age += math.max(0, elapsed - _elapsed!);
+  MemorySequence? take({required bool won, required bool caught}) {
+    if (!_met) {
+      _met = true;
+      return MemorySequence(
+        world,
+        level,
+        MemoryKind.encounter,
+        _encounter(caught),
+      );
     }
-    _visible = visible;
-    _elapsed = elapsed;
-    _furthest = math.max(_furthest, fraction);
-    _found |= found || caught;
-    _caught |= caught;
-    if (!visible) return null;
-    if (_read.isEmpty) return _show(_script[_next++].card);
-
-    final last = _read.last;
-    // 一问一答和连续三幕之间不插入可选私信。
-    if (_caught &&
-        !_heard &&
-        _echo != null &&
-        last.part == last.parts &&
-        _age >= 2.4) {
-      _heard = true;
-      return _show(_echo!);
+    if (!_visited && _choice != null) {
+      _visited = true;
+      return MemorySequence(world, level, MemoryKind.neighbor, [
+        ...SideStory.onRoad(world, level),
+        if (caught && !heard) _whisper(),
+        RunCard('我', _choice.prompt, choice: _choice),
+      ]);
     }
-    final duration = _next == 1 && last == _script.first.card
-        ? 4.0
-        : (last.text.runes.length * .16 + .48).clamp(2.65, 3.9);
-    if (_age < duration) return last;
-    if (_next == _script.length) return null;
-    if (_next == _script.length - 1 && bossAlive) return null;
-    final beat = _script[_next];
-    final earlyDiscovery = _next == 1 && _found;
-    if (!earlyDiscovery && _furthest < beat.at) return null;
-    if (_next == 1 && _age < 4.4 && last == _script.first.card) return null;
-    _next++;
-    return _show(beat.card);
+    if (won && !_sealed && level == GameConstants.levelsPerWorld - 1) {
+      _sealed = true;
+      return MemorySequence(world, level, MemoryKind.letter, _letter(caught));
+    }
+    return null;
   }
 
-  RunCard _show(RunCard card) {
-    _age = 0;
-    _read.add(card);
-    return card;
+  List<RunCard> _encounter(bool caught) {
+    final scene = MemoryMoment.at(world, level);
+    final pair = RoadDialogue.forStage(world, level)!;
+    final before = MemoryChoice.at(world, level - 1);
+    return [
+      RunCard(
+        '我',
+        level == 0 ? _chapter.pages.first : _story.opening,
+        inspect: scene.action,
+      ),
+      if (previous != null && before != null)
+        RunCard('后来', before.pick(previous!).trace),
+      if (level == 0) ...[
+        RunCard('那一天', _chapter.pages[1], illustration: 1),
+        RunCard('现在', _chapter.pages[2], illustration: 2),
+      ] else
+        RunCard('我', _story.discovery),
+      RunCard('记得', scene.thought),
+      if (caught) _whisper(),
+      RunCard('我', pair.mine),
+      RunCard('你', pair.yours),
+    ];
+  }
+
+  RunCard _whisper() {
+    heard = true;
+    return RunCard('纸鸟捎来的话', StoryEcho.forStage(world, level)!);
+  }
+
+  List<RunCard> _letter(bool caught) {
+    final split = _chapter.reply.indexOf('。', 18);
+    final last = world == StoryChapter.chapters.length - 1;
+    return [
+      if (caught && !heard) _whisper(),
+      if (last && firstChoice != null)
+        RunCard(
+          '你',
+          firstChoice!
+              ? '还记得你录给我的那句歌吗？我把它设成了闹钟。每天早上，你唱第一句，我唱第二句。'
+              : '你寄来的那张原照，我一直放在这里。你看，右边留得刚刚好，够我挨着你站。',
+        ),
+      if (last)
+        const RunCard(
+          '我',
+          '你又要往镜头外面跑。我抓住你的袖子，把相机交给了纸鸟。这次，谁都不许松手。',
+          inspect: '按下快门',
+        ),
+      RunCard('我', _story.ending, illustration: 0),
+      RunCard('你的回信', _chapter.reply.substring(0, split + 1), illustration: 1),
+      RunCard('你的回信', _chapter.reply.substring(split + 1), illustration: 2),
+    ];
   }
 }

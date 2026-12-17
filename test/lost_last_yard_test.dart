@@ -11,6 +11,8 @@ import 'package:macaron_girlfriend_run/ui/controls.dart';
 import 'package:macaron_girlfriend_run/ui/play_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/memory_run.dart';
+
 const _tile = GameConstants.tileSize;
 
 /// 真 PlayPage 摇杆与跳键。只手动推进时钟；战斗中不调整敌我生命或碰撞。
@@ -119,6 +121,7 @@ class _ArenaTouch {
     await _jump?.up();
     await wheel.up();
     await tester.pump();
+    if (game.player.reachedGoal) await readMemories(tester);
     await tester.pump(const Duration(seconds: 7));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());

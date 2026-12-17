@@ -1,4 +1,3 @@
-import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/ui/run_card.dart';
 
 /// 三对普通人的故事，每到一个歌曲世界，都能再见他们一次。
@@ -8,36 +7,13 @@ class SideStory {
   final String title;
   final List<List<String>> _chapters;
 
-  static const _levels = [0, 4, 8];
-
   static List<RunCard> onRoad(int world, int level) {
-    final index = _levels.indexOf(level);
-    if (index < 0) return const [];
-    return all[index]._episode(world, level);
-  }
-
-  static List<RunCard> unlocked(int index, int frontier) {
+    final index = const [0, 4, 8].indexOf(level);
+    if (index < 0 || world < 0) return const [];
     final story = all[index];
-    final level = _levels[index];
+    if (world >= story._chapters.length) return const [];
     return [
-      for (var world = 0; world < story._chapters.length; world++)
-        if (world * GameConstants.levelsPerWorld + level < frontier)
-          ...story._episode(world, level),
-    ];
-  }
-
-  List<RunCard> _episode(int world, int level) {
-    if (world < 0 || world >= _chapters.length) return const [];
-    return [
-      for (final (i, line) in _chapters[world].indexed)
-        RunCard(
-          speaker: title,
-          text: line,
-          world: world,
-          level: level,
-          part: i + 1,
-          parts: _chapters[world].length,
-        ),
+      for (final line in story._chapters[world]) RunCard(story.title, line),
     ];
   }
 

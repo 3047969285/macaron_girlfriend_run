@@ -1,18 +1,15 @@
 import 'dart:math' as math;
 
-import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:macaron_girlfriend_run/data/enemy_kind.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/suyan_heart_garden.dart';
-import 'package:macaron_girlfriend_run/ui/controls.dart';
-import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/game/entities/entities.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/game/player/girlfriend_player.dart';
-import 'package:macaron_girlfriend_run/ui/play_page.dart';
+
+import 'support/boss_touch.dart';
 
 /// Mirrors the existing non-teleporting route pilot, but issues PlayPage pointers.
 class _RoutePilot {
@@ -294,36 +291,8 @@ Future<void> _travel(
   );
 }
 
-class _Fingers {
-  _Fingers(this.tester, this.game, this.hz, this.wheel, this.origin, this.axis);
-  final WidgetTester tester;
-  final MacaronGame game;
-  final int hz;
-  final TestGesture wheel;
-  final Offset origin;
-  final Offset axis;
-  TestGesture? action;
-  String? held;
-  double? speed;
-
-  Future<void> step(double move, {bool jump = false, bool duck = false}) async {
-    final label = jump ? '跳' : (duck ? '蹲' : null);
-    if (speed != move) {
-      await wheel.moveTo(origin + axis * move);
-      speed = move;
-    }
-    if (label != held) {
-      await action?.up();
-      action = label == null
-          ? null
-          : await tester.startGesture(
-              tester.getCenter(find.text(label).hitTestable()),
-            );
-      held = label;
-    }
-    game.update(1 / hz);
-  }
-
+class _Fingers extends BossTouch {
+  _Fingers(super.tester, super.hz);
   Future<void> airHop() async {
     await action?.up();
     action = null;
@@ -351,178 +320,164 @@ void main() {
       testWidgets(
         'suyan garden ${high ? 'east flowerbed' : 'direct'} at $hz / $size, bypass $bypass',
         (tester) async {
-          SharedPreferences.setMockInitialValues({
-            'haptic_on': false,
-            'wallet_coins': 79,
-          });
-          final save = SaveService.instance;
-          await save.init();
-          await save.setStars(1, 3);
-          expect(save.walletCoins, 79);
-          tester.view.physicalSize = size;
-          tester.view.devicePixelRatio = 1;
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
-          await tester.pumpWidget(
-            const MaterialApp(home: PlayPage(worldIndex: 0, levelIndex: 10)),
-          );
-          await tester.pump(const Duration(milliseconds: 100));
-          final game = tester
-              .widget<GameWidget<MacaronGame>>(
-                find.byType(GameWidget<MacaronGame>),
-              )
-              .game!;
-          expect(game.levelReady, isTrue);
-          game.pauseEngine();
-          final wheelFinder = find.byKey(moveWheelKey);
-          final origin = tester.getCenter(wheelFinder);
-          final box = tester.renderObject<RenderBox>(wheelFinder);
-          final axis =
-              box.localToGlobal(const Offset(1, 0)) -
-              box.localToGlobal(Offset.zero);
-          final input = _Fingers(
-            tester,
-            game,
-            hz,
-            await tester.startGesture(origin),
-            origin,
-            axis,
-          );
-          final boss = game.boss!;
-          final lives = game.lives;
-          expect(boss.maxHp, 3);
-          expect(boss.attackPattern, BossAttackPattern.slam);
-          const tile = GameConstants.tileSize;
-          final approach = (SuyanHeartGarden.roofStart - 2.8) * tile;
-          await _travel(
-            input,
-            destinationX: approach,
-            isCleared: () => game.player.x >= approach && game.player.onGround,
-          );
-          expect(boss.hp, 3);
-          final changes = <int>[];
-          if (high) {
-            final roofY = (game.level.height - 6) * tile;
-            final landing = (SuyanHeartGarden.roofStart + 2) * tile;
-            for (var frame = 0; frame < hz * 3; frame++) {
-              final dx = landing - game.player.x;
-              await input.step(
-                dx.abs() < 13 ? 0 : dx.sign * (dx.abs() < 85 ? 16 : 60),
-                jump: frame < hz * .48,
-              );
-              if (game.player.onGround && (game.player.y - roofY).abs() < 3) {
-                break;
-              }
-            }
-            expect(game.player.y, closeTo(roofY, 3));
-            final east = (SuyanHeartGarden.flowerbed + 2.9) * tile;
-            while (game.player.x < east) {
-              await input.step(60);
-            }
-            for (var n = 0; n < hz; n++) {
-              await input.step(0);
-              if (game.player.onGround) break;
-            }
-            expect(
-              game.player.x,
-              greaterThan(SuyanHeartGarden.flowerbed * tile),
-            );
-            expect(game.player.y, closeTo((game.level.height - 2) * tile, 3));
-            expect(boss.hp, 3);
-          } else {
-            final west = (SuyanHeartGarden.bossColumn - 4.5) * tile;
-            while (game.player.x < west) {
-              await input.step(60);
-            }
-            expect(game.player.y, closeTo((game.level.height - 2) * tile, 3));
-          }
+          final input = _Fingers(tester, hz);
+          await input.open(size, 0);
+          final lives = input.game.lives;
+          await _approach(input, high);
           if (bypass) {
-            final flag = game.goal!.x;
-            await _travel(
-              input,
-              destinationX: flag,
-              isCleared: () => game.player.x >= flag - tile * .18,
-            );
-            expect(boss.hp, 3);
-            expect(game.player.reachedGoal, isFalse);
+            await _tryBypass(input);
+          } else {
+            if (high) await _climbFlowerbed(input);
+            await _battle(input, high);
           }
-          if (!bypass) {
-            if (high) {
-              final lip = (SuyanHeartGarden.flowerbed + 1.7) * tile;
-              while (game.player.x > lip) {
-                await input.step(-16);
-              }
-              final center = (SuyanHeartGarden.flowerbed + .34) * tile;
-              final plotY = (game.level.height - 3) * tile;
-              for (var frame = 0; frame < hz * 2; frame++) {
-                final remaining = center - game.player.x;
-                await input.step(
-                  remaining.abs() < 10 ? 0 : remaining.sign * 16,
-                  jump: frame < hz * .13,
-                );
-                if (game.player.onGround && (game.player.y - plotY).abs() < 3) {
-                  break;
-                }
-              }
-              expect(
-                game.player.y,
-                closeTo(plotY, 3),
-                reason: 'garden curb at ${game.player.position}',
-              );
-              for (var frame = 0; frame < hz * 7; frame++) {
-                if (boss.dir > 0 && game.player.x - boss.x < 175) break;
-                await input.step(0);
-              }
-              expect(game.player.x - boss.x, lessThan(175));
-            }
-            var oldHp = boss.hp;
-            var launch = -10000;
-            for (var frame = 0; frame < hz * 18 && !boss.dead; frame++) {
-              final dx = boss.position.x - game.player.x;
-              final height = boss.y - game.player.y;
-              final ground = game.player.onGround;
-              if (ground && frame > launch + hz * .4) {
-                launch = frame;
-              }
-              final commitDrop = oldHp == 3 && dx.abs() > 54;
-              final move = dx.abs() < (ground && height > 170 ? 6 : 15)
-                  ? 0
-                  : dx.sign * (commitDrop ? 60 : 16);
-              await input.step(
-                move.toDouble(),
-                jump: frame - launch < hz * (high && oldHp == 3 ? .029 : .20),
-              );
-              if (boss.hp != oldHp) {
-                oldHp = boss.hp;
-                changes.add(oldHp);
-              }
-              if (game.player.dead) {
-                fail('boss death ${boss.hp} and ${game.player.position}');
-              }
-            }
-            expect(
-              changes,
-              [2, 1, 0],
-              reason:
-                  'position ${game.player.position} / ${boss.position} / lives ${game.lives}',
-            );
-            expect(boss.enraged, isTrue);
-            expect(game.player.reachedGoal, isFalse);
-            await _travel(input, isCleared: () => game.player.reachedGoal);
-          }
-          expect(game.lives, lives);
-          await tester.pump();
-          expect(save.starsOf(1), 3);
-          expect(save.bossClears, bypass ? 0 : 1);
-          expect(save.walletCoins, bypass ? 79 : 79 + 60 + game.collected);
-          await input.action?.up();
-          await input.wheel.up();
-          await tester.pump();
-          await tester.pump(const Duration(seconds: 7));
-          expect(tester.takeException(), isNull);
-          await tester.pumpWidget(const SizedBox.shrink());
+          expect(input.game.lives, lives);
+          await input.verifyReward(bypass, 60);
         },
       );
     }
   }
+}
+
+Future<void> _approach(_Fingers input, bool high) async {
+  final game = input.game;
+  final boss = game.boss!;
+  expect(boss.maxHp, 3);
+  expect(boss.attackPattern, BossAttackPattern.slam);
+  const tile = GameConstants.tileSize;
+  final approach = (SuyanHeartGarden.roofStart - 2.8) * tile;
+  await _travel(
+    input,
+    destinationX: approach,
+    isCleared: () => game.player.x >= approach && game.player.onGround,
+  );
+  expect(boss.hp, 3);
+
+  await _cross(input, high);
+}
+
+Future<void> _cross(_Fingers input, bool high) async {
+  const tile = GameConstants.tileSize;
+  final game = input.game;
+  final hz = input.hz;
+  final boss = game.boss!;
+  if (high) {
+    final roofY = (game.level.height - 6) * tile;
+    final landing = (SuyanHeartGarden.roofStart + 2) * tile;
+    for (var frame = 0; frame < hz * 3; frame++) {
+      final dx = landing - game.player.x;
+      await input.step(
+        dx.abs() < 13 ? 0 : dx.sign * (dx.abs() < 85 ? 16 : 60),
+        jump: frame < hz * .48,
+      );
+      if (game.player.onGround && (game.player.y - roofY).abs() < 3) {
+        break;
+      }
+    }
+    expect(game.player.y, closeTo(roofY, 3));
+    final east = (SuyanHeartGarden.flowerbed + 2.9) * tile;
+    while (game.player.x < east) {
+      await input.step(60);
+    }
+    for (var n = 0; n < hz; n++) {
+      await input.step(0);
+      if (game.player.onGround) break;
+    }
+    expect(game.player.x, greaterThan(SuyanHeartGarden.flowerbed * tile));
+    expect(game.player.y, closeTo((game.level.height - 2) * tile, 3));
+    expect(boss.hp, 3);
+  } else {
+    final west = (SuyanHeartGarden.bossColumn - 4.5) * tile;
+    while (game.player.x < west) {
+      await input.step(60);
+    }
+    expect(game.player.y, closeTo((game.level.height - 2) * tile, 3));
+  }
+}
+
+Future<void> _climbFlowerbed(_Fingers input) async {
+  const tile = GameConstants.tileSize;
+  final game = input.game;
+  final hz = input.hz;
+  final boss = game.boss!;
+  final lip = (SuyanHeartGarden.flowerbed + 1.7) * tile;
+  while (game.player.x > lip) {
+    await input.step(-16);
+  }
+  final center = (SuyanHeartGarden.flowerbed + .34) * tile;
+  final plotY = (game.level.height - 3) * tile;
+  for (var frame = 0; frame < hz * 2; frame++) {
+    final remaining = center - game.player.x;
+    await input.step(
+      remaining.abs() < 10 ? 0 : remaining.sign * 16,
+      jump: frame < hz * .13,
+    );
+    if (game.player.onGround && (game.player.y - plotY).abs() < 3) {
+      break;
+    }
+  }
+  expect(
+    game.player.y,
+    closeTo(plotY, 3),
+    reason: 'garden curb at ${game.player.position}',
+  );
+  for (var frame = 0; frame < hz * 7; frame++) {
+    if (boss.dir > 0 && game.player.x - boss.x < 175) break;
+    await input.step(0);
+  }
+  expect(game.player.x - boss.x, lessThan(175));
+}
+
+Future<void> _tryBypass(_Fingers input) async {
+  const tile = GameConstants.tileSize;
+  final game = input.game;
+  final boss = game.boss!;
+  final flag = game.goal!.x;
+  await _travel(
+    input,
+    destinationX: flag,
+    isCleared: () => game.player.x >= flag - tile * .18,
+  );
+  expect(boss.hp, 3);
+  expect(game.player.reachedGoal, isFalse);
+}
+
+Future<void> _battle(_Fingers input, bool high) async {
+  final changes = <int>[];
+  final game = input.game;
+  final hz = input.hz;
+  final boss = game.boss!;
+  var oldHp = boss.hp;
+  var launch = -10000;
+  for (var frame = 0; frame < hz * 18 && !boss.dead; frame++) {
+    final dx = boss.position.x - game.player.x;
+    final height = boss.y - game.player.y;
+    final ground = game.player.onGround;
+    if (ground && frame > launch + hz * .4) {
+      launch = frame;
+    }
+    final commitDrop = oldHp == 3 && dx.abs() > 54;
+    final move = dx.abs() < (ground && height > 170 ? 6 : 15)
+        ? 0
+        : dx.sign * (commitDrop ? 60 : 16);
+    await input.step(
+      move.toDouble(),
+      jump: frame - launch < hz * (high && oldHp == 3 ? .029 : .20),
+    );
+    if (boss.hp != oldHp) {
+      oldHp = boss.hp;
+      changes.add(oldHp);
+    }
+    if (game.player.dead) {
+      fail('boss death ${boss.hp} and ${game.player.position}');
+    }
+  }
+  expect(
+    changes,
+    [2, 1, 0],
+    reason:
+        'position ${game.player.position} / ${boss.position} / lives ${game.lives}',
+  );
+  expect(boss.enraged, isTrue);
+  expect(game.player.reachedGoal, isFalse);
+  await _travel(input, isCleared: () => game.player.reachedGoal);
 }
