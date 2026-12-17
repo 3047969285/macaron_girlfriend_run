@@ -23,7 +23,7 @@ CueBank createOfflineCueBank(
 );
 
 /// 手机浏览器只用一个音效上下文，避免各播放器分别解锁、换源和等待 loadeddata。
-class _WebCues implements CueBank {
+class _WebCues implements VoiceCueBank {
   _WebCues({
     this.offlineContext,
     Future<ByteData> Function(String)? loadAsset,
@@ -39,7 +39,7 @@ class _WebCues implements CueBank {
   late final web.GainNode _sound;
   late final web.GainNode _music;
   final _buffers = <AudioCue, ({web.AudioBuffer buffer, double offset})>{};
-  web.AudioBufferSourceNode? _theme;
+  web.AudioBufferSourceNode? _theme, _spoken;
   Future<void>? _gestureWake;
   int _gesture = 0;
   double _soundVolume = 1, _musicVolume = 1;
@@ -114,6 +114,7 @@ class _WebCues implements CueBank {
 
   @override
   void setVolumes(double sound, double music) {
+    if (sound <= 0) stopVoice();
     _soundVolume = sound;
     _musicVolume = music;
     if (_context == null) return;
@@ -146,6 +147,7 @@ class _WebCues implements CueBank {
     if (_liveContext != null && context.state != 'running') {
       final wake = _gestureWake;
       if (wake != null &&
+          !cue.spoken &&
           !cue.loop &&
           cue.length == null &&
           cue.pitchHz == null) {
@@ -167,12 +169,25 @@ class _WebCues implements CueBank {
       }
       return false;
     }
+    _start(context, cue, clip);
+    return true;
+  }
+
+  void _start(
+    web.BaseAudioContext context,
+    AudioCue cue,
+    ({web.AudioBuffer buffer, double offset}) clip,
+  ) {
     final node = context.createBufferSource()
       ..buffer = clip.buffer
       ..loop = cue.loop;
     if (cue.loop) {
       stopTheme();
       _theme = node;
+    }
+    if (cue.spoken) {
+      stopVoice();
+      _spoken = node;
     }
     final length = cue.length;
     if (cue == AudioCue.mamba && length != null) {
@@ -190,7 +205,12 @@ class _WebCues implements CueBank {
     } else {
       node.start(0, clip.offset, length.inMilliseconds / 1000);
     }
-    return true;
+  }
+
+  @override
+  void stopVoice() {
+    _spoken?.stop();
+    _spoken = null;
   }
 
   @override

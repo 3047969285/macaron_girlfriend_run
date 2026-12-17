@@ -24,6 +24,17 @@ enum AudioCue {
   postcardMi(null, pitchHz: 329.63),
   postcardSol(null, pitchHz: 392),
   postcardLa(null, pitchHz: 440),
+  girlfriendVoice(
+    _quietNote,
+    spoken: true,
+    asset: 'audio/longing_girlfriend.wav',
+  ),
+  boyfriendVoice(
+    _quietNote,
+    spoken: true,
+    asset: 'audio/longing_boyfriend.wav',
+  ),
+  lumeiVoice(_quietNote, spoken: true, asset: 'audio/longing_lumei.wav'),
   march(SynthWav.marchLoop, asset: 'audio/meme_li_march.mp4', loop: true),
   gum(SynthWav.gumLoop, asset: 'audio/meme_orchid.mp4', loop: true),
   mamba(
@@ -42,6 +53,7 @@ enum AudioCue {
   const AudioCue(
     this._synthesize, {
     this.voices = 1,
+    this.spoken = false,
     this.asset,
     this.loop = false,
     this.offset = Duration.zero,
@@ -49,6 +61,10 @@ enum AudioCue {
     this.pitchHz,
   });
 
+  /// 首次加载慢或音频不支持时，仅在当前拍响一声低音，不延迟补播独白。
+  static Uint8List _quietNote() => SynthWav.postcardNote(220);
+
+  final bool spoken;
   final Uint8List Function()? _synthesize;
   final double? pitchHz;
   Uint8List Function()? get synthesize {
@@ -95,4 +111,9 @@ abstract interface class CueBank {
   void setVolumes(double sound, double music);
   bool play(AudioCue cue);
   void stopTheme();
+}
+
+/// 能中断角色独白的音效池。暂停时只收掉这一句，避免跨场景串音。
+abstract interface class VoiceCueBank implements CueBank {
+  void stopVoice();
 }

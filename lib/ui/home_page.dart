@@ -10,6 +10,9 @@ import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/game/player/girlfriend_player.dart';
 import 'package:macaron_girlfriend_run/game/player/lumei_art.dart';
+import 'package:macaron_girlfriend_run/game/render/boyfriend_art.dart';
+import 'package:macaron_girlfriend_run/game/render/love_power.dart';
+import 'package:macaron_girlfriend_run/game/render/lumei_look.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 import 'package:macaron_girlfriend_run/ui/controls.dart';
@@ -53,6 +56,14 @@ class _HomePageState extends State<HomePage> {
     _refresh();
   }
 
+  Future<void> _switchRunner() async {
+    final save = SaveService.instance;
+    final next = (save.playerRole.index + 1) % PlayerRole.values.length;
+    await save.setPlayerRole(PlayerRole.values[next]);
+    _refresh();
+    await AudioService.instance.click();
+  }
+
   Future<void> _continue() async {
     await AudioService.instance.click();
     if (!mounted) return;
@@ -79,11 +90,16 @@ class _HomePageState extends State<HomePage> {
       level: level,
       cleared: save.unlockedGlobalIndex.clamp(0, SongProfile.storyLevels),
       onContinue: _continue,
+      role: save.playerRole,
+      onSwitch: _switchRunner,
       onMap: () => _open(WorldMapPage(initialWorld: world)),
       onShop: () => _open(const ShopPage()),
       onHow: () => _open(const HowToPlayPage()),
       onTasks: () => _open(const AchievementsPage()),
       onSettings: () => _open(const SettingsPage()),
+      portrait:
+          save.playerRole == PlayerRole.boyfriend &&
+          save.equippedCosmeticId == 'classic',
       hero: _HeroFigure(
         role: save.playerRole,
         cosmeticId: save.equippedCosmeticId,
@@ -141,6 +157,7 @@ class _HeroFigure extends StatefulWidget {
 
 class _HeroFigureState extends State<_HeroFigure> {
   late GirlfriendPlayer _player;
+  Future<void>? _art;
 
   @override
   void initState() {
@@ -149,12 +166,14 @@ class _HeroFigureState extends State<_HeroFigure> {
       ..onGround = true;
     // 先走到一个睁眼的时刻；立绘之后不再更新。
     _player.update(0.6);
+    if (widget.role == PlayerRole.boyfriend) _art = BoyfriendArt.preload();
   }
 
   @override
   void didUpdateWidget(covariant _HeroFigure oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.role != widget.role) {
+      if (widget.role == PlayerRole.boyfriend) _art = BoyfriendArt.preload();
       _player =
           GirlfriendPlayer(role: widget.role, cosmeticId: widget.cosmeticId)
             ..onGround = true
@@ -164,11 +183,44 @@ class _HeroFigureState extends State<_HeroFigure> {
     }
   }
 
+  Widget _boyfriendPortrait() => ShaderMask(
+    blendMode: BlendMode.dstIn,
+    shaderCallback: (rect) => const LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        Colors.transparent,
+        Colors.white,
+        Colors.white,
+        Colors.transparent,
+      ],
+      stops: [0, .026, .74, 1],
+    ).createShader(rect),
+    child: Image.asset(
+      BoyfriendArt.portrait,
+      fit: BoxFit.contain,
+      alignment: Alignment.bottomCenter,
+      filterQuality: FilterQuality.high,
+      excludeFromSemantics: true,
+      errorBuilder: (_, _, _) => CustomPaint(painter: _HeroPainter(_player)),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final role = widget.role;
     if (role == PlayerRole.boyfriend) {
-      return CustomPaint(painter: _HeroPainter(_player));
+      if (widget.cosmeticId == 'classic') return _boyfriendPortrait();
+      return FutureBuilder<void>(
+        future: _art,
+        builder: (context, state) =>
+            state.connectionState == ConnectionState.done
+            ? CustomPaint(
+                key: ValueKey(widget.cosmeticId),
+                painter: _HeroPainter(_player),
+              )
+            : const SizedBox.expand(),
+      );
     }
     // 首页直接读透明原画，避免低分辨率的游戏动作帧被放大。
     return Stack(
@@ -203,15 +255,24 @@ class _HeroPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final pink = player.role == PlayerRole.lumei;
-    final k = size.height / (pink ? LumeiArt.height : player.size.y);
+    final male = player.role == PlayerRole.boyfriend;
+    final k =
+        size.height /
+        (pink
+            ? LumeiArt.height
+            : male
+            ? BoyfriendFrame.idle.height
+            : player.size.y);
     canvas.save();
     canvas.translate(size.width * (pink ? .585 : .5), size.height);
     canvas.scale(k);
     if (overlay != null) {
       player.paintCosmeticOverlay(canvas);
+    } else if (pink) {
+      LumeiLook.paint(canvas);
     } else {
       canvas.translate(-player.size.x / 2, -player.size.y);
-      player.render(canvas);
+      if (!male || !BoyfriendArt(player).draw(canvas)) player.render(canvas);
     }
     canvas.restore();
   }
@@ -925,6 +986,15 @@ class _TrackCover extends StatelessWidget {
 class HowToPlayPage extends StatelessWidget {
   const HowToPlayPage({super.key});
 
+  Widget _powerTip(PlayerRole role) => _TipCard(
+    icon: Icons.favorite_outline,
+    title: '爱的力量 · ${role.moveName}',
+    body:
+        '在首页点跑者名字就能换人。连吃三颗糖，或连续跑七秒，就会自动起舞。普通跑动时展翼飞起，冲刺、下楼或有路线提示时贴地展翼，照常按跳。\n'
+        '${role.flightHint}。左右控制方向，按下提前落地。二十秒后能再次蓄力。\n'
+        '${role.routeHint}每组收齐三件信物，另加 ${3 * GameConstants.coinScore} 分。',
+  );
+
   @override
   Widget build(BuildContext context) {
     return _SimplePage(
@@ -944,6 +1014,8 @@ class HowToPlayPage extends StatelessWidget {
               '触控：${InputModeRules.touchLines.join(' · ')}\n'
               '键盘：${InputModeRules.keyboardLines.join(' · ')}',
         ),
+        SizedBox(height: 10),
+        _powerTip(SaveService.instance.playerRole),
         SizedBox(height: 10),
         _TipCard(
           icon: Icons.outlined_flag,

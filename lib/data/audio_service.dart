@@ -9,6 +9,7 @@ import 'package:macaron_girlfriend_run/data/audio_cues_native.dart'
 import 'package:macaron_girlfriend_run/data/browser_song.dart';
 import 'package:macaron_girlfriend_run/data/browser_song_stub.dart'
     if (dart.library.js_interop) 'package:macaron_girlfriend_run/data/browser_song_web.dart';
+import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/data/song_music_controller.dart';
@@ -147,7 +148,10 @@ class AudioService {
     if (_music.currentSong != SongProfile.songIndexOf(worldIndex)) {
       _interruptSongStart();
     }
-    if (!identical(nextOwner, _owner)) unawaited(stopTheme());
+    if (!identical(nextOwner, _owner)) {
+      _stopVoice();
+      unawaited(stopTheme());
+    }
     _owner = nextOwner;
     _browserSong?.setVolume(SaveService.instance.musicVolume);
     return _music.start(
@@ -161,6 +165,7 @@ class AudioService {
     if (owner == null || identical(owner, _owner)) {
       _interruptSongStart();
       _owner = null;
+      _stopVoice();
       unawaited(stopTheme());
     }
     return _music.leave(owner);
@@ -190,6 +195,19 @@ class AudioService {
     _effects.stopTheme();
   }
 
+  /// 收翼后由跑者自己说「恋语花散」，不抢道具主题或切换歌曲。
+  void longing(PlayerRole role) {
+    _playFx(switch (role) {
+      PlayerRole.girlfriend => AudioCue.girlfriendVoice,
+      PlayerRole.boyfriend => AudioCue.boyfriendVoice,
+      PlayerRole.lumei => AudioCue.lumeiVoice,
+    });
+  }
+
+  void _stopVoice() {
+    if (_effects case final VoiceCueBank bank) bank.stopVoice();
+  }
+
   Future<void> mambaOut() async {
     _playFx(AudioCue.mamba);
   }
@@ -213,6 +231,7 @@ class AudioService {
   }
 
   Future<void> pauseBgm() {
+    _stopVoice();
     _interruptSongStart();
     unawaited(stopTheme());
     return _music.pause();

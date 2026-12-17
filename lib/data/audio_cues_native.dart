@@ -6,9 +6,9 @@ import 'package:macaron_girlfriend_run/data/audio_cues.dart';
 CueBank createCueBank() => _NativeCues();
 
 /// 每种音效有自己的固定声道。连吃糖果不会挤掉下一次载具/强化的声音。
-class _NativeCues implements CueBank {
+class _NativeCues implements VoiceCueBank {
   final _voices = <AudioCue, List<_Voice>>{};
-  _Voice? _theme;
+  _Voice? _theme, _spoken;
   double _sound = 1, _music = 1;
 
   @override
@@ -31,6 +31,7 @@ class _NativeCues implements CueBank {
 
   @override
   void setVolumes(double sound, double music) {
+    if (sound <= 0) stopVoice();
     _sound = sound;
     _music = music;
     for (final pool in _voices.values) {
@@ -53,11 +54,22 @@ class _NativeCues implements CueBank {
         stopTheme();
         _theme = voice;
       }
+      if (cue.spoken) {
+        stopVoice();
+        _spoken = voice;
+      }
       voice.play();
       return true;
     }
     // 同类声音全在响时合并这一击，不在事件处理里临时创建播放器。
     return false;
+  }
+
+  @override
+  void stopVoice() {
+    final voice = _spoken;
+    _spoken = null;
+    if (voice != null && !voice.ready) unawaited(voice.reset());
   }
 
   @override

@@ -8,6 +8,7 @@ import 'package:macaron_girlfriend_run/data/level_names.dart';
 import 'package:macaron_girlfriend_run/data/lyric_world.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
+import 'package:macaron_girlfriend_run/game/render/love_power.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 import 'package:macaron_girlfriend_run/ui/letter_story.dart';
@@ -36,6 +37,9 @@ class HomeCover extends StatelessWidget {
     required this.level,
     required this.cleared,
     required this.hero,
+    this.portrait = false,
+    required this.role,
+    required this.onSwitch,
     required this.onContinue,
     required this.onMap,
     required this.onShop,
@@ -46,6 +50,9 @@ class HomeCover extends StatelessWidget {
 
   final int world, level, cleared;
   final Widget hero;
+  final bool portrait;
+  final PlayerRole role;
+  final VoidCallback onSwitch;
   final VoidCallback onContinue, onMap, onShop, onHow, onTasks, onSettings;
 
   @override
@@ -110,13 +117,22 @@ class HomeCover extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         _flight(context),
-        Positioned(
-          left: foot.dx - figureHeight * .39,
-          top: foot.dy - figureHeight,
-          width: figureHeight * .78,
-          height: figureHeight,
-          child: CustomPaint(painter: const _GroundLight(), child: hero),
-        ),
+        if (portrait)
+          Positioned(
+            right: w * .02,
+            top: compact ? math.max(h * .15, 52.0) : h * .148,
+            bottom: 0,
+            width: w * .5,
+            child: hero,
+          )
+        else
+          Positioned(
+            left: foot.dx - figureHeight * .39,
+            top: foot.dy - figureHeight,
+            width: figureHeight * .78,
+            height: figureHeight,
+            child: CustomPaint(painter: const _GroundLight(), child: hero),
+          ),
         Positioned(
           top: h * (compact ? .022 : .055),
           right: margin * .76,
@@ -194,6 +210,40 @@ class HomeCover extends StatelessWidget {
     );
   }
 
+  Widget _switcher(bool compact) {
+    return Expanded(
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: CupertinoButton(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          onPressed: onSwitch,
+          child: Semantics(
+            label: '切换跑者，当前${role.runnerName}，${role.moveName}',
+            excludeSemantics: true,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.swap_horiz_rounded,
+                    color: _gold,
+                    size: compact ? 20 : 26,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    '${role.runnerName} · ${role.moveName}',
+                    style: _title.copyWith(fontSize: compact ? 16 : 22),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _heading(bool compact) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -202,14 +252,20 @@ class HomeCover extends StatelessWidget {
           children: [
             Container(width: compact ? 24 : 42, height: 1.5, color: _gold),
             SizedBox(width: compact ? 8 : 14),
-            Text(
-              '遗失的六首歌',
-              style: _title.copyWith(
-                color: _gold,
-                fontSize: compact ? 16 : 24,
-                letterSpacing: compact ? 4 : 8,
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '遗失的六首歌',
+                  style: _title.copyWith(
+                    color: _gold,
+                    fontSize: compact ? 16 : 24,
+                    letterSpacing: compact ? 4 : 8,
+                  ),
+                ),
               ),
             ),
+            _switcher(compact),
           ],
         ),
         SizedBox(height: compact ? 6 : 14),

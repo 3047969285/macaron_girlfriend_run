@@ -17,10 +17,13 @@ import 'package:macaron_girlfriend_run/data/suyan_canyon.dart';
 import 'package:macaron_girlfriend_run/data/synced_lyrics.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/game/player/hero_sprites.dart';
+import 'package:macaron_girlfriend_run/game/render/boyfriend_art.dart';
 import 'package:macaron_girlfriend_run/game/render/heart_dance.dart';
 import 'package:macaron_girlfriend_run/game/render/letter_motion.dart';
 import 'package:macaron_girlfriend_run/game/render/level_viewfinder.dart';
 import 'package:macaron_girlfriend_run/game/render/love_motion.dart';
+import 'package:macaron_girlfriend_run/game/render/love_power.dart';
+import 'package:macaron_girlfriend_run/game/render/role_route.dart';
 import 'package:macaron_girlfriend_run/game/render/story_trail.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
@@ -75,8 +78,9 @@ class PlayPage extends StatefulWidget {
 
 class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   late final MacaronGame game;
-  late final _dance = HeartDance(game);
+  late final _dance = HeartDance(game, storyDue: () => _canRead);
   late final _motion = LetterMotion(game);
+  late final _route = RoleRoute(game);
   late final _letter = LetterStory.forStage(
     widget.worldIndex,
     widget.levelIndex,
@@ -132,6 +136,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       game.world.add(trail);
       game.world.add(_love);
     }
+    game.world.add(_route);
     game.world.add(_motion);
     game.world.add(_dance);
   }
@@ -218,6 +223,9 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _dance.reduceMotion = _route.reduceMotion = MediaQuery.disableAnimationsOf(
+      context,
+    );
     if (_letter != null) {
       _love.reduceMotion = MediaQuery.disableAnimationsOf(context);
     }
@@ -299,6 +307,9 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       HeroSprites.preload();
       // ignore: unawaited_futures
       WorldArt.preload();
+    }
+    if (SaveService.instance.playerRole == PlayerRole.boyfriend) {
+      BoyfriendArt.preload();
     }
     game = MacaronGame(
       focusCameraOnMobile: SaveService.instance.closeCamera,
@@ -413,11 +424,17 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   }
 
   void _releaseInput() {
+    _dance.power.liftHeld = false;
     game.setJumpHeld(false);
     game.clearInput();
   }
 
   void _jump(bool held) {
+    // 翼展期间同一个跳键用来借力，不消耗普通二段跳，也不留下落地连跳。
+    if (_dance.power.steeringFlight) {
+      _dance.power.liftHeld = held;
+      return;
+    }
     if (held &&
         !game.jumpHeld &&
         game.levelReady &&
@@ -446,6 +463,9 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
 
   String? get _routeCue {
     final cue = game.routeCue;
+    if (cue == null && _dance.power.steeringFlight) {
+      return game.role.flightHint;
+    }
     if (cue != null ||
         !game.levelReady ||
         widget.worldIndex != 0 ||

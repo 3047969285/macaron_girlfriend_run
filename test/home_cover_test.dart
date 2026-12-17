@@ -85,4 +85,7 @@ Future<void> _instructions(WidgetTester t) async {
   await t.scrollUntilVisible(instruction, 100);
   expect(instruction, findsOneWidget);
   expect(t.takeException(), isNull);
+  await t.pumpWidget(const SizedBox.shrink());
+  // 首次点击触发浏览器音效预热，等素材加载保护计时器结束。
+  await t.pump(const Duration(seconds: 4));
 }

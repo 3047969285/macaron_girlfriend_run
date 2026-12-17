@@ -33,9 +33,9 @@ class RunStory {
 
   final int world, level;
   final bool? previous, firstChoice;
-  late final _chapter = StoryChapter.chapters[world];
+  late final _chapter = StoryChapter.forPartner(world, _partner.who);
   late final _story = LetterStory.forStage(world, level)!;
-  late final _choice = MemoryChoice.at(world, level);
+  late final _choice = MemoryChoice.at(world, level, who: _partner.who);
   bool _met = false;
   bool _visited = false;
   bool _sealed = false;
@@ -78,9 +78,9 @@ class RunStory {
   }
 
   List<RunCard> _encounter(bool caught) {
-    final scene = MemoryMoment.at(world, level);
+    final scene = MemoryMoment.at(world, level, who: _partner.who);
     final pair = RoadDialogue.forStage(world, level)!;
-    final before = MemoryChoice.at(world, level - 1);
+    final before = MemoryChoice.at(world, level - 1, who: _partner.who);
     return [
       RunCard(
         '我',
@@ -112,18 +112,15 @@ class RunStory {
     final last = world == StoryChapter.chapters.length - 1;
     return [
       if (caught && !heard) _whisper(),
-      if (last && firstChoice != null)
-        RunCard(
-          _partner.face.speaker,
-          firstChoice!
-              ? '还记得你录给我的那句歌吗？我把它设成了闹钟。每天早上，你唱第一句，我唱第二句。'
-              : '你寄来的那张原照，我一直放在这里。你看，右边留得刚刚好，够我挨着你站。',
-          portrait: _partner.face,
-        ),
+      if (last && firstChoice != null) _partner.anniversary(firstChoice!),
       if (last)
-        const RunCard(
+        RunCard(
           '我',
-          '你又要往镜头外面跑。我抓住你的袖子，把相机交给了纸鸟。这次，谁都不许松手。',
+          _partner.who.line((
+            lady: '你习惯地伸手去接相机。我把它交给纸鸟，把你的手放回我手里。这一次，数到二就拍。',
+            man: '你往镜头外退了一步。我把花瓣放回你的掌心，拉着你站到光里。纸鸟，准备好了吗？',
+            otter: '你又要去垫脚了。我把两块糖收好，让纸鸟拿着相机。靠过来呀，我的肩膀给你。',
+          )),
           inspect: '按下快门',
         ),
       RunCard('我', _story.ending, illustration: 0),

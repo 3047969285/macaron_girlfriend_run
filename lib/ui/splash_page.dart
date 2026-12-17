@@ -3,6 +3,7 @@ import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/game/player/lumei_art.dart';
+import 'package:macaron_girlfriend_run/game/render/boyfriend_art.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 import 'package:macaron_girlfriend_run/ui/home_page.dart';
@@ -32,6 +33,8 @@ class _SplashPageState extends State<SplashPage> {
         ),
         if (SaveService.instance.playerRole == PlayerRole.lumei)
           warm(const AssetImage(LumeiArt.asset)),
+        if (SaveService.instance.playerRole == PlayerRole.boyfriend)
+          warm(const AssetImage(BoyfriendArt.portrait)),
         if (SaveService.instance.playerRole == PlayerRole.girlfriend)
           warm(const AssetImage('assets/character/hero.webp')),
       ]).timeout(const Duration(milliseconds: 1500), onTimeout: () => []);
