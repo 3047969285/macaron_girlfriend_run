@@ -1,4 +1,4 @@
-// node --test test/web_download.test.mjs
+// node --test
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -18,7 +18,7 @@ const files = [current, original, photo, engine, 'canvaskit/canvaskit.wasm',
   'assets/assets/worlds/lost.webp', 'assets/assets/audio/morning.mp3',
   ...Array.from({ length: 9 }, (_, i) => 'assets/assets/character/' + i + '.webp')];
 
-function simulate({ saveData = false, slow = false, fail = () => false } = {}) {
+function simulate({ saveData = false, slow = false, fail = () => false, disconnectAt } = {}) {
   const window = Object.assign(new EventTarget(), { isSecureContext: true });
   const worker = new EventTarget();
   const records = { hits: [], max: 0, stored: new Set([engine]) };
@@ -33,6 +33,8 @@ function simulate({ saveData = false, slow = false, fail = () => false } = {}) {
         })));
       }
       records.hits.push(file);
+      // 在请求发出时切换网络，让在途请求完成，避免轮询错过断线时机。
+      if (records.hits.length === disconnectAt) navigator.onLine = false;
       records.max = Math.max(++active, records.max);
       await sleep(4);
       active--;
@@ -93,19 +95,19 @@ test('慢网继续准备，单文件失败可重试，失败前已完成的文�
 });
 
 test('省流量时等待用户开始，手动加速和断线恢复均保留进度', async () => {
-  const { records, api, window, navigator } = simulate({ saveData: true });
+  const { records, api, window, navigator } = simulate({ saveData: true, disconnectAt: 6 });
   await until(() => api.phase === 'paused');
   assert.equal(records.hits.length, 0);
   api.resume();
-  await until(() => records.hits.length > 0);
-  navigator.onLine = false;
   await until(() => api.phase === 'offline');
   assert.equal(records.max, 6);
-  const done = api.loaded;
-  assert(done > 0 && done < api.total);
+  assert.equal(records.hits.length, 6);
+  assert.equal(api.loaded, 280); // 预存引擎和本批六项，每项 40 字节。
   navigator.onLine = true;
   window.dispatchEvent(new Event('online'));
   await until(() => api.phase === 'complete');
+  assert.equal(api.loaded, api.total);
+  assert.equal(records.hits.length, 11);
   assert.equal(new Set(records.hits).size, records.hits.length);
 });
 
