@@ -42,9 +42,9 @@ _flutter.buildConfig = {"engineRevision":"deb287481e3ce9468f3434937ced4240a70539
 
 
 {
-  const ENTRY_REVISION = 'd108eaebfc4e47d7f3e7b9c8c3d3654ab34ab1799a32b3a5230e816c66f0d8d7';
+  const ENTRY_REVISION = '450ae46866af1361b6813de86739ba331a6536028b2f18a815f1d2b9285b7719';
   const STARTUP_FONTS = ["assets/FontManifest.json", "assets/fonts/MaterialIcons-Regular.otf", "assets/assets/fonts/LetterSerif.ttf", "assets/assets/fonts/NotoSansSC-Regular.ttf", "assets/assets/fonts/NotoSansSC-Bold.ttf", "assets/assets/fonts/Roboto-Regular.ttf", "assets/assets/fonts/NotoColorEmoji-Subset.ttf", "assets/packages/cupertino_icons/assets/CupertinoIcons.ttf"];
-  const DELIVERY_REVISION = '0abc5cecf3c8a77a55d607813465154ee48f9578e4eae2d01d59938fb5ec63db';
+  const DELIVERY_REVISION = '323f6493c1acc1dc701b9575045f4abdbb8b2ff7416c7111f30661b9966e122a';
   const BUILD_KEY = 'macaron.build';
   const WARM_KEY = 'macaron.warm';
   const sw = navigator.serviceWorker;
@@ -282,6 +282,22 @@ _flutter.buildConfig = {"engineRevision":"deb287481e3ce9468f3434937ced4240a70539
     }, { once: true });
   }
 
+  // 刷新版时旧服务可能仍用上版清单返回同名立绘。离线和同版启动不等待。
+  function waitForController(ms) {
+    return new Promise((resolve) => {
+      const finish = () => {
+        clearTimeout(timer);
+        sw.removeEventListener('controllerchange', finish);
+        resolve();
+      };
+      const timer = setTimeout(finish, ms);
+      sw.addEventListener('controllerchange', finish);
+      window.macaronWorker?.then((registration) => {
+        if (!registration) finish();
+      });
+    });
+  }
+
   async function startGame() {
     registerDownloads();
     const version = ENTRY_REVISION || await developmentBuildId();
@@ -292,13 +308,13 @@ _flutter.buildConfig = {"engineRevision":"deb287481e3ce9468f3434937ced4240a70539
       entry.searchParams.set('v', version);
       build.mainJsPath = entry.href;
     }
-    // WebKit 的页面和离线服务使用分开的 HTTP 缓存。首访让已并行启动的注册
-    // 短暂接管，避免再次请求整个引擎。注册失败或迟到照常启动。
-    if (sw && !sw.controller && navigator.vendor === 'Apple Computer, Inc.') {
-      await Promise.race([
-        new Promise((resolve) => sw.addEventListener('controllerchange', resolve, { once: true })),
-        wait(350),
-      ]);
+    const controller = sw?.controller;
+    if (controller && navigator.onLine && DELIVERY_REVISION &&
+        new URL(controller.scriptURL).searchParams.get('v') !== DELIVERY_REVISION) {
+      await waitForController(2000);
+    } else if (sw && !controller && navigator.vendor === 'Apple Computer, Inc.') {
+      // WebKit 首访尽量等接管，避免页面和离线服务重复下载引擎。
+      await waitForController(350);
     }
     await _flutter.loader.load({
       config: { fontFallbackBaseUrl: new URL('fonts/', document.baseURI).href },
