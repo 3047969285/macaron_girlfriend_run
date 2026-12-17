@@ -18,7 +18,7 @@ def main():
         sys.exit(f"本地端口 {port} 不可用，请检查是否已打开游戏。{error}")
     with server:
         url = f"http://127.0.0.1:{port}/"
-        print(f"马卡龙跑酷  {url}   按 Ctrl+C 停止", flush=True)
+        print(f"心跳频率1-1 · Sweet Trek  {url}   按 Ctrl+C 停止", flush=True)
         webbrowser.open(url)
         try:
             server.serve_forever()

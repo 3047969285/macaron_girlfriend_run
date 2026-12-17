@@ -2,7 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:macaron_girlfriend_run/game/render/lumei_look.dart';
+import 'package:macaron_girlfriend_run/game/player/lumei_art.dart';
 
 import 'support/detail_assets.dart';
 
@@ -10,26 +10,26 @@ void main() {
   enableBrowserAssets();
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('抱心原图缺失时仍是粉红色，资源恢复后可用原动画', () async {
+  test('睡衣图集缺失时仍是粉红色，资源恢复后可用原动画', () async {
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     try {
       messenger.setMockMessageHandler('flutter/assets', (_) async => null);
-      await LumeiLook.prepare();
-      expect(LumeiLook.ready, isFalse);
+      await LumeiArt.preload();
+      expect(LumeiArt.ready, isFalse);
       await _checkColor();
     } finally {
       messenger.setMockMessageHandler('flutter/assets', null);
     }
-    await LumeiLook.prepare();
-    expect(LumeiLook.ready, isTrue);
+    await LumeiArt.preload();
+    expect(LumeiArt.ready, isTrue);
   });
 }
 
 Future<void> _checkColor() async {
   final recorder = ui.PictureRecorder();
   final canvas = ui.Canvas(recorder)..translate(55, 100);
-  LumeiLook.paint(canvas);
+  LumeiArt.draw(canvas, pose: const LumeiPose(LumeiAction.idle), blink: false);
   final pic = recorder.endRecording();
   final img = await pic.toImage(110, 110);
   final data = await img.toByteData();

@@ -5,7 +5,7 @@ title 马卡龙 - iPhone 公网部署
 
 echo.
 echo ========================================
-echo  马卡龙女友跑酷 - iPhone 公网访问
+echo  心跳频率1-1 · Sweet Trek - iPhone 公网访问
 echo  （不需要手机和电脑同一 Wi-Fi）
 echo ========================================
 echo.

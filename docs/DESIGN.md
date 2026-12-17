@@ -1,4 +1,4 @@
-# 马卡龙女友跑酷（Macaron Girlfriend Run）设计说明
+# 心跳频率1-1（Sweet Trek）设计说明
 
 > 日期：2026-08-16  
 > 状态：版本号以 `pubspec.yaml` 的 `1.5.0+8` 为准。下一步见 [NEXT.md](NEXT.md)。联机不做。

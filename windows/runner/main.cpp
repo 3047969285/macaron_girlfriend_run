@@ -27,7 +27,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
-  if (!window.Create(L"macaron_girlfriend_run", origin, size)) {
+  if (!window.Create(L"\u5FC3\u8DF3\u9891\u73871-1 \u00B7 Sweet Trek", origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);

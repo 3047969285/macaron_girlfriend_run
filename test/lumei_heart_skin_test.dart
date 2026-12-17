@@ -7,6 +7,8 @@ import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/game/player/girlfriend_player.dart';
 import 'package:macaron_girlfriend_run/game/player/lumei_art.dart';
 
+import 'support/detail_assets.dart';
+
 const _width = 180;
 const _height = 125;
 const _ground = 105.0;
@@ -29,22 +31,30 @@ Future<ByteData> _posePixels(LumeiPose pose) => _pixels((canvas) {
 
 int _index(int x, int y) => (y * _width + x) * 4;
 
-double _heartCenter(ByteData rgba) {
+double _noseCenter(ByteData rgba) {
   var totalX = 0, hits = 0;
-  for (var y = 52; y < 85; y++) {
-    for (var x = 46; x < 135; x++) {
+  for (var y = 35; y < 60; y++) {
+    for (var x = 48; x < 132; x++) {
       final i = _index(x, y);
-      final r = rgba.getUint8(i);
-      final g = rgba.getUint8(i + 1);
-      final b = rgba.getUint8(i + 2);
-      if (rgba.getUint8(i + 3) > 210 && r > 176 && b > g + 19 && r > b + 8) {
+      final r = rgba.getUint8(i),
+          g = rgba.getUint8(i + 1),
+          b = rgba.getUint8(i + 2);
+      if (rgba.getUint8(i + 3) > 220 && r < 105 && g < 55 && b < 86 && b > g) {
         totalX += x;
         hits++;
       }
     }
   }
-  expect(hits, greaterThan(240), reason: '原本的亮粉色爱心还在');
+  expect(hits, greaterThan(20), reason: '绒帽下的眼睛和深色鼻尖要清晰');
   return totalX / hits;
+}
+
+int _visible(ByteData data) {
+  var hits = 0;
+  for (var i = 3; i < data.lengthInBytes; i += 4) {
+    if (data.getUint8(i) > 160) hits++;
+  }
+  return hits;
 }
 
 int _differentPixels(ByteData a, ByteData b, int first, int last) {
@@ -73,11 +83,12 @@ int _top(ByteData data) {
 }
 
 void main() {
+  enableBrowserAssets();
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(LumeiArt.preload);
 
-  test('噜妹原图归一为朝右，左右移动只在角色本身镜像', () async {
+  test('loopy 换向时眼鼻随角色镜像，锚点稳定', () async {
     Future<ByteData> face(bool right) {
       final player = GirlfriendPlayer(role: PlayerRole.lumei)
         ..onGround = true
@@ -95,8 +106,8 @@ void main() {
 
     final right = await face(true);
     final left = await face(false);
-    expect(_heartCenter(right), greaterThan(_width / 2 + 9));
-    expect(_heartCenter(left), lessThan(_width / 2 - 9));
+    expect(_noseCenter(right), greaterThan(_width / 2 + 3));
+    expect(_noseCenter(left), lessThan(_width / 2 - 3));
     expect(_top(right), _top(left), reason: '换向不改变脚底和取景框');
     expect(right.getUint8(_index(0, 0) + 3), 0);
   });
@@ -110,7 +121,7 @@ void main() {
     final drop = await _posePixels(const LumeiPose(LumeiAction.jump, .97));
     final land = await _posePixels(const LumeiPose(LumeiAction.land));
     for (final data in [idle, runA, runB, takeoff, tuck, drop, land]) {
-      expect(_heartCenter(data), greaterThan(_width / 2 + 5));
+      expect(_visible(data), greaterThan(1950));
       expect(data.getUint8(_index(0, 0) + 3), 0);
     }
     expect(_differentPixels(runA, runB, 86, 106), greaterThan(165));
@@ -120,39 +131,90 @@ void main() {
     expect(land.getUint8(_index(90, 108) + 3), 0);
   });
 
-  test('位移触发步态，真实离地后落地，换向和止步会收势', () {
-    final animator = LumeiAnimator();
-    LumeiPose step({
-      double dt = .03,
-      double dx = 0,
-      bool ground = true,
-      bool right = true,
-      double dy = 0,
-    }) {
-      animator.advance(
-        dt: dt,
-        distance: dx,
-        grounded: ground,
-        running: dx != 0,
-        facingRight: right,
-      );
-      return animator.pose(grounded: ground, velocityY: dy, stride: dx != 0);
-    }
+  test('位移触发步态，真实离地后落地，换向和止步会收势', _motion);
+  test('睡衣图集所有动作都能完整绘制，低顶滑行脚底贴地', _atlas);
+  test('六步跑姿各自成帧，三拍舞包含回身、挥手和捧脸', _frames);
+}
 
-    expect(step().action, LumeiAction.idle);
-    final run = step(dx: 6);
-    expect(run.action, LumeiAction.stride);
-    expect(step(dx: 6).progress, greaterThan(run.progress));
-    expect(step(dx: -6, right: false).action, LumeiAction.turn);
-    final brake = step(dt: .19, right: false);
-    expect(brake.action, LumeiAction.brake);
-    expect(step(dt: .2, right: false).action, LumeiAction.idle);
-    expect(step(ground: false, right: false, dy: -600).progress, lessThan(.2));
-    expect(
-      step(dt: .15, ground: false, right: false, dy: 510).progress,
-      greaterThan(.8),
+void _motion() {
+  final animator = LumeiAnimator();
+  LumeiPose step({
+    double dt = .03,
+    double dx = 0,
+    bool ground = true,
+    bool right = true,
+    double dy = 0,
+  }) {
+    animator.advance(
+      dt: dt,
+      distance: dx,
+      grounded: ground,
+      running: dx != 0,
+      facingRight: right,
     );
-    expect(step(right: false).action, LumeiAction.land);
-    expect(step(dt: .22, right: false).action, LumeiAction.idle);
-  });
+    return animator.pose(grounded: ground, velocityY: dy, stride: dx != 0);
+  }
+
+  expect(step().action, LumeiAction.idle);
+  final run = step(dx: 6);
+  expect(run.action, LumeiAction.stride);
+  expect(step(dx: 6).progress, greaterThan(run.progress));
+  expect(step(dx: -6, right: false).action, LumeiAction.turn);
+  final brake = step(dt: .19, right: false);
+  expect(brake.action, LumeiAction.brake);
+  expect(step(dt: .2, right: false).action, LumeiAction.idle);
+  expect(step(ground: false, right: false, dy: -600).progress, lessThan(.2));
+  expect(
+    step(dt: .15, ground: false, right: false, dy: 510).progress,
+    greaterThan(.8),
+  );
+  expect(step(right: false).action, LumeiAction.land);
+  expect(step(dt: .22, right: false).action, LumeiAction.idle);
+}
+
+Future<void> _frames() async {
+  final steps = [
+    for (var i = 0; i < 6; i++)
+      await _posePixels(LumeiPose(LumeiAction.stride, i / 6)),
+  ];
+  for (final (i, frame) in steps.indexed) {
+    expect(
+      _differentPixels(frame, steps[(i + 1) % 6], 65, 106),
+      greaterThan(180),
+    );
+  }
+  final dance = {
+    for (var beat = 1; beat <= 3; beat++)
+      for (var i = 0; i <= 12; i++) LumeiFrame.dance(beat, i / 12),
+  };
+  expect(
+    dance,
+    containsAll([LumeiFrame.back, LumeiFrame.wave, LumeiFrame.blush]),
+  );
+}
+
+Future<void> _atlas() async {
+  expect(LumeiArt.ready, isTrue);
+  for (final step in LumeiFrame.values) {
+    final slide = step == LumeiFrame.slide;
+    final data = await _pixels((canvas) {
+      canvas.translate(_width / 2, _ground);
+      LumeiArt.draw(
+        canvas,
+        pose: const LumeiPose(LumeiAction.idle),
+        blink: false,
+        frame: step,
+        clearance: slide ? 41 : double.infinity,
+      );
+    });
+    expect(_visible(data), greaterThan(slide ? 650 : 1550), reason: step.name);
+    if (slide) expect(_top(data), inInclusiveRange(64, 66));
+    var bottom = 0;
+    for (var y = 0; y < _height; y++) {
+      for (var x = 0; x < _width; x++) {
+        if (data.getUint8(_index(x, y) + 3) > 165) bottom = y;
+      }
+    }
+    expect(bottom, closeTo(_ground - 1 - step.lift, 2), reason: step.name);
+  }
 }

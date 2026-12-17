@@ -8,6 +8,7 @@ import 'package:macaron_girlfriend_run/main.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 import 'package:macaron_girlfriend_run/ui/home_page.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
+import 'package:macaron_girlfriend_run/ui/loopy_finish.dart';
 import 'package:macaron_girlfriend_run/ui/memory_scene.dart';
 import 'package:macaron_girlfriend_run/ui/memory_choice.dart';
 import 'package:macaron_girlfriend_run/ui/partner.dart';
@@ -178,6 +179,12 @@ Future<void> _arrival(WidgetTester t, PlayerRole role) async {
   expect(_save.hasSeenFace(role), isFalse);
   _win();
   await _awards(t);
+  final hug = find.byType(LoopyFinish);
+  if (role == PlayerRole.lumei) {
+    expect(t.widget<LoopyFinish>(hug).masked, isFalse);
+  } else {
+    expect(hug, findsNothing);
+  }
   for (final other in PlayerRole.values) {
     expect(_save.hasSeenFace(other), other == role);
   }
@@ -229,6 +236,7 @@ Future<void> _chapterWin(WidgetTester t) async {
   expect(text.reversed.take(2).toList().reversed.join(), _first.first.reply);
   await _awards(t);
   expect(_save.unlockedGlobalIndex, 11);
+  expect(find.byType(LoopyFinish), findsOneWidget);
   expect(find.text('下一世界').hitTestable(), findsOneWidget);
   await _tap(t, '下一世界');
   await _settle(t);
@@ -261,5 +269,6 @@ Future<void> _shutter(WidgetTester t, bool other) async {
   expect(end.last, contains('笑得一模一样'));
   await _awards(t);
   expect(_save.starsOf(65), 2);
+  expect(find.byType(LoopyFinish), findsOneWidget);
   await _close(t);
 }

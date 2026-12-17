@@ -5,7 +5,7 @@ typedef PartnerLines = ({String lady, String man, String otter});
 
 /// 只看本局的跑者。卡片翻页、换屏时不从设置里重新猜一次对象。
 enum Partner {
-  otter('阿蓝', '围巾里的小家伙', '拉下围巾'),
+  otter('小蓝', '围巾里的小家伙', '拉下围巾'),
   man('沈屿', '蒙面的他', '拉下围巾'),
   lady('晚晴', '蒙面的她', '揭开面纱');
 

@@ -186,14 +186,23 @@ class HomeCover extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '马卡龙跑酷',
+              GameTitle.chinese,
               style: Keepsake.serif.copyWith(
-                fontSize: 52 * u,
+                fontSize: 48 * u,
                 letterSpacing: 4 * u,
                 color: _paper,
               ),
             ),
-            SizedBox(height: 10 * u),
+            Text(
+              GameTitle.english,
+              style: TextStyle(
+                color: _paper,
+                letterSpacing: 3 * u,
+                fontSize: 15 * u,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            SizedBox(height: 13 * u),
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(

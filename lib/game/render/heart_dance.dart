@@ -10,10 +10,10 @@ import 'package:macaron_girlfriend_run/data/audio_service.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/game/player/girlfriend_player.dart';
+import 'package:macaron_girlfriend_run/game/player/lumei_art.dart';
 import 'package:macaron_girlfriend_run/game/render/boyfriend_art.dart';
 import 'package:macaron_girlfriend_run/game/render/love_aura.dart';
 import 'package:macaron_girlfriend_run/game/render/love_power.dart';
-import 'package:macaron_girlfriend_run/game/render/lumei_look.dart';
 import 'package:macaron_girlfriend_run/game/render/petal_lights.dart';
 
 enum DanceCue { idle, stopFirst, step, turn, again, finish, bow, collect, rain }
@@ -74,12 +74,13 @@ class HeartDance extends Component {
   void onMount() {
     super.onMount();
     _collected = game.collected;
-    if (game.role == PlayerRole.lumei) unawaited(LumeiLook.prepare());
+    if (game.role == PlayerRole.lumei) unawaited(LumeiArt.preload());
     game.player.decorator.addLast(_pose);
   }
 
   @override
   void onRemove() {
+    game.player.loopyStep = null;
     _aura.dispose();
     if (_pose.isLastDecorator) game.player.decorator.removeLast();
     super.onRemove();
@@ -152,6 +153,9 @@ class HeartDance extends Component {
       game.clearVisibleEnemiesForLove();
     }
     _pose.gliding = power.steeringFlight && power.age > .24;
+    if (game.role == PlayerRole.lumei) {
+      game.player.loopyStep = _pose.gliding ? LumeiFrame.fly : null;
+    }
     if (stage == LoveStage.dance) {
       _pose.celebrate(power.age / game.role.danceLength, dt);
     } else if (old == LoveStage.dance) {
@@ -306,6 +310,9 @@ class _DancePose extends Decorator {
       };
       return;
     }
+    if (player.role == PlayerRole.lumei) {
+      _model.loopyStep = LumeiFrame.dance(beat, t);
+    }
     _model
       ..facingRight = beat == 2 && t < .84
           ? !player.facingRight
@@ -324,14 +331,6 @@ class _DancePose extends Decorator {
 
   @override
   void apply(void Function(Canvas) draw, Canvas canvas) {
-    if (player.role == PlayerRole.lumei && !LumeiLook.ready) {
-      canvas.save();
-      canvas.translate(player.width / 2, player.height + player.visualLift);
-      canvas.scale(player.facingRight ? 1 : -1, player.ducking ? .54 : 1);
-      LumeiLook.paint(canvas);
-      canvas.restore();
-      return;
-    }
     if (!active || player.dead || !player.visuallyGrounded || player.ducking) {
       final glide = gliding && !player.dead && !player.flying
           ? BoyfriendFrame.fall

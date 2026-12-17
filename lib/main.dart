@@ -7,7 +7,7 @@ import 'package:macaron_girlfriend_run/data/audio_service.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/game/player/hero_sprites.dart';
-import 'package:macaron_girlfriend_run/game/render/lumei_look.dart';
+import 'package:macaron_girlfriend_run/game/player/lumei_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 import 'package:macaron_girlfriend_run/ui/controls.dart';
 import 'package:macaron_girlfriend_run/ui/game_viewport.dart';
@@ -43,7 +43,7 @@ Future<void> main() async {
     }
     if (!kIsWeb || runner == PlayerRole.lumei) {
       // ignore: unawaited_futures
-      LumeiLook.prepare();
+      LumeiArt.preload();
     }
     // ignore: unawaited_futures
     AudioService.instance.init().catchError((Object _) {});
@@ -69,7 +69,7 @@ class MacaronApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: '马卡龙跑酷',
+      title: GameTitle.chinese,
       debugShowCheckedModeBanner: false,
       builder: macaronAppShell,
       theme: MacaronColors.theme.copyWith(

@@ -245,7 +245,7 @@ class _HeroPainter extends CustomPainter {
             ? BoyfriendFrame.idle.height
             : player.size.y);
     canvas.save();
-    canvas.translate(size.width * (pink ? .585 : .5), size.height);
+    canvas.translate(size.width / 2, size.height);
     canvas.scale(k);
     if (overlay != null) {
       player.paintCosmeticOverlay(canvas);
@@ -872,8 +872,8 @@ class HowToPlayPage extends StatelessWidget {
     icon: Icons.favorite_outline,
     title: '爱的力量 · ${role.moveName}',
     body:
-        '在首页点跑者名字就能换人。连吃三颗糖，或连续跑七秒，就会自动起舞。普通跑动时展翼飞起，冲刺、下楼或有路线提示时贴地展翼，照常按跳。\n'
-        '${role.flightHint}。左右控制方向，按下提前落地。落地后「恋语花散」会清掉屏幕里的所有怪物，包括首领。二十秒后能再次蓄力。\n'
+        '移动中连吃三颗糖，每颗相隔不到五秒，或连续跑七秒。落地后保持方向，松开跳和蹲，就会自动起舞。冲刺、下楼或有路线提示时贴地展翼，仍能跳。\n'
+        '${role.flightHint}。左右控制方向，按下提前落地。收翼落地，等「散」字亮起，屏幕里的怪物和首领就会一起消失。从展翼开始，冷却二十秒。\n'
         '${role.routeHint}每组收齐三件信物，另加 ${3 * GameConstants.coinScore} 分。',
   );
 
@@ -1031,8 +1031,8 @@ class AboutPage extends StatelessWidget {
     return MenuPage(
       title: '关于',
       children: [
-        Text('马卡龙跑酷', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
-        Text('遗失的六首歌   /   1.5.0'),
+        Text(GameTitle.chinese, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+        Text('${GameTitle.english}   /   遗失的六首歌'),
         SizedBox(height: 12),
         Text('六颗马卡龙，一张空了一半的合照。跟着纸鸟，再走一遍我们相遇的路。'),
         SizedBox(height: 18),

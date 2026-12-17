@@ -63,7 +63,9 @@ Future<void> _cover(WidgetTester t, Size window) async {
   expect(find.bySemanticsLabel('查看合照，已找回 0 首歌').hitTestable(), findsOneWidget);
   expect(find.text(opening), findsOneWidget);
   expect(find.text('已通关 0 / 66'), findsOneWidget);
-  final title = find.text('马卡龙跑酷');
+  final title = find.text('心跳频率1-1');
+  expect(title, findsOneWidget);
+  expect(find.text('Sweet Trek'), findsOneWidget);
   final portrait = find.image(const AssetImage(LumeiArt.asset));
   expect(portrait, findsOneWidget);
   if (window.width > window.height) {

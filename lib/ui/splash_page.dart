@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/ui/runner_portrait.dart';
@@ -60,7 +61,7 @@ class _SplashPageState extends State<SplashPage> {
             CustomPaint(size: const Size.square(64), painter: MacaronMark(theme)),
             const SizedBox(height: 12),
             const Text(
-              '马卡龙跑酷',
+              GameTitle.chinese,
               style: TextStyle(
                 fontSize: 25,
                 fontWeight: FontWeight.w900,
@@ -68,6 +69,7 @@ class _SplashPageState extends State<SplashPage> {
                 color: MacaronColors.cocoa,
               ),
             ),
+            const Text(GameTitle.english, style: TextStyle(letterSpacing: 2)),
             const SizedBox(height: 18),
             SizedBox(
               width: 124,

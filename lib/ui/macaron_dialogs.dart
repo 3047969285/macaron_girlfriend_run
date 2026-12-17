@@ -230,7 +230,7 @@ Widget _achievementBanner(String icon, String title) => Material(
 );
 
 /// 顶部成就 Toast
-void showAchievementToast(
+VoidCallback showAchievementToast(
   BuildContext context,
   String title, {
   String icon = '🎀',
@@ -266,7 +266,8 @@ void showAchievementToast(
     },
   );
   overlay.insert(entry);
-  Future<void>.delayed(const Duration(milliseconds: 2400), () {
+  return () {
     entry.remove();
-  });
+    entry.dispose();
+  };
 }

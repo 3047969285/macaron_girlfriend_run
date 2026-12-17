@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
+import 'package:macaron_girlfriend_run/game/entities/bridge_grip.dart';
 import 'package:macaron_girlfriend_run/game/entities/entities.dart'
     show drawCarLabel;
 import 'package:macaron_girlfriend_run/game/player/hero_sprites.dart';
@@ -67,6 +68,7 @@ class GirlfriendPlayer extends PositionComponent {
     ..advance(HeroPose.stand, 0);
   double? _lastSpriteX;
   LumeiAnimator? _lumeiAnimator;
+  LumeiFrame? loopyStep;
 
   void plantFired({required bool toRight}) {
     plantFacingRight = toRight;
@@ -219,20 +221,50 @@ class GirlfriendPlayer extends PositionComponent {
 
   @override
   void render(Canvas canvas) {
-    if (invincibleTimer > 0 && (invincibleTimer * 12).floor().isOdd) {
-      return;
-    }
-    final dress = role == PlayerRole.girlfriend
-        ? (poweredUp ? MacaronColors.lilac : const Color(0xFFBBD7F0))
-        : MacaronColors.sky;
-    final accent = role == PlayerRole.girlfriend
-        ? const Color(0xFFD77A96)
-        : const Color(0xFF5B8DEF);
-    final hairColor = role == PlayerRole.girlfriend
-        ? const Color(0xFF7B2536)
-        : const Color(0xFF75536D);
-
+    if (invincibleTimer > 0 && (invincibleTimer * 12).floor().isOdd) return;
     final grounded = visuallyGrounded;
+    final running = velocity.x.abs() > 10 && grounded && !ducking;
+    final falling = !grounded && velocity.y > 90 && !pounding && !skillDashing;
+    final rising = !grounded && velocity.y < -90 && !pounding && !skillDashing;
+    canvas.save();
+    canvas.translate(size.x / 2, size.y + visualLift);
+    canvas.scale(facingRight ? 1.0 : -1.0, 1.0);
+    if (role != PlayerRole.lumei) {
+      _positionRunner(canvas, grounded, running, falling, rising);
+    }
+    _drawTrailAndShadow(canvas);
+
+    final horse = running
+        ? HeroSprites.horseRun ?? HeroSprites.horseIdle
+        : HeroSprites.horseIdle;
+    if (ridingWhiteHorse && role == PlayerRole.girlfriend && horse != null) {
+      canvas.drawImageRect(
+        horse,
+        Rect.fromLTWH(0, 0, horse.width.toDouble(), horse.height.toDouble()),
+        const Rect.fromLTWH(-62, -118, 128, 117),
+        Paint()..filterQuality = FilterQuality.medium,
+      );
+      _portraitAccessories(canvas, mounted: true);
+    } else {
+      _drawTransport(canvas, running, grounded);
+      if (role == PlayerRole.lumei) {
+        _drawLoopy(canvas, running, grounded);
+      } else if (role == PlayerRole.girlfriend && HeroSprites.hasPortrait) {
+        _drawPortrait(canvas, running, falling, rising);
+      } else {
+        _drawRunner(canvas, running, falling, rising);
+      }
+    }
+    canvas.restore();
+  }
+
+  void _positionRunner(
+    Canvas canvas,
+    bool grounded,
+    bool running,
+    bool falling,
+    bool rising,
+  ) {
     final squash = bridgeHanging
         ? 1.0
         : pounding
@@ -247,18 +279,6 @@ class GirlfriendPlayer extends PositionComponent {
         : ducking
         ? 0.72
         : (grounded ? 1.0 : 1.08);
-    final running = velocity.x.abs() > 10 && grounded && !ducking;
-    final falling = !grounded && velocity.y > 90 && !pounding && !skillDashing;
-    final rising = !grounded && velocity.y < -90 && !pounding && !skillDashing;
-    final legSwing = ducking
-        ? 0.0
-        : pounding
-        ? 7.0
-        : falling
-        ? 5.0 + math.sin(_anim) * 1.5
-        : rising
-        ? -3.0
-        : (running ? math.sin(_anim) * 4.0 : 0.0);
     // 待机时人物保持静止，只有眨眼；动作只在跑动、跳跃、下落时出现。
     final bodyBob = running
         ? math.sin(_anim * 2) * 2.4
@@ -278,16 +298,16 @@ class GirlfriendPlayer extends PositionComponent {
         ? 0.045
         : idleTilt;
 
-    canvas.save();
-    canvas.translate(size.x / 2, size.y + visualLift);
-    canvas.scale(facingRight ? 1.0 : -1.0, 1.0);
-    canvas.scale(squash, stretch);
-    // 噜妹有脚底固定的局部形变，避免再叠加长腿角色的整身摆动。
-    if (role != PlayerRole.lumei) {
-      canvas.translate(0, bodyBob);
-      canvas.rotate(bodyLean);
+    if (ducking && role == PlayerRole.girlfriend && HeroSprites.hasPortrait) {
+      canvas.scale((crouchVisualClearance / _duckSpriteHeight).clamp(0.0, 1.0));
+    } else {
+      canvas.scale(squash, stretch);
     }
+    canvas.translate(0, bodyBob);
+    canvas.rotate(bodyLean);
+  }
 
+  void _drawTrailAndShadow(Canvas canvas) {
     if (skillDashing) {
       final pulse = math.sin(_anim * 1.4) * 2;
       canvas.drawCircle(
@@ -313,36 +333,9 @@ class GirlfriendPlayer extends PositionComponent {
       Rect.fromCenter(center: const Offset(0, 2), width: 38, height: 10),
       Paint()..color = Colors.black.withValues(alpha: 0.18),
     );
+  }
 
-    final horse = running
-        ? HeroSprites.horseRun ?? HeroSprites.horseIdle
-        : HeroSprites.horseIdle;
-    if (ridingWhiteHorse && role == PlayerRole.girlfriend && horse != null) {
-      canvas.drawImageRect(
-        horse,
-        Rect.fromLTWH(0, 0, horse.width.toDouble(), horse.height.toDouble()),
-        const Rect.fromLTWH(-62, -118, 128, 117),
-        Paint()..filterQuality = FilterQuality.medium,
-      );
-      if (hasPlantBuddy) _drawPeaBuddy(canvas);
-      if (cosmeticId == 'sunflower_buddy') _drawSunflowerBuddy(canvas);
-      if (cosmeticId != 'pea_buddy' && cosmeticId != 'sunflower_buddy') {
-        canvas.save();
-        canvas.scale(_spriteHeight / size.y);
-        _drawCosmetic(canvas);
-        canvas.restore();
-      }
-      if (holdingCandyGun) {
-        canvas.save();
-        canvas.translate(12, -65);
-        _drawCandyGun(canvas);
-        canvas.restore();
-      }
-      if (gumBubble) _drawGumBubble(canvas);
-      canvas.restore();
-      return;
-    }
-
+  void _drawTransport(Canvas canvas, bool running, bool grounded) {
     if (superMode) {
       _drawCape(canvas);
     }
@@ -353,116 +346,113 @@ class GirlfriendPlayer extends PositionComponent {
     } else if (isDriving) {
       _drawVehicle(canvas);
     }
+  }
 
-    if (role == PlayerRole.lumei) {
+  void _drawLoopy(Canvas canvas, bool running, bool grounded) {
+    canvas.save();
+    if (ridingWhiteHorse) {
+      canvas.translate(-8, -30);
+      canvas.scale(.7);
+    } else if (bridgeHanging) {
+      // 手心钉在横杆上，脚随身体作小幅摆动。
+      canvas.translate(0, -BridgeGrip.handHeight);
+      canvas.rotate(math.sin(_anim * .38) * .06);
+      canvas.translate(0, LumeiFrame.hang.height * .84);
+    }
+    final frame = bridgeHanging
+        ? LumeiFrame.hang
+        : ducking
+        ? LumeiFrame.slide
+        : isDriving || ridingWhiteHorse || flying
+        ? LumeiFrame.sit
+        : skillDashing
+        ? LumeiFrame.fly
+        : loopyStep;
+    LumeiArt.draw(
+      canvas,
+      pose: (_lumeiAnimator ??= LumeiAnimator()).pose(
+        grounded: grounded,
+        velocityY: velocity.y,
+        stride: running,
+      ),
+      frame: frame,
+      clearance: ducking ? crouchVisualClearance : double.infinity,
+      blink: _eyesClosed,
+    );
+    if (cosmeticId != 'pea_buddy' && cosmeticId != 'sunflower_buddy') {
+      _drawCosmetic(canvas);
+    }
+    if (holdingCandyGun) _drawCandyGun(canvas);
+    canvas.restore();
+    _drawCompanions(canvas);
+    if (gumBubble) _drawGumBubble(canvas);
+  }
+
+  void _drawCompanions(Canvas canvas) {
+    if (hasPlantBuddy) _drawPeaBuddy(canvas);
+    if (cosmeticId == 'sunflower_buddy') _drawSunflowerBuddy(canvas);
+  }
+
+  void _drawPortrait(Canvas canvas, bool running, bool falling, bool rising) {
+    canvas.save();
+    if (ridingWhiteHorse) {
+      canvas.translate(-8, -30);
+      canvas.scale(.64);
+    }
+    _drawHeroSprite(canvas, running: running, falling: falling, rising: rising);
+    canvas.restore();
+    _portraitAccessories(canvas, mounted: false);
+  }
+
+  void _portraitAccessories(Canvas canvas, {required bool mounted}) {
+    _drawCompanions(canvas);
+    if (cosmeticId != 'pea_buddy' && cosmeticId != 'sunflower_buddy') {
       canvas.save();
-      if (ridingWhiteHorse) {
-        canvas.translate(-8, -30);
-        canvas.scale(.7);
-      }
-      if (ducking) {
-        final fit = (crouchVisualClearance / LumeiArt.height).clamp(0.0, .70);
-        canvas.scale(1.08, fit / stretch);
-      }
-      if (bridgeHanging) {
-        canvas.rotate(math.sin(_anim * .38) * .025);
-        canvas.translate(0, -2);
-      }
-      LumeiArt.draw(
-        canvas,
-        pose: bridgeHanging
-            ? const LumeiPose(LumeiAction.jump, .33)
-            : isDriving || ridingWhiteHorse || flying || ducking
-            ? const LumeiPose(LumeiAction.idle)
-            : (_lumeiAnimator ??= LumeiAnimator()).pose(
-                grounded: grounded,
-                velocityY: velocity.y,
-                stride: running,
-              ),
-        blink: _eyesClosed,
+      canvas.scale(_spriteHeight / size.y);
+      _drawCosmetic(canvas);
+      canvas.restore();
+    }
+    if (holdingCandyGun) {
+      canvas.save();
+      canvas.translate(
+        mounted ? 12 : 10,
+        mounted ? -65 : -_spriteHeight * .5 + size.y * .48,
       );
-      if (bridgeHanging) {
-        final paw = Paint()
-          ..color = const Color(0xFFFFABC0)
-          ..strokeWidth = 7
-          ..strokeCap = StrokeCap.round
-          ..style = PaintingStyle.stroke;
-        // 单手握环，另一只手保留原画抱爱心的动作。
-        canvas.drawPath(
-          Path()
-            ..moveTo(-22, -56)
-            ..quadraticBezierTo(-32, -76, -4, -95),
-          paw,
+      _drawCandyGun(canvas);
+      canvas.restore();
+    }
+    if (superMode && !mounted) {
+      // 眼睛发红光（头部在站立高度的约 92% 处）。
+      final eyeHeight = ducking
+          ? _duckSpriteHeight * 0.9
+          : _spriteHeight * 0.925;
+      for (final dx in const [-1.0, 4.0]) {
+        canvas.drawCircle(
+          Offset(dx + 3, -eyeHeight),
+          3.0,
+          Paint()
+            ..color = const Color(0xFFFF4040).withValues(alpha: 0.75)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
         );
-        paw.style = PaintingStyle.fill;
-        canvas.drawCircle(const Offset(-4, -95), 4.4, paw);
       }
-      if (cosmeticId != 'pea_buddy' && cosmeticId != 'sunflower_buddy') {
-        _drawCosmetic(canvas);
-      }
-      if (holdingCandyGun) _drawCandyGun(canvas);
-      canvas.restore();
-      if (hasPlantBuddy) _drawPeaBuddy(canvas);
-      if (cosmeticId == 'sunflower_buddy') _drawSunflowerBuddy(canvas);
-      if (gumBubble) _drawGumBubble(canvas);
-      canvas.restore();
-      return;
     }
+    if (gumBubble) _drawGumBubble(canvas);
+  }
 
-    if (role == PlayerRole.girlfriend && HeroSprites.hasPortrait) {
-      if (ducking) {
-        final fit = (crouchVisualClearance / _duckSpriteHeight).clamp(0.0, 1.0);
-        canvas.scale(fit / squash, fit / stretch);
-      }
-      canvas.save();
-      if (ridingWhiteHorse) {
-        canvas.translate(-8, -30);
-        canvas.scale(.64);
-      }
-      _drawHeroSprite(
-        canvas,
-        running: running,
-        falling: falling,
-        rising: rising,
-      );
-      canvas.restore();
-      if (hasPlantBuddy) _drawPeaBuddy(canvas);
-      if (cosmeticId == 'sunflower_buddy') _drawSunflowerBuddy(canvas);
-      if (cosmeticId != 'pea_buddy' && cosmeticId != 'sunflower_buddy') {
-        canvas.save();
-        canvas.scale(_spriteHeight / size.y);
-        _drawCosmetic(canvas);
-        canvas.restore();
-      }
-      if (holdingCandyGun) {
-        // 枪举在胸前：跟着站姿高度放，贴着身体前方。
-        canvas.save();
-        canvas.translate(10, -_spriteHeight * 0.5 + size.y * 0.48);
-        _drawCandyGun(canvas);
-        canvas.restore();
-      }
-      if (superMode) {
-        // 眼睛发红光（头部在站立高度的约 92% 处）。
-        final eyeHeight = ducking
-            ? _duckSpriteHeight * 0.9
-            : _spriteHeight * 0.925;
-        for (final dx in const [-1.0, 4.0]) {
-          canvas.drawCircle(
-            Offset(dx + 3, -eyeHeight),
-            3.0,
-            Paint()
-              ..color = const Color(0xFFFF4040).withValues(alpha: 0.75)
-              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
-          );
-        }
-      }
-      if (gumBubble) {
-        _drawGumBubble(canvas);
-      }
-      canvas.restore();
-      return;
-    }
+  void _drawRunner(Canvas canvas, bool running, bool falling, bool rising) {
+    final hairColor = role == PlayerRole.girlfriend
+        ? const Color(0xFF7B2536)
+        : const Color(0xFF75536D);
 
+    final legSwing = ducking
+        ? 0.0
+        : pounding
+        ? 7.0
+        : falling
+        ? 5.0 + math.sin(_anim) * 1.5
+        : rising
+        ? -3.0
+        : (running ? math.sin(_anim) * 4.0 : 0.0);
     canvas.save();
     if (ridingWhiteHorse) {
       canvas.translate(-8, -30);
@@ -470,11 +460,12 @@ class GirlfriendPlayer extends PositionComponent {
     }
     canvas.scale(1.1, 1.1);
     final faceCenter = Offset(0, -size.y * 0.78);
-    // 半写实比例：头缩小、躯干和手臂拉长（碰撞盒尺寸不变）。
     final bodyH = size.y * 1.3;
-    _withHead(canvas, faceCenter, () {
-      _drawHairBack(canvas, faceCenter, hairColor);
-    });
+    _withHead(
+      canvas,
+      faceCenter,
+      () => _drawHairBack(canvas, faceCenter, hairColor),
+    );
     _drawLegsAndShoes(
       canvas,
       legSwing,
@@ -492,17 +483,35 @@ class GirlfriendPlayer extends PositionComponent {
       runPhase: running ? _anim : null,
     );
     _drawNeck(canvas, faceCenter, bodyH);
-    _drawOutfit(
-      canvas,
-      dress,
-      accent,
-      bodyH,
-      hemSwing: pounding
-          ? 3.0
-          : falling
-          ? -4.0
-          : (running ? math.sin(_anim) * 5.0 : 0.0),
-    );
+    _drawRunnerClothes(canvas, bodyH, running, falling);
+    _drawRunnerDetails(canvas, faceCenter, hairColor);
+    canvas.restore();
+    if (gumBubble) _drawGumBubble(canvas);
+  }
+
+  void _drawRunnerClothes(
+    Canvas canvas,
+    double bodyH,
+    bool running,
+    bool falling,
+  ) {
+    final dress = role == PlayerRole.girlfriend
+        ? (poweredUp ? MacaronColors.lilac : const Color(0xFFBBD7F0))
+        : MacaronColors.sky;
+    final accent = role == PlayerRole.girlfriend
+        ? const Color(0xFFD77A96)
+        : const Color(0xFF5B8DEF);
+    final swing = pounding
+        ? 3.0
+        : falling
+        ? -4.0
+        : running
+        ? math.sin(_anim) * 5.0
+        : 0.0;
+    _drawOutfit(canvas, dress, accent, bodyH, hemSwing: swing);
+  }
+
+  void _drawRunnerDetails(Canvas canvas, Offset faceCenter, Color hairColor) {
     _withHead(canvas, faceCenter, () {
       _drawFace(canvas, faceCenter);
       _drawHairFront(canvas, faceCenter, hairColor);
@@ -526,24 +535,6 @@ class GirlfriendPlayer extends PositionComponent {
         );
       }
     }
-
-    canvas.restore();
-    if (gumBubble) {
-      canvas.drawCircle(
-        Offset(0, -size.y * 0.55),
-        size.y * 0.78,
-        Paint()..color = MacaronColors.blush.withValues(alpha: 0.28),
-      );
-      canvas.drawCircle(
-        Offset(0, -size.y * 0.55),
-        size.y * 0.78,
-        Paint()
-          ..color = Colors.white.withValues(alpha: 0.7)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
-      );
-    }
-    canvas.restore();
   }
 
   void _drawWhiteHorse(

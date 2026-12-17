@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:macaron_girlfriend_run/data/audio_cues.dart';
 import 'package:macaron_girlfriend_run/data/audio_service.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/level_names.dart';
@@ -37,6 +39,7 @@ import 'package:macaron_girlfriend_run/ui/dance_button.dart';
 import 'package:macaron_girlfriend_run/ui/game_viewport.dart';
 import 'package:macaron_girlfriend_run/ui/home_page.dart';
 import 'package:macaron_girlfriend_run/ui/input_mode.dart';
+import 'package:macaron_girlfriend_run/ui/loopy_finish.dart';
 import 'package:macaron_girlfriend_run/ui/memory_choice.dart';
 import 'package:macaron_girlfriend_run/ui/memory_scene.dart';
 import 'package:macaron_girlfriend_run/ui/letter_story.dart';
@@ -80,7 +83,8 @@ class PlayPage extends StatefulWidget {
   State<PlayPage> createState() => _PlayPageState();
 }
 
-class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
+class _PlayPageState extends State<PlayPage>
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   late final MacaronGame game;
   late final _dance = HeartDance(game, storyDue: () => _canRead);
   late final _lights = RunLights(game, _dance.power);
@@ -101,6 +105,10 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       : StoryTrail(game, onCatch: _love.catchLetter);
   MemorySequence? _scene;
   LevelResult? _pendingWin;
+  AnimationController? _embrace;
+  Timer? _achievementTimer;
+  VoidCallback? _dismissAchievement;
+  bool _gentle = false;
   bool _scheduled = false;
   bool? _picked;
 
@@ -157,6 +165,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
 
   void _mountWorldEffects() {
     if (!game.levelReady || _dance.parent != null) return;
+    if (game.role == PlayerRole.lumei) unawaited(LoopyFinish.preload());
     if (_trail case final trail?) game.world.add(trail);
     game.world.add(_lights);
     game.world.add(_lights.finale);
@@ -256,6 +265,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       MediaQuery.disableAnimationsOf(context),
     );
     prioritizeWorld(widget.worldIndex, View.of(context).physicalSize);
+    _gentle = reduced;
     _dance.reduceMotion = _route.reduceMotion = reduced;
     _love.reduceMotion = _lights.reduceMotion = _motion.reduceMotion = reduced;
   }
@@ -386,6 +396,9 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     // ignore: unawaited_futures
     AudioService.instance.stopBgm(owner: this);
+    _achievementTimer?.cancel();
+    _dismissAchievement?.call();
+    _embrace?.dispose();
     _focus.dispose();
     _hudTick.dispose();
     _dance.prompt.dispose();
@@ -687,7 +700,9 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     if (key == LogicalKeyboardKey.keyR) {
       final target = game.bossShortcut;
       final keyboard = HardwareKeyboard.instance;
-      if (target == null || keyboard.isMetaPressed || keyboard.isControlPressed) {
+      if (target == null ||
+          keyboard.isMetaPressed ||
+          keyboard.isControlPressed) {
         return KeyEventResult.ignored;
       }
       if (pressed) {
@@ -726,16 +741,22 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
 
   Future<void> _showFreshAchievements() async {
     final fresh = await SaveService.instance.takeNewlyUnlockedAchievements();
-    if (!mounted || fresh.isEmpty) {
-      return;
+    if (!mounted || fresh.isEmpty) return;
+    final items = fresh.iterator;
+    void showNext() {
+      _dismissAchievement?.call();
+      _dismissAchievement = null;
+      if (!mounted || !items.moveNext()) return;
+      _dismissAchievement = showAchievementToast(
+        context,
+        items.current.title,
+        icon: items.current.icon,
+        landscape: true,
+      );
+      _achievementTimer = Timer(const Duration(milliseconds: 2400), showNext);
     }
-    for (final a in fresh) {
-      if (!mounted) {
-        return;
-      }
-      showAchievementToast(context, a.title, icon: a.icon, landscape: true);
-      await Future<void>.delayed(const Duration(milliseconds: 700));
-    }
+
+    showNext();
   }
 
   void _handleWin(LevelResult result) {
@@ -760,6 +781,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     }
     final global = SaveService.toGlobal(widget.worldIndex, widget.levelIndex);
     final snapshot = await _saveLevelResult(result, global);
+    if (mounted && game.role == PlayerRole.lumei) await _runToBlue();
     if (!mounted) return;
     await _showFreshAchievements();
     if (!mounted) return;
@@ -777,6 +799,26 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       await _celebrateWorld(result, global, snapshot + ending);
     } else {
       await _showLevelResult(result, global, snapshot);
+    }
+  }
+
+  Future<void> _runToBlue() async {
+    final motion = AnimationController(
+      vsync: this,
+      animationBehavior: AnimationBehavior.preserve,
+      duration: Duration(milliseconds: _gentle ? 760 : 2320),
+    );
+    var caught = false;
+    motion.addListener(() {
+      if (caught || motion.value < LoopyFinish.contact) return;
+      caught = true;
+      unawaited(AudioService.instance.collectNote(AudioCue.postcardMi));
+    });
+    setState(() => _embrace = motion);
+    try {
+      await motion.forward().orCancel;
+    } on TickerCanceled {
+      // 切走页面时 dispose 会取消镜头，调用方不再打开结算。
     }
   }
 
@@ -833,6 +875,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
       cleared: false,
       bossCleared: false,
     );
+    if (mounted && game.role == PlayerRole.lumei) await _runToBlue();
     if (!mounted) {
       return;
     }
@@ -1123,6 +1166,14 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
               ),
             if (_showTutorial)
               TutorialOverlay(onDone: _dismissTutorial, inputMode: _inputMode),
+            if (_embrace case final motion?)
+              LoopyFinish(
+                world: widget.worldIndex,
+                level: widget.levelIndex,
+                progress: motion,
+                masked: !SaveService.instance.hasSeenFace(game.role),
+                gentle: _gentle,
+              ),
           ],
         ),
       ),
@@ -1494,7 +1545,7 @@ class GameLyricCaption extends StatelessWidget {
 
 BoxDecoration _plumPanel(Color accent) => BoxDecoration(
   color: const Color(0xca1a262f),
-  border: Border.all(color: accent.withValues(alpha: .25),width:.8),
+  border: Border.all(color: accent.withValues(alpha: .25), width: .8),
   borderRadius: BorderRadius.circular(10),
 );
 
@@ -1843,7 +1894,7 @@ class _PauseOverlay extends StatelessWidget {
     children: [
       Text(
         fromLifecycle ? '切到后台啦' : '暂停',
-        style: Keepsake.serif.copyWith(fontSize: 23,letterSpacing:1.6),
+        style: Keepsake.serif.copyWith(fontSize: 23, letterSpacing: 1.6),
       ),
       const SizedBox(height: 8),
       Text(

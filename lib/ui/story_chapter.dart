@@ -29,7 +29,7 @@ class StoryChapter {
   static const _bag = '取照片那天，雨刚停。老板把纸袋递给我，又低头在抽屉里找了很久。';
   static const _print = '“咦，上周你俩一起来的呀。”\n照片上只有我。右边，露出一小截黄伞。';
 
-  // loopy 和阿蓝。
+  // loopy 和小蓝。
   static const chapters = <StoryChapter>[
     StoryChapter._(
       title: '合照空了半边',
