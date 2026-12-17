@@ -3,8 +3,37 @@
 <head>
   <base href="/macaron_girlfriend_run/">
   <meta charset="UTF-8">
-  <link rel="preload" as="script" href="flutter_bootstrap.js">
-  <link rel="preload" as="script" href="main.dart.js?v=edc19eac67101b7fe839adadc4f61577cc2c44be0da19e969900a8a5f0a8147d">
+  <link rel="preload" as="script" href="flutter_bootstrap.js?v=ca3b3a3e5c17414fb5589988c691049b1ba49905ce45a6e1f1208bff9e3d360e">
+  <script>
+    // 在入口下载的同时注册离线服务，尽早接住首访的引擎、字体和歌曲。
+    if (window.isSecureContext && 'serviceWorker' in navigator) {
+      window.macaronWorker = navigator.serviceWorker
+        .register('offline_sw.js', { scope: './', updateViaCache: 'none' })
+        .catch(function () { return null; });
+    }
+  </script>
+  <template id="entry-preload"><link rel="preload" as="script" href="main.dart.js?v=6e33f6ae1b8043359e1c966fc00aed11b543cdd9780442e1c1631f45019676e1"></template>
+  <script>
+    // 与本地 Flutter 引擎的选择条件一致，只预取当前浏览器用到的一套。
+    (function () {
+      // WebKit 首访在接管前预取脚本，接管后会再次下载同一份主程序。
+      if (navigator.vendor !== 'Apple Computer, Inc.') {
+        var entry = document.getElementById('entry-preload');
+        document.head.appendChild(entry.content.cloneNode(true));
+      }
+      var blink = navigator.vendor === 'Google Inc.' || navigator.userAgent.includes('Edg/');
+      var slim = blink && typeof ImageDecoder !== 'undefined' &&
+        typeof Intl.v8BreakIterator !== 'undefined' && typeof Intl.Segmenter !== 'undefined';
+      // 部分 WebKit 会给 fetch 预载与引擎本身各发一次请求。
+      if (!slim) return;
+      var link = document.createElement('link');
+      link.rel = 'preload';
+      link.as = 'fetch';
+      link.crossOrigin = 'anonymous';
+      link.href = 'canvaskit/chromium/canvaskit.wasm';
+      document.head.appendChild(link);
+    })();
+  </script>
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="description" content="马卡龙 · 甜蜜平台跳跃">
@@ -181,7 +210,7 @@
         clearTimeout(slow);
       }, { once: true });
       var bootstrap = document.createElement('script');
-      bootstrap.src = 'flutter_bootstrap.js';
+      bootstrap.src = 'flutter_bootstrap.js?v=ca3b3a3e5c17414fb5589988c691049b1ba49905ce45a6e1f1208bff9e3d360e';
       bootstrap.async = true;
       bootstrap.onerror = failed;
       document.body.appendChild(bootstrap);
