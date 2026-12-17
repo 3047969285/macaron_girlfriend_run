@@ -8,14 +8,19 @@ class MemoryChoice {
 
   MemoryPath pick(bool alternate) => alternate ? second : first;
 
+  static const _forks = [0, 4, 8];
+
+  /// 一次决定影响接下来的几次相遇，直到玩家在下一处分岔再次表态。
+  static int? priorFork(int level) {
+    for (final index in _forks.reversed) {
+      if (level > index) return index;
+    }
+    return null;
+  }
+
   static MemoryChoice? at(int world, int level) {
     if (world < 0 || world >= _arcs.length) return null;
-    final slot = switch (level) {
-      0 => 0,
-      4 => 1,
-      8 => 2,
-      _ => -1,
-    };
+    final slot = _forks.indexOf(level);
     return slot < 0 ? null : _arcs[world][slot];
   }
 

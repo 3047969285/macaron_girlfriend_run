@@ -6,6 +6,7 @@ import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 import 'package:macaron_girlfriend_run/ui/memory_art.dart';
+import 'package:macaron_girlfriend_run/ui/partner_art.dart';
 import 'package:macaron_girlfriend_run/ui/run_card.dart';
 import 'package:macaron_girlfriend_run/ui/story_chapter.dart';
 
@@ -61,6 +62,8 @@ class MemoryStage extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           _Scenery(sequence: sequence),
+          if (card.portrait case final portrait?)
+            PartnerArt(frame: portrait, world: sequence.world, turn: turn),
           SafeArea(
             child: LayoutBuilder(
               builder: (_, bounds) {
@@ -131,8 +134,13 @@ class MemoryStage extends StatelessWidget {
     );
   }
 
-  Widget _content(bool small) {
-    final art = MemoryArt(
+  Widget _art(bool small) {
+    if (card.portrait != null) {
+      final action = card.inspect;
+      if (action == null) return const SizedBox.expand();
+      return UnveilTarget(action: action, onInspect: onInspect, small: small);
+    }
+    return MemoryArt(
       key: ValueKey(index),
       sequence: sequence,
       card: card,
@@ -140,28 +148,39 @@ class MemoryStage extends StatelessWidget {
       onInspect: onInspect,
       small: small,
     );
+  }
+
+  Widget _content(bool small) {
     return LayoutBuilder(
       builder: (context, bounds) {
+        final textWidth = card.portrait == null ? 56 : 50;
         final fs = math
             .min(bounds.maxHeight * .089, bounds.maxWidth * .032)
             .clamp(small ? 14.0 : 17.0, 34.0);
         return Row(
           children: [
-            Expanded(flex: 56, child: _lines(context, fs)),
+            Expanded(flex: textWidth, child: _lines(context, fs)),
             SizedBox(width: bounds.maxWidth * .025),
-            Expanded(flex: 44, child: art),
+            Expanded(flex: 100 - textWidth, child: _art(small)),
           ],
         );
       },
     );
   }
 
+  bool get _reply =>
+      card.speaker == '你' ||
+      card.speaker == '你的回信' ||
+      (card.portrait != null && card.speaker != '我');
+  String get _voice =>
+      card.inspect != null &&
+          card.portrait == null &&
+          sequence.kind == MemoryKind.encounter
+      ? StoryChapter.chapters[sequence.world].title
+      : card.speaker;
+
   Widget _lines(BuildContext context, double fs) {
-    final reply = card.speaker == '你' || card.speaker == '你的回信';
     final reduce = MediaQuery.disableAnimationsOf(context);
-    final voice = card.inspect != null && sequence.kind == MemoryKind.encounter
-        ? StoryChapter.chapters[sequence.world].title
-        : card.speaker;
     return AnimatedBuilder(
       animation: turn,
       builder: (_, child) {
@@ -189,16 +208,16 @@ class MemoryStage extends StatelessWidget {
                   Container(
                     width: fs * 1.5,
                     height: 1.6,
-                    color: reply ? const Color(0xffffabb9) : _gold,
+                    color: _reply ? const Color(0xffffabb9) : _gold,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      voice,
+                      _voice,
                       style: _serif.copyWith(
                         fontSize: (fs * .76).clamp(13, 23),
                         letterSpacing: 3,
-                        color: reply ? const Color(0xffffc8cd) : _gold,
+                        color: _reply ? const Color(0xffffc8cd) : _gold,
                       ),
                     ),
                   ),
@@ -211,6 +230,11 @@ class MemoryStage extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _hint(bool small) {
+    if (card.portrait != null) return small ? '轻触或下滑' : '轻触人物  ·  向下滑动  ·  空格';
+    return small ? '触碰发光的物件' : '点击物件  ·  空格调查';
   }
 
   Widget _footer(bool small) {
@@ -257,7 +281,7 @@ class MemoryStage extends StatelessWidget {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  small ? '触碰发光的物件' : '点击物件  ·  空格调查',
+                  _hint(small),
                   style: _serif.copyWith(fontSize: size),
                 ),
               ),

@@ -72,6 +72,7 @@ class SaveService {
   Future<void> init({SaveSlot slot = SaveSlot.classic}) async {
     _prefs = await SharedPreferences.getInstance();
     _slot = slot;
+    await _bindLegacyChoices();
     if (_prefs?.containsKey(_keyWallet) != true) {
       await _prefs?.setInt(_keyWallet, totalCoins);
     }
@@ -338,17 +339,47 @@ class SaveService {
     await _prefs?.setInt(_keyFirstPhrase, pattern);
   }
 
-  String get _keyChoices => _progress('story.paths.v1');
+  String get _legacyChoices => _progress('story.paths.v1');
+  String _choices(PlayerRole role) => _progress('story.paths.v2.${role.name}');
+  String _face(PlayerRole role) => _progress('story.face.v1.${role.name}');
+
+  String get _legacyOwner => _progress('story.paths.v1.owner');
+
+  // 只给旧路线标一次主人。保留原始记录，新选择写入角色自己的存档。
+  Future<void> _bindLegacyChoices() async {
+    final prefs = _prefs!;
+    if (prefs.containsKey(_legacyOwner) ||
+        prefs.get(_legacyChoices) is! String) {
+      return;
+    }
+    try {
+      await prefs.setString(_legacyOwner, playerRole.name);
+    } catch (_) {
+      // 禁用持久化时不阻断游戏启动。
+    }
+  }
+
+  String _paths(PlayerRole role) {
+    final saved = _prefs?.get(_choices(role));
+    final owned = _prefs?.get(_legacyOwner) == role.name;
+    final data = saved ?? (owned ? _prefs?.get(_legacyChoices) : null);
+    return data is String && data.length <= SongProfile.storyLevels ? data : '';
+  }
+
+  bool hasSeenFace(PlayerRole role) => _prefs?.get(_face(role)) == true;
+
+  Future<void> rememberFace(PlayerRole role) async {
+    try {
+      await _prefs?.setBool(_face(role), true);
+    } catch (_) {
+      // 存储空间不足时，下次进入仍能从相认开始。
+    }
+  }
 
   /// 全局关卡号从零开始。空位表示旧存档或还没做过选择。
-  bool? storyChoice(int global) {
-    final text = _prefs?.get(_keyChoices);
-    if (text is! String ||
-        global < 0 ||
-        global >= text.length ||
-        global >= SongProfile.storyLevels) {
-      return null;
-    }
+  bool? storyChoice(int global, {PlayerRole? role}) {
+    final text = _paths(role ?? playerRole);
+    if (global < 0 || global >= text.length) return null;
     return switch (text[global]) {
       'a' => false,
       'b' => true,
@@ -356,16 +387,21 @@ class SaveService {
     };
   }
 
-  Future<void> keepStoryChoice(int global, bool alternate) async {
+  Future<void> keepStoryChoice(
+    int global,
+    bool alternate, {
+    PlayerRole? role,
+  }) async {
     final count = SongProfile.storyLevels;
     if (global < 0 || global >= count) return;
-    final saved = _prefs?.get(_keyChoices);
-    final paths = saved is String && saved.length <= count ? saved : '';
+    final owner = role ?? playerRole;
+    final key = _choices(owner);
+    final paths = _paths(owner);
     final next = paths
         .padRight(global + 1, '-')
         .replaceRange(global, global + 1, alternate ? 'b' : 'a');
     try {
-      await _prefs?.setString(_keyChoices, next);
+      await _prefs?.setString(key, next);
     } catch (_) {
       // 浏览器禁用持久化时，仍允许完成本次结算。
     }
@@ -423,7 +459,12 @@ class SaveService {
     await _prefs?.remove(_keyLastLevel);
     await _prefs?.remove(_keyAllClearSeen);
     await _prefs?.remove(_keyFirstPhrase);
-    await _prefs?.remove(_keyChoices);
+    await _prefs?.remove(_legacyChoices);
+    await _prefs?.remove(_legacyOwner);
+    for (final role in PlayerRole.values) {
+      await _prefs?.remove(_choices(role));
+      await _prefs?.remove(_face(role));
+    }
     await _prefs?.remove(_keySnapshots);
     for (var w = 0; w < GameConstants.worldCount; w++) {
       await _prefs?.remove(_progress('world_clear_bonus_$w'));

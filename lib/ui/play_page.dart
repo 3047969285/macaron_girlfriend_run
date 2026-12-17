@@ -30,6 +30,7 @@ import 'package:macaron_girlfriend_run/ui/dance_button.dart';
 import 'package:macaron_girlfriend_run/ui/game_viewport.dart';
 import 'package:macaron_girlfriend_run/ui/home_page.dart';
 import 'package:macaron_girlfriend_run/ui/input_mode.dart';
+import 'package:macaron_girlfriend_run/ui/memory_choice.dart';
 import 'package:macaron_girlfriend_run/ui/memory_scene.dart';
 import 'package:macaron_girlfriend_run/ui/letter_story.dart';
 import 'package:macaron_girlfriend_run/ui/level_postcard.dart';
@@ -138,12 +139,19 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   RunStory? _makeStory() {
     if (_letter == null) return null;
     final save = SaveService.instance;
-    final global = SaveService.toGlobal(widget.worldIndex, widget.levelIndex);
+    final fork = MemoryChoice.priorFork(widget.levelIndex);
     return RunStory(
       widget.worldIndex,
       widget.levelIndex,
-      previous: save.storyChoice(global - 1),
-      firstChoice: save.storyChoice(0),
+      role: game.role,
+      recognized: save.hasSeenFace(game.role),
+      previous: fork == null
+          ? null
+          : save.storyChoice(
+              SaveService.toGlobal(widget.worldIndex, fork),
+              role: game.role,
+            ),
+      firstChoice: save.storyChoice(0, role: game.role),
     );
   }
 
@@ -684,7 +692,14 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
 
   Future<String> _saveLevelResult(LevelResult result, int global) async {
     if (_picked case final picked?) {
-      await SaveService.instance.keepStoryChoice(global, picked);
+      await SaveService.instance.keepStoryChoice(
+        global,
+        picked,
+        role: game.role,
+      );
+    }
+    if (_deck?.shouldUnveil == true) {
+      await SaveService.instance.rememberFace(game.role);
     }
     await SaveService.instance.setStars(global, result.stars);
     await SaveService.instance.setBestScore(global, result.score);

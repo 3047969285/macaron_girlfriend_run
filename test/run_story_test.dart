@@ -132,7 +132,7 @@ void _finale() {
     final deck = RunStory(5, 10, firstChoice: answer);
     deck.take(won: true, caught: false);
     final mail = deck.take(won: true, caught: false)!.cards;
-    expect(mail, hasLength(answer == null ? 4 : 5));
+    expect(mail, hasLength(answer == null ? 5 : 6));
     expect(mail.where((c) => c.inspect == '按下快门'), hasLength(1));
     if (answer != null) expect(mail.first.text, contains(answer ? '闹钟' : '原照'));
   }

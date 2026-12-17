@@ -10,6 +10,8 @@ import 'package:macaron_girlfriend_run/ui/home_page.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/ui/memory_scene.dart';
 import 'package:macaron_girlfriend_run/ui/memory_choice.dart';
+import 'package:macaron_girlfriend_run/ui/partner.dart';
+import 'package:macaron_girlfriend_run/ui/partner_paths.dart';
 import 'package:macaron_girlfriend_run/ui/play_page.dart';
 import 'package:macaron_girlfriend_run/ui/side_story.dart';
 import 'package:macaron_girlfriend_run/ui/story_chapter.dart';
@@ -35,6 +37,9 @@ void main() {
   testWidgets('切换到新的歌曲世界，第一张在跑动中出现', _nextSong);
   testWidgets('快速冲线仍需完成相遇与选择，退出不结算', _exit);
   testWidgets('冲过首领收齐回信才解锁下一世界', _chapterWin);
+  for (final role in PlayerRole.values) {
+    testWidgets('实际进关相认，胜利后只保存本局跑者的进度 $role', (t) => _arrival(t, role));
+  }
   for (final alternate in [false, true]) {
     testWidgets(
       '结局听见第一关的回应，按下快门才得到合照 $alternate',
@@ -148,6 +153,30 @@ Future<void> _intro(WidgetTester t) async {
   expect(find.byType(MemoryScene), findsNothing);
   await _reach(t, .5);
   expect(await readMemories(t), contains(path.trace));
+  await _close(t);
+}
+
+Future<void> _arrival(WidgetTester t, PlayerRole role) async {
+  final alternate = role == PlayerRole.boyfriend;
+  final level = alternate ? 3 : 2;
+  final partner = Partner.of(role);
+  await _save.setPlayerRole(role);
+  await _save.unlockThrough(level);
+  await _save.keepStoryChoice(0, alternate);
+  await _save.setLastPlayed(0, level);
+  await _show(t, size: const Size(844, 390));
+  await _tap(t, '经典跑酷');
+  expect(_game.role, role);
+  await _reach(t, .52);
+  final read = await readMemories(t);
+  expect(read, contains(PartnerPaths.scene(0, level, alternate)!.$2));
+  expect(read.any((text) => text.contains(partner.nickname)), isTrue);
+  expect(_save.hasSeenFace(role), isFalse);
+  _win();
+  await _awards(t);
+  for (final other in PlayerRole.values) {
+    expect(_save.hasSeenFace(other), other == role);
+  }
   await _close(t);
 }
 

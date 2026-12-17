@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/ui/memory_choice.dart';
+import 'package:macaron_girlfriend_run/ui/partner.dart';
 
 enum MemoryKind { encounter, neighbor, letter }
 
@@ -10,6 +11,7 @@ class RunCard {
     this.inspect,
     this.choice,
     this.illustration,
+    this.portrait,
   });
 
   final String speaker;
@@ -17,6 +19,7 @@ class RunCard {
   final String? inspect;
   final MemoryChoice? choice;
   final int? illustration;
+  final PartnerFrame? portrait;
 }
 
 class MemorySequence {

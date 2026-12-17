@@ -2,6 +2,8 @@ import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/ui/letter_story.dart';
 import 'package:macaron_girlfriend_run/ui/memory_choice.dart';
 import 'package:macaron_girlfriend_run/ui/memory_moment.dart';
+import 'package:macaron_girlfriend_run/ui/partner.dart';
+import 'package:macaron_girlfriend_run/ui/partner_story.dart';
 import 'package:macaron_girlfriend_run/ui/road_dialogue.dart';
 import 'package:macaron_girlfriend_run/ui/run_card.dart';
 import 'package:macaron_girlfriend_run/ui/side_story.dart';
@@ -10,7 +12,24 @@ import 'package:macaron_girlfriend_run/ui/story_echo.dart';
 
 /// 每一局独立推进。重生沿用同一份进度，越过触发区后在下一个落脚点开场。
 class RunStory {
-  RunStory(this.world, this.level, {this.previous, this.firstChoice});
+  RunStory(
+    this.world,
+    this.level, {
+    this.previous,
+    this.firstChoice,
+    PlayerRole role = PlayerRole.lumei,
+    bool recognized = false,
+  }) : _partner = PartnerStory(
+         Partner.of(role),
+         world,
+         level,
+         firstChoice: firstChoice,
+         previous: previous,
+         recognized: recognized,
+       );
+
+  final PartnerStory _partner;
+  bool get shouldUnveil => _partner.shouldUnveil;
 
   final int world, level;
   final bool? previous, firstChoice;
@@ -48,7 +67,7 @@ class RunStory {
       return MemorySequence(world, level, MemoryKind.neighbor, [
         ...SideStory.onRoad(world, level),
         if (caught && !heard) _whisper(),
-        RunCard('我', _choice.prompt, choice: _choice),
+        RunCard('我', _choice.prompt, choice: _choice, portrait: _partner.face),
       ]);
     }
     if (won && !_sealed && level == GameConstants.levelsPerWorld - 1) {
@@ -76,9 +95,10 @@ class RunStory {
       ] else
         RunCard('我', _story.discovery),
       RunCard('记得', scene.thought),
+      ..._partner.meet(),
       if (caught) _whisper(),
-      RunCard('我', pair.mine),
-      RunCard('你', pair.yours),
+      RunCard('我', pair.mine, portrait: _partner.face),
+      RunCard(_partner.face.speaker, pair.yours, portrait: _partner.face),
     ];
   }
 
@@ -94,10 +114,11 @@ class RunStory {
       if (caught && !heard) _whisper(),
       if (last && firstChoice != null)
         RunCard(
-          '你',
+          _partner.face.speaker,
           firstChoice!
               ? '还记得你录给我的那句歌吗？我把它设成了闹钟。每天早上，你唱第一句，我唱第二句。'
               : '你寄来的那张原照，我一直放在这里。你看，右边留得刚刚好，够我挨着你站。',
+          portrait: _partner.face,
         ),
       if (last)
         const RunCard(
@@ -106,6 +127,7 @@ class RunStory {
           inspect: '按下快门',
         ),
       RunCard('我', _story.ending, illustration: 0),
+      if (last) _partner.epilogue,
       RunCard('你的回信', _chapter.reply.substring(0, split + 1), illustration: 1),
       RunCard('你的回信', _chapter.reply.substring(split + 1), illustration: 2),
     ];

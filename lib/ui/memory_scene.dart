@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:macaron_girlfriend_run/data/audio_service.dart';
 import 'package:macaron_girlfriend_run/ui/memory_stage.dart';
+import 'package:macaron_girlfriend_run/ui/partner.dart';
 import 'package:macaron_girlfriend_run/ui/run_card.dart';
 
 /// 挂在 PlayPage 当前的横屏视口上，保留跑道、音乐和翻到的那一张。
@@ -35,6 +36,7 @@ class _MemorySceneState extends State<MemoryScene>
   bool? _branch;
   bool _leaving = false;
   bool _finished = false;
+  bool _warming = false;
   RunCard get _current => _pages[_page];
   bool get _last => _page + 1 == _pages.length && _current.choice == null;
 
@@ -43,6 +45,20 @@ class _MemorySceneState extends State<MemoryScene>
     super.initState();
     _focus.requestFocus();
     _reveal();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_warming) return;
+    _warming = true;
+    final art = <String>{
+      for (final page in _pages)
+        if (page.portrait case final face?) face.who.asset(face.hidden),
+    };
+    for (final path in art) {
+      precacheImage(AssetImage(path), context, onError: (_, _) {});
+    }
   }
 
   @override
@@ -76,7 +92,14 @@ class _MemorySceneState extends State<MemoryScene>
     setState(() {
       if (fork != null && branch != null) {
         _branch = branch;
-        _pages.add(RunCard('你', fork.pick(branch).answer));
+        final face = _current.portrait;
+        _pages.add(
+          RunCard(
+            face?.speaker ?? '你',
+            fork.pick(branch).answer,
+            portrait: face,
+          ),
+        );
       }
       _page++;
       _reveal();
