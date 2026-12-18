@@ -66,6 +66,7 @@ import 'package:flutter/material.dart';
 import 'package:macaron_girlfriend_run/data/audio_service.dart';
 import 'package:macaron_girlfriend_run/data/audio_cues.dart';
 import 'package:macaron_girlfriend_run/game/effects/star_effects.dart';
+import 'package:macaron_girlfriend_run/game/render/christmas_bench.dart';
 import 'package:macaron_girlfriend_run/game/render/letter_bird.dart';
 import 'package:macaron_girlfriend_run/data/dawn_alarm_course.dart';
 import 'package:macaron_girlfriend_run/data/dawn_tide_course.dart';
@@ -401,6 +402,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       platform.placeInStreet(songTheme, level);
     }
     fx.playerCenter = () => _playerHitbox().center;
+    if (worldIndex == 0 && levelIndex == 0) {
+      world.add(ChristmasBench(this));
+    }
     if (levelIndex < GameConstants.depthLevelIndex) {
       world.add(letterBird);
     }

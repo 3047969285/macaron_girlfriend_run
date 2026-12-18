@@ -8,6 +8,7 @@ import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/lyric_world.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
+import 'package:macaron_girlfriend_run/game/render/christmas_bench.dart';
 import 'package:macaron_girlfriend_run/game/render/heart_dance.dart';
 import 'package:macaron_girlfriend_run/game/render/love_motion.dart';
 import 'package:macaron_girlfriend_run/game/render/love_power.dart';
@@ -36,6 +37,7 @@ void main() {
     testWidgets('实跑触发脚步、三次拾取的微光、起舞与收翼，暂停及重绘不改落点 $hz Hz', (t) => _play(t, hz));
   }
   testWidgets('相片题字在收翼后出现，暂停不计时，读完不会重播', _caption);
+  testWidgets('圣诞老人坐在长椅上，跑近才挥手点星，暂停、停留与折返均可重现', _benchVisit);
   testWidgets('同帧连续命中只绘制最新的光点', _latestImpact);
   testWidgets('手机实际起跑时亮起微光，跑跳和拾取都能看到光效', _phoneFull);
   testWidgets('手机开启减少动画也完整展翼，爱心与题字持续推进', _phoneFlight);
@@ -87,6 +89,59 @@ Future<RunLights> _open(
 Future<void> _close(WidgetTester t) async {
   await t.pumpWidget(const SizedBox.shrink());
   await t.pump(const Duration(seconds: 4));
+}
+
+Future<void> _benchVisit(WidgetTester t) async {
+  final lights = await _open(t, phone: true);
+  final g = lights.game;
+  final visit = g.world.children.whereType<ChristmasBench>().single;
+  expect(visit.priority, inExclusiveRange(0, g.player.priority));
+  final floor = (g.level.height - 2) * GameConstants.tileSize;
+  final tip =
+      Offset(ChristmasBench.centerX, floor) +
+      ChristmasBench.treeBase +
+      ChristmasBench.treeTip;
+  void star(Canvas c) {
+    c.clipRect(Rect.fromCircle(center: tip, radius: 28));
+    visit.render(c);
+  }
+
+  Future<int> glow() async {
+    final frame = await t.runAsync(() => _pixels(lights, star));
+    return frame!.count;
+  }
+
+  void step(int frames) {
+    for (var i = 0; i < frames; i++) {
+      g.update(1 / 60);
+    }
+  }
+
+  final seated = await t.runAsync(() => _pixels(lights, visit.render));
+  expect(seated!.count, greaterThan(2300));
+  expect(await glow(), 0);
+  g.rightPressed = true;
+  step(34);
+  g.rightPressed = false;
+  expect(await glow(), greaterThan(60));
+  final wave = await t.runAsync(() => _pixels(lights, visit.render));
+  g.userPaused = true;
+  step(60);
+  expect(await t.runAsync(() => _pixels(lights, visit.render)), wave);
+  g.userPaused = false;
+  step(135);
+  expect(await glow(), 0);
+  g.leftPressed = true;
+  step(40);
+  g.leftPressed = false;
+  g.rightPressed = true;
+  step(42);
+  expect(await glow(), greaterThan(10));
+  step(58);
+  expect(g.player.x, greaterThan(ChristmasBench.centerX));
+  expect(g.player.dead, isFalse);
+  expect(g.collected, 0);
+  await _close(t);
 }
 
 Future<void> _caption(WidgetTester t) async {

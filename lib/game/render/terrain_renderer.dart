@@ -1,3 +1,4 @@
+import 'package:macaron_girlfriend_run/game/render/christmas_bench.dart';
 import 'package:macaron_girlfriend_run/game/render/suyan_depth_eaves_art.dart';
 import 'package:macaron_girlfriend_run/data/dawn_depth_course.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_depth_art.dart';
@@ -675,7 +676,7 @@ class TerrainRenderer extends PositionComponent {
 
     // 灯光只照亮椅背，玩家从前面自由经过。
     canvas.save();
-    canvas.translate(8.6 * tile, floor);
+    canvas.translate(ChristmasBench.centerX, floor);
     _drawBench(canvas);
     _drawLamp(canvas);
     _drawWreath(canvas);
@@ -787,7 +788,8 @@ class TerrainRenderer extends PositionComponent {
   // 椅子左边是带陶盆的小冷杉，树尖与车窗回忆里的星星呼应。
   void _drawChristmasTree(Canvas canvas) {
     canvas.save();
-    canvas.translate(-109, -2);
+    const base = ChristmasBench.treeBase;
+    canvas.translate(base.dx, base.dy);
     _timber(canvas, const Rect.fromLTWH(-13, -18, 26, 18), const Color(0xff884640), 3);
     _timber(canvas, const Rect.fromLTWH(-15, -19, 30, 5), const Color(0xffca7960), 2);
     final branch = Path()
@@ -818,7 +820,7 @@ class TerrainRenderer extends PositionComponent {
       }
       canvas.restore();
     }
-    const tip = Offset(0, -84);
+    const tip = ChristmasBench.treeTip;
     final star = Path()..addPolygon([
       for (var i = 0; i < 10; i++)
         tip + Offset.fromDirection(math.pi * (i / 5 - .5), i.isEven ? 9 : 4.2),

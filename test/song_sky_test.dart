@@ -14,6 +14,8 @@ void main() {
   test('引路纸鸟锚定落点，后鸟随路线错开，地面保持清晰', _routeBirds);
   test('纸鸟跟随游戏时钟拍翅，无效输入和释放后不再绘制', _birdClock);
   test('晨钟和星灯下有纸鸟经过，窄屏也保留天幕空档', _passingBirds);
+  test('白马线的平安夜和雪峰各飞过一次雪橇，离开后恢复灯笼', _winterVisit);
+  test('雪橇在窄屏和横屏都留在天幕，重绘时不会推进位置', _sleighBounds);
 }
 
 const _screen = Rect.fromLTWH(0, 0, 844, 390);
@@ -44,6 +46,49 @@ Future<void> _laterWorlds() async {
       Object.hashAll(await _draw(original)),
     );
   }
+}
+
+Future<void> _winterVisit() async {
+  final ordinary = SongSky(1);
+  addTearDown(ordinary.dispose);
+  final lanterns = Object.hashAll(await _draw(ordinary, time: 3));
+  final later = Object.hashAll(await _draw(ordinary, time: 9));
+  for (final level in [0, 3, 4, 5, 8, 9, 10]) {
+    final sky = SongSky(1, levelIndex: level);
+    addTearDown(sky.dispose);
+    final image = await _draw(sky, time: 3);
+    final visit = level == 4 || level == 9;
+    expect(Object.hashAll(image), visit ? isNot(lanterns) : equals(lanterns));
+    if (visit) {
+      expect(
+        _inkIn(image, const Rect.fromLTWH(324, 71, 260, 102)),
+        greaterThan(4500),
+      );
+    }
+    expect(Object.hashAll(await _draw(sky, time: 9)), later);
+  }
+  final other = SongSky(7, levelIndex: 4);
+  addTearDown(other.dispose);
+  expect(Object.hashAll(await _draw(other, time: 3)), lanterns);
+}
+
+Future<void> _sleighBounds() async {
+  final sky = SongSky(1, levelIndex: 9);
+  addTearDown(sky.dispose);
+  for (final view in const [_screen, Rect.fromLTWH(50, 0, 320, 390)]) {
+    final first = await _draw(sky, time: 2, view: view);
+    final second = await _draw(sky, time: 3.3, view: view);
+    _checkBounds(first, view);
+    _checkBounds(second, view);
+    expect(_area(second), greaterThan(3000));
+    expect(Object.hashAll(first), isNot(Object.hashAll(second)));
+    expect(
+      Object.hashAll(await _draw(sky, time: 2, view: view)),
+      Object.hashAll(first),
+    );
+  }
+  sky.dispose();
+  expect(_area(await _draw(sky, time: 3)), 0);
 }
 
 Future<void> _clock() async {

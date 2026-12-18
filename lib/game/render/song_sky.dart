@@ -2,15 +2,21 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
+import 'package:macaron_girlfriend_run/game/render/santa_art.dart';
 
 part 'paper_duet.dart';
 part 'song_sky_art.dart';
 
 /// 整片天空跟随镜头，飞行轨迹只由游戏时钟决定。沿用街景天气的 540 高度坐标。
 class SongSky {
-  SongSky(int worldIndex) : _theme = SongWorldTheme.forWorld(worldIndex);
+  SongSky(int worldIndex, {int? levelIndex})
+    : _theme = SongWorldTheme.forWorld(worldIndex),
+      _winterVisit = worldIndex == 1 && (levelIndex == 4 || levelIndex == 9);
 
   final SongWorldTheme _theme;
+  final bool _winterVisit;
+  SantaSleigh? _sleigh;
+  static const _crossing = 6.4;
   late final _art = _SkyArt(_theme);
   PaperDuet? _birds;
   final _ribbon = Path();
@@ -89,11 +95,20 @@ class SongSky {
     canvas.scale(scale);
     // 留出歌词、状态栏和下半屏操作区。构图按短边缩放，转屏时不改变相位。
     canvas.clipRect(Rect.fromLTWH(0, 70, width, 196));
+    // 平安夜的车窗和雪峰各经过一趟雪橇。驶离后灯笼才接着升起。
+    if (_winterVisit && seconds >= 0 && seconds < _crossing) {
+      _winterSky(canvas, width, seconds / _crossing);
+      canvas.restore();
+      return;
+    }
     final pan = math.sin(view.left * .0015);
     final x = width * (.61 + .16 * math.sin(_time * .38) - .04 * pan);
     canvas.translate(x, 131 + 7 * math.sin(_time * .61));
     final fit = math.min(1.0, width / 530);
     canvas.scale(fit);
+    if (_winterVisit && seconds >= _crossing && seconds < _crossing + .8) {
+      canvas.scale(((seconds - _crossing) / .8).clamp(.001, 1.0));
+    }
     switch (_theme) {
       case SongWorldTheme.dawn:
         _sunrise(canvas);
@@ -119,6 +134,26 @@ class SongSky {
     }
     _art.dispose();
     _birds?.dispose();
+    _sleigh?.dispose();
+  }
+
+  void _winterSky(Canvas c, double width, double t) {
+    final arch = math.sin(math.pi * t);
+    final size = math.min(1.0, width / 540) * (.56 + .44 * arch);
+    final x = -166 + (width + 348) * t;
+    // 离开时压低一点，让鹿角从手机右上角的操作键下方经过。
+    final descent = 23 * ((t - .52) / .20).clamp(0.0, 1.0);
+    c.translate(x, 201 - 31 * arch + descent + 3 * math.sin(_time * 3));
+    c.scale(size);
+    c.rotate(-.10 * math.cos(t * math.pi));
+    _halo(c, const Offset(0, 12), 94, .23);
+    for (var i = 0; i < 9; i++) {
+      final drift = (i / 9 + _time * .82) % 1;
+      final sparkle = 5.4 * math.sin(drift * math.pi);
+      final dy = 35 + 22 * drift + 10 * math.sin(i * 7 + _time * 4);
+      _glint(c, Offset(-51 - drift * 150, dy), sparkle);
+    }
+    (_sleigh ??= SantaSleigh()).paint(c, _time, t);
   }
 
   // 晨钟下双鸟结伴出发，夜里只留一只寻灯。每次飞越后给原来的天幕留一段空白。

@@ -35,7 +35,7 @@ class RunLights extends Component {
   final MacaronGame game;
   final LoveFinale finale;
   late final _art = RunLightArt(LightInk(game.role), game.songTheme);
-  late final _sky = SongSky(game.worldIndex);
+  late final _sky = SongSky(game.worldIndex, levelIndex: game.levelIndex);
   final _pulses = <_Pulse>[];
   static const capacity = 18;
 
