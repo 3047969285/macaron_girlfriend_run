@@ -10,8 +10,10 @@ import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/game/render/christmas_bench.dart';
 import 'package:macaron_girlfriend_run/game/render/heart_dance.dart';
+import 'package:macaron_girlfriend_run/game/render/light_ink.dart';
 import 'package:macaron_girlfriend_run/game/render/love_motion.dart';
 import 'package:macaron_girlfriend_run/game/render/love_power.dart';
+import 'package:macaron_girlfriend_run/game/render/run_light_art.dart';
 import 'package:macaron_girlfriend_run/game/render/run_lights.dart';
 import 'package:macaron_girlfriend_run/ui/controls.dart';
 import 'package:macaron_girlfriend_run/ui/dance_button.dart';
@@ -46,6 +48,9 @@ void main() {
   testWidgets('八次拾取、存档旗和技能触发后衰减，连发有上限', _events);
   testWidgets('拾取不会重复触发，传送、死亡、重新进入清除旧光点', _clear);
   testWidgets('起跳和落地分别只触发一次，在地面回弹的帧也能触发', _jump);
+  testWidgets('起跳向上卷起花瓣，落地光向两侧铺开，脚步不会盖住落点', _petals);
+  testWidgets('双鹤从两侧靠近，合拢时开花，动画结束和无效进度无残影', _birds);
+  testWidgets('手机空中集齐一组，暂停冻结，下一次拾取不打断相遇', _airReward);
   testWidgets('飞行中获得护盾仍然收翼，字幕已出现时下蹲和暂停不截断题字', _shield);
 }
 
@@ -554,6 +559,117 @@ Future<void> _jump(WidgetTester t) async {
     if (i == 11) g.setJumpHeld(false);
   }
   expect((up, down), (1, 1));
+  await _close(t);
+}
+
+Future<int> _detailArea(
+  WidgetTester t,
+  RunLights fx,
+  Rect region,
+  void Function(Canvas) draw,
+) async {
+  final center = fx.game.camera.visibleWorldRect.center;
+  final frame = await t.runAsync(
+    () => _pixels(fx, (c) {
+      c.save();
+      c.translate(center.dx, center.dy);
+      c.clipRect(region);
+      draw(c);
+      c.restore();
+    }),
+  );
+  return frame!.count;
+}
+
+Future<void> _petals(WidgetTester t) async {
+  final fx = await _open(t, phone: true);
+  final g = fx.game;
+  final feet = g.player.position.toOffset();
+  final art = RunLightArt(LightInk(g.role), g.songTheme);
+  addTearDown(art.dispose);
+  Future<int> area(Rect rect, bool rising) =>
+      _detailArea(t, fx, rect, (c) => art.ring(c, .56, rising: rising));
+
+  const above = Rect.fromLTRB(-65, -95, 65, -48);
+  const edge = Rect.fromLTRB(55, -45, 113, 0);
+  expect(await area(above, true), greaterThan(8));
+  expect(await area(above, false), 0);
+  expect(await area(edge, false), greaterThan(8));
+  expect(await area(edge, true), 0);
+  fx.land(feet);
+  g.rightPressed = true;
+  for (var i = 0; i < 32; i++) {
+    g.update(1 / 60);
+  }
+  expect(g.player.x - feet.dx, greaterThan(88));
+  expect(fx.footsteps, 0);
+  for (var i = 0; i < 24; i++) {
+    g.update(1 / 60);
+  }
+  expect(fx.footsteps, greaterThan(0));
+  await _close(t);
+}
+
+Future<void> _birds(WidgetTester t) async {
+  final fx = await _open(t);
+  final art = RunLightArt(LightInk(fx.game.role), fx.game.songTheme);
+  addTearDown(art.dispose);
+  Future<int> area(
+    void Function(Canvas, double) draw,
+    double time,
+    Rect rect,
+  ) => _detailArea(t, fx, rect, (c) => draw(c, time));
+
+  const middle = Rect.fromLTRB(-31, -40, 31, 40);
+  for (final x in [-103.0, 103.0]) {
+    final side = Rect.fromCenter(center: Offset(x, 0), width: 80, height: 120);
+    expect(await area(art.meet, .25, side), greaterThan(18));
+  }
+  expect(await area(art.meet, .25, middle), 0);
+  expect(await area(art.meet, .91, middle), greaterThan(12));
+  expect(await area(art.flower, .32, middle), greaterThan(100));
+  for (final time in [-.1, 1.0, double.nan]) {
+    expect(await area(art.meet, time, middle), 0);
+    expect(await area(art.flower, time, middle), 0);
+  }
+  await _close(t);
+}
+
+Future<void> _airReward(WidgetTester t) async {
+  final fx = await _open(t, phone: true);
+  final g = fx.game;
+  // 等进场的微光退完，单独观察空中的奖励。
+  for (var i = 0; i < 65; i++) {
+    g.update(1 / 60);
+  }
+  expect(fx.salutes, 0);
+  g.setJumpHeld(true);
+  for (var i = 0; i < 21; i++) {
+    g.update(1 / 60);
+  }
+  expect(g.player.visuallyGrounded, isFalse);
+  g.collected = 8;
+  void advance(int frames) {
+    for (var i = 0; i < frames; i++) {
+      fx.update(1 / 60);
+    }
+  }
+
+  advance(18);
+  expect(fx.salutes, 2);
+  final meeting = await t.runAsync(() => _pixels(fx, fx.render));
+  g.userPaused = true;
+  advance(100);
+  expect(await t.runAsync(() => _pixels(fx, fx.render)), meeting);
+  g.userPaused = false;
+  advance(39);
+  g.collected++;
+  advance(1);
+  expect(fx.salutes, 1);
+  expect(await t.runAsync(() => _pixels(fx, fx.render)), isNot(meeting));
+  advance(60);
+  expect(fx.salutes, 0);
+  expect(g.collected, 9);
   await _close(t);
 }
 

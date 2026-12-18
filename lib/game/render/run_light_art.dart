@@ -3,12 +3,16 @@ import 'dart:ui';
 
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/game/render/light_ink.dart';
+import 'package:macaron_girlfriend_run/game/render/love_silk.dart';
+import 'package:macaron_girlfriend_run/game/render/song_sky.dart';
 
 /// 日常的光停在脚边或刚接住的物件上。章节决定光色，跑者决定印记。
 class RunLightArt {
   RunLightArt(this.ink, this.theme);
   final LightInk ink;
   final SongWorldTheme theme;
+  late final _silk = LoveSilk(ink.role);
+  PaperDuet? _birds;
   late final _tint = Color.lerp(theme.light, LightInk.ivory, .52)!;
   final _path = Path();
   final _stroke = Paint()
@@ -19,7 +23,8 @@ class RunLightArt {
 
   void footstep(Canvas c, double t) {
     final a = _fade(t);
-    if (theme == SongWorldTheme.firstLove || theme == SongWorldTheme.reflection) {
+    if (theme == SongWorldTheme.firstLove ||
+        theme == SongWorldTheme.reflection) {
       _ripple(c, 5 + t * 23, -2, .65 * a);
       return;
     }
@@ -41,13 +46,79 @@ class RunLightArt {
   }
 
   void ring(Canvas c, double t, {required bool rising}) {
-    final a = _fade(t);
-    final r = 8 + t * (2 - t) * (rising ? 37 : 58);
-    _ripple(c, r, -4, .84 * a);
+    if (t <= 0 || t >= 1 || !t.isFinite) return;
+    // 起跳时风向上卷，落回地面后光沿路面散开，花瓣比波纹慢半拍。
+    final spread = t * (2 - t);
+    final a = math.min(1.0, t * 9) * (1 - t * t);
+    final radius = 9 + spread * (rising ? 42 : 79);
+    _silk.halo(c, const Offset(0, -5), radius * 1.4, a, aspect: .22);
+    _ripple(c, radius, -6, a);
     for (final side in const [-1.0, 1.0]) {
-      final top = Offset(r * side * .78, -6 - a * (rising ? 18 : 7));
-      ink.glow(c, top, 8 * a, .55 * a);
+      c.save();
+      c.scale(side, 1);
+      final lift = (rising ? 72 * spread : 17 * _fade(t)) * (side < 0 ? 1 : .8);
+      final x = rising ? radius * (1 - .36 * t) : radius;
+      final tip = Offset(x, -6 - lift);
+      _path
+        ..reset()
+        ..moveTo(6, -5)
+        ..cubicTo(radius * .5, -6, radius * 1.15, -6 - lift * .3, x, tip.dy);
+      ink.thread(c, _path, ink.color, 1.6, a * .86);
+      _silk.glint(c, tip, 9 * a, a);
+      for (var i = 0; i < 3; i++) {
+        final u = ((t - i * .055) / (1 - i * .055)).clamp(0.0, 1.0);
+        final turn = 4 * u + side * 1.2 + i * 2.4;
+        final reach = (rising ? 45 : 88) - i * 13;
+        final width = 7 + reach * u * (2 - u) + 9 * math.sin(turn) * u;
+        final rise = (rising ? 80 : 41) - i * 10 + 4 * side;
+        final height = rise * u * (rising ? 1.35 - .4 * u : 3.4 - 3.1 * u);
+        final size = (9 - i * 1.3) * math.min(1.0, u * 6);
+        _silk.petal(
+          c,
+          Offset(width, -6 - height),
+          size,
+          turn,
+          math.cos(turn),
+          a,
+        );
+      }
+      c.restore();
     }
+  }
+
+  void meet(Canvas c, double t) {
+    if (t <= 0 || t >= 1 || !t.isFinite) return;
+    final birds = _birds ??= PaperDuet();
+    final size = math.min(1.0, math.min(t * 5, (1 - t) * 6));
+    final distance = 153 * (1 - t) * (1 - t) + 20 * size;
+    for (final side in const [-1.0, 1.0]) {
+      final rose = side > 0;
+      final y = (rose ? 23 : -23) * _fade(t) + 12 * (1 - t);
+      c.save();
+      c.translate(side * distance, y);
+      c.scale(-side, 1);
+      c.rotate((rose ? 1 : -1) * .38 * math.cos(t * math.pi));
+      birds.paint(
+        c,
+        Offset.zero,
+        t * 1.6 + (rose ? .55 : 0),
+        scale: .81 * size,
+        paired: false,
+        rose: rose,
+      );
+      c.restore();
+    }
+    final join = ((t - .63) / .37).clamp(0.0, 1.0);
+    _silk.glint(c, Offset.zero, 17 * join, join);
+  }
+
+  void flower(Canvas c, double t) {
+    if (t < 0 || t >= 1 || !t.isFinite) return;
+    final open = 1 - math.pow(1 - math.min(1, t * 3.6), 3).toDouble();
+    final drift = ((t - .27) / .73).clamp(0.0, 1.0);
+    final at = Offset(0, -19 * t);
+    _silk.glint(c, at, 17, 1 - open);
+    _silk.bloom(c, at, 31, open, drift * drift);
   }
 
   void pluck(Canvas c, double t) {
@@ -62,9 +133,19 @@ class RunLightArt {
         c.translate(at.dx, at.dy);
         c.rotate(-.16);
         c.translate(-at.dx, -at.dy);
-        c.drawRect(edge, _stroke..color = LightInk.ivory.withValues(alpha: a * .66)
-          ..strokeWidth = 1.45);
-        ink.spark(c, Offset.lerp(edge.bottomLeft, edge.topRight, t)!, 7 * a, a, .1);
+        c.drawRect(
+          edge,
+          _stroke
+            ..color = LightInk.ivory.withValues(alpha: a * .66)
+            ..strokeWidth = 1.45,
+        );
+        ink.spark(
+          c,
+          Offset.lerp(edge.bottomLeft, edge.topRight, t)!,
+          7 * a,
+          a,
+          .1,
+        );
         c.restore();
       case SongWorldTheme.reflection:
         _ripple(c, 9 + 21 * t, at.dy, a);
@@ -98,5 +179,11 @@ class RunLightArt {
       ..quadraticBezierTo(tip.dx - 10, tip.dy, tip.dx, tip.dy);
     ink.thread(c, _path, _tint, 1, .4 * a);
     ink.spark(c, tip, 7 * a, a * .86, t * .45);
+  }
+
+  void dispose() {
+    _birds?.dispose();
+    _silk.dispose();
+    ink.dispose();
   }
 }
