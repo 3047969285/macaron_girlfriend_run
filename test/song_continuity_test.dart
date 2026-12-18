@@ -206,6 +206,7 @@ Future<MacaronGame> _open(WidgetTester t, Size size) async {
 
 Future<void> _background(WidgetTester t, {bool long = false}) async {
   t.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+  expect(_playing, isFalse, reason: '后台页可能冻结，不能等下一帧才停歌');
   await t.pump();
   expect(_playing, isFalse);
   if (long) {

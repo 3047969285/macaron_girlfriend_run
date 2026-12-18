@@ -5,20 +5,62 @@ import 'dart:async';
 import 'dart:js_interop';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:macaron_girlfriend_run/data/audio_cues.dart';
 import 'package:macaron_girlfriend_run/data/audio_cues_web.dart';
+import 'package:macaron_girlfriend_run/data/story_voice.dart';
 import 'package:macaron_girlfriend_run/data/synth_wav.dart';
+import 'package:macaron_girlfriend_run/ui/run_story.dart';
 import 'package:web/web.dart' as web;
+
+import 'support/detail_assets.dart';
 
 const hz = 44100;
 web.OfflineAudioContext graph() => web.OfflineAudioContext(1.toJS, 4096, hz);
 
 void main() {
+  enableBrowserAssets();
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('低延迟', _startup);
   group('加载与解码', _decoding);
   test('伴奏独立于音效，缓冲超过四分之一秒后发声并跨小节循环，交接后淡出', _interlude);
   test('主动静音会取消尚未发声的伴奏', _silence);
+  test('两张车票在浏览器解码并读完，翻页即停，重听沿用玩家音量', _tickets);
+}
+
+Future<void> _tickets() async {
+  final run = RunStory(1, 4)..take(won: false);
+  final scene = run.take(won: false)!;
+  expect(scene.cards.first.text, contains('末班车开走了'));
+  final asset = scene.recording(scene.runner, 0, null)!;
+  expect(asset, 'audio/story/side_10c743af.mp3');
+  final requests = <String>[];
+  final mix = <bool>[];
+  final context = web.OfflineAudioContext(1.toJS, 12 * hz, hz);
+  final bank = createOfflineCueBank(
+    context,
+    cues: const [],
+    loadAsset: (path) {
+      requests.add(path);
+      return rootBundle.load(path);
+    },
+  )..setVolumes(.5, 1);
+  final voice = StoryVoice(mix.add, browser: bank as StoryCueBank);
+  addTearDown(voice.dispose);
+  await voice.play(asset, .5);
+  expect(voice.value, isTrue);
+  voice.stop();
+  await voice.play(asset, .5);
+  expect(requests, ['assets/$asset', 'assets/$asset']);
+  final rendered = await context.startRendering().toDart;
+  final samples = rendered.getChannelData(0).toDart;
+  expect(samples.any((s) => s.abs() > .1), isTrue);
+  expect(samples.every((s) => s.abs() < .5), isTrue);
+  expect(samples.skip(9 * hz).any((s) => s.abs() > .04), isTrue);
+  expect(samples.skip(11 * hz).every((s) => s.abs() < .001), isTrue);
+  expect(mix, [true, false, true, false]);
+  expect(voice.value, isFalse);
 }
 
 void _startup() {

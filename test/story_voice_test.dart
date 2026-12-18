@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/story_voice.dart';
+import 'package:macaron_girlfriend_run/ui/run_card.dart';
 import 'package:macaron_girlfriend_run/ui/run_story.dart';
+import 'package:macaron_girlfriend_run/ui/story_chapter.dart';
 
 import 'support/detail_assets.dart';
 
@@ -47,6 +49,8 @@ class _Player extends Fake implements AudioPlayer {
 void main() {
   enableBrowserAssets();
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('六章三条人物线的每一页、两种答复和通关回信都能对应打包录音', _allRecordings);
+  testWidgets('翻页取消未载入的声音，五秒内未就绪仍能重听', _loadDeadline);
   test('翻页后才到的旧声音不会抢走新声音，读完恢复配乐', _stale);
   test('静音、文件载入失败或未解锁都不压低配乐，手动重听后可以停止', () async {
     final mix = <bool>[];
@@ -94,8 +98,89 @@ void main() {
   });
 
   for (final role in PlayerRole.values) {
-    test('素颜只在第一关按本局角色配音，错过照片、选择和重玩都不串线 $role', () => _route(role));
+    test('重玩车票一幕保留选择和两种答复的声音 $role', () => _replay(role));
+    test('素颜首关保留原声，其他关卡按角色配音，选择和重玩都不串线 $role', () => _route(role));
   }
+}
+
+Iterable<MemorySequence> _scenes(PlayerRole role, int world, int level) sync* {
+  const options = [null, false, true];
+  for (final previous in options) {
+    for (final first in options) {
+      for (final revealed in [false, true]) {
+        final story = RunStory(
+          world,
+          level,
+          role: role,
+          previous: previous,
+          firstChoice: first,
+          recognized: revealed,
+        );
+        while (true) {
+          final scene = story.take(won: true);
+          if (scene == null) break;
+          yield scene;
+        }
+      }
+    }
+  }
+}
+
+Future<void> _allRecordings() async {
+  final recorded = <String, String>{};
+  void check(MemorySequence scene, int index, String line, [bool? answer]) {
+    final path = scene.recording(scene.runner, index, answer);
+    if (path == null) fail('缺少录音 $line');
+    final file = 'assets/$path';
+    if (recorded.putIfAbsent(file, () => line) != line) {
+      fail('不同台词共用同一条录音 $file');
+    }
+  }
+
+  for (final role in PlayerRole.values) {
+    for (var w = 0; w < StoryChapter.chapters.length; w++) {
+      for (var l = 0; l < GameConstants.levelsPerWorld; l++) {
+        for (final scene in _scenes(role, w, l)) {
+          for (final (i, card) in scene.cards.indexed) {
+            check(scene, i, card.text);
+            if (card.choice case final fork?) {
+              check(scene, i + 1, fork.first.answer, false);
+              check(scene, i + 1, fork.second.answer, true);
+            }
+          }
+        }
+      }
+    }
+  }
+  final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+  final assets = manifest.listAssets().where(
+    (path) =>
+        path.startsWith('assets/audio/story/') ||
+        path.startsWith('assets/audio/suyan/'),
+  );
+  expect(recorded.keys.toSet(), assets.toSet());
+  expect(recorded.length, 1505);
+}
+
+Future<void> _loadDeadline(WidgetTester tester) async {
+  final a = _Player(), b = _Player();
+  final queue = [a, b];
+  final voice = StoryVoice(
+    (_) => fail('未开声时不应改变配乐'),
+    open: () => queue.removeAt(0),
+  );
+  addTearDown(voice.dispose);
+  final old = voice.play('a.mp3', .5);
+  final next = voice.play('b.mp3', .5);
+  expect(a.disposed, isTrue);
+  expect(voice.value, isTrue);
+  await tester.pump(const Duration(seconds: 5));
+  expect(voice.value, isFalse);
+  expect(b.disposed, isTrue);
+  a.ready.complete();
+  b.ready.complete();
+  await Future.wait([old, next]);
+  expect(a.played || b.played, isFalse);
 }
 
 Future<void> _route(PlayerRole role) async {
@@ -131,6 +216,7 @@ Future<void> _route(PlayerRole role) async {
   ]);
   expect(encounter.cards.length, 4);
   expect(encounter.recording(role, 4, null), isNull);
+  expect(encounter.recording(role, 4, false), isNull);
   expect(encounter.recording(role, -1, null), isNull);
   expect(neighbor.recording(role, 2, null), isNull);
   expect(repeat.recording(role, 0, null), names[5]);
@@ -138,7 +224,7 @@ Future<void> _route(PlayerRole role) async {
   for (final other in [RunStory(1, 0), RunStory(0, 1)]) {
     expect(
       other.take(won: false)!.recording(role, 0, null),
-      isNull,
+      startsWith('audio/story/${role.name}_'),
     );
   }
   for (final asset in names) {
@@ -146,6 +232,25 @@ Future<void> _route(PlayerRole role) async {
     expect(audio.lengthInBytes, greaterThan(12000), reason: asset);
     expect(audio.getUint8(0), anyOf(73, 255), reason: asset);
   }
+}
+
+void _replay(PlayerRole role) {
+  final tickets = RunStory(1, 4, role: role)..take(won: false);
+  final full = tickets.take(won: false)!;
+  final short = RunStory(
+    1,
+    4,
+    role: role,
+    lastRead: tickets.path,
+    recognized: true,
+  ).take(won: false)!;
+  expect(short.cards, hasLength(1));
+  expect(full.recording(role, 1, null), short.recording(role, 0, null));
+  for (final branch in [false, true]) {
+    expect(full.recording(role, 2, branch), short.recording(role, 1, branch));
+  }
+  expect(short.recording(role, 1, null), isNull);
+  expect(short.recording(role, 2, true), isNull);
 }
 
 Future<void> _stale() async {

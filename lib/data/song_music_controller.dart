@@ -46,10 +46,11 @@ class SongMusicController {
 
   Future<void> _enqueue(
     Future<void> Function() operation, {
-    bool fromGesture = false,
+    bool immediateIfIdle = false,
   }) {
-    // iOS 需要在触摸回调栈上调用 play()。已有切歌、暂停时仍按原顺序排队。
-    final direct = fromGesture && _queued == 0;
+    // iOS 要在手势内起播，页面隐藏时也要在浏览器冻结页面前暂停。
+    // 仅空闲时立即处理，已有切歌、暂停操作仍按顺序执行。
+    final direct = immediateIfIdle && _queued == 0;
     _queued++;
     final task = direct ? operation() : _pending.then((_) => operation());
     final result = task.whenComplete(() {
@@ -94,7 +95,7 @@ class SongMusicController {
       }
       if (!enabled()) return;
       await _resumeOrStart();
-    }, fromGesture: direct);
+    }, immediateIfIdle: direct);
   }
 
   Future<void> _resumeOrStart() async {
@@ -139,7 +140,7 @@ class SongMusicController {
 
   Future<void> pause() {
     _desiredPlaying = false;
-    return _enqueue(_pauseAndSave);
+    return _enqueue(_pauseAndSave, immediateIfIdle: true);
   }
 
   /// 关闭音乐只暂停声道并保存位置，是否允许恢复由关卡的暂停状态决定。
@@ -154,7 +155,7 @@ class SongMusicController {
 
   Future<void> resume({bool fromGesture = false}) {
     _desiredPlaying = true;
-    return _enqueue(_resumeOrStart, fromGesture: fromGesture);
+    return _enqueue(_resumeOrStart, immediateIfIdle: fromGesture);
   }
 
   /// 发生媒体错误后，允许手势或网络恢复时从最近的位置重新加载。
@@ -166,7 +167,7 @@ class SongMusicController {
 
   Future<void> retry({bool fromGesture = false}) {
     if (!needsRetry) return Future.value();
-    return _enqueue(_resumeOrStart, fromGesture: fromGesture);
+    return _enqueue(_resumeOrStart, immediateIfIdle: fromGesture);
   }
 
   Future<void> _saveCurrent() async {

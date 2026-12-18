@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show VoidCallback;
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/synth_wav.dart';
 
@@ -133,6 +134,13 @@ abstract interface class CueBank {
 /// 能中断角色独白的音效池。暂停时只收掉这一句，避免跨场景串音。
 abstract interface class VoiceCueBank implements CueBank {
   void stopVoice();
+}
+
+/// 解码完成后由当前页决定是否开声。启动时传入结束回调，返回该次播放的停止操作。
+typedef StartRecording = VoidCallback Function(VoidCallback onEnded);
+
+abstract interface class StoryCueBank implements CueBank {
+  Future<StartRecording> prepareRecording(String asset);
 }
 
 /// 网络原曲尚未出声时，由同一个音频上下文接续伴奏。与短音和道具主题分开停止。

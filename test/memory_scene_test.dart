@@ -23,6 +23,7 @@ void main() {
   }
   testWidgets('禁止空白调查、连续按键和自动翻页，退出仍可留下', _inspect);
   testWidgets('强制选择，在转屏和放大时保留页码与键盘操作', _choice);
+  testWidgets('身骑白马的车票、选择及答复都可重听，不会自动翻页', _tickets);
   for (final size in [
     const Size(568, 260),
     const Size(390, 844),
@@ -38,6 +39,7 @@ Future<void> _show(
   MemorySequence seq,
   ValueChanged<bool?> done, {
   bool still = false,
+  bool withVoice = false,
   double scale = 1.7,
 }) async {
   t.view.devicePixelRatio = 1;
@@ -60,6 +62,7 @@ Future<void> _show(
         child: MemoryScene(
           key: ObjectKey(seq),
           sequence: seq,
+          runner: withVoice ? seq.runner : null,
           onDone: done,
           onExit: () => fail('不应自动离开'),
         ),
@@ -134,6 +137,32 @@ Future<void> _inspect(WidgetTester t) async {
   await t.sendKeyEvent(LogicalKeyboardKey.enter);
   await _turn(t);
   expect(t.widget<MemoryStage>(find.byType(MemoryStage)).index, 2);
+  await t.pumpWidget(const SizedBox.shrink());
+}
+
+Future<void> _tickets(WidgetTester t) async {
+  final story = RunStory(1, 4)..take(won: false);
+  final seq = story.take(won: false)!;
+  final done = <bool?>[];
+  await _show(t, const Size(844, 390), seq, done.add, withVoice: true);
+  final control = find.byKey(const ValueKey('memory.voice'));
+  await _turn(t);
+  expect(find.textContaining('末班车开走了'), findsOneWidget);
+  expect(control, findsOneWidget);
+  await t.tap(control);
+  await _turn(t);
+  expect(find.text(seq.cards.first.text), findsOneWidget);
+  await t.sendKeyEvent(LogicalKeyboardKey.space);
+  await _turn(t);
+  expect(find.text(seq.cards.last.text), findsOneWidget);
+  expect(control, findsOneWidget);
+  await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+  await _turn(t);
+  expect(find.text(seq.cards.last.choice!.first.answer), findsOneWidget);
+  expect(control, findsOneWidget);
+  expect(done, isEmpty);
+  await t.sendKeyEvent(LogicalKeyboardKey.space);
+  expect(done, [false]);
   await t.pumpWidget(const SizedBox.shrink());
 }
 

@@ -2,15 +2,22 @@ import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
+import 'package:macaron_girlfriend_run/data/audio_cues.dart';
 
 /// 一张卡片对应一条预录音轨。载入下一页时，上一页的异步回调可能还在路上。
 class StoryVoice extends ValueNotifier<bool> {
-  StoryVoice(this._mix, {AudioPlayer Function() open = AudioPlayer.new})
-    : _open = open,
-      super(false);
+  StoryVoice(
+    this._mix, {
+    this.browser,
+    AudioPlayer Function() open = AudioPlayer.new,
+  }) : _open = open,
+       super(false);
 
   final AudioPlayer Function() _open;
   final ValueChanged<bool> _mix;
+  final StoryCueBank? browser;
+  Object? _request;
+  VoidCallback? _stopRecording;
   AudioPlayer? _current;
   StreamSubscription<void>? _end;
   Timer? _guard;
@@ -19,33 +26,34 @@ class StoryVoice extends ValueNotifier<bool> {
   Future<void> play(String asset, double volume) async {
     stop();
     if (volume <= 0) return;
-    final AudioPlayer player;
-    try {
-      player = _open();
-    } catch (_) {
-      return;
-    }
-    _current = player;
+    final request = _request = Object();
     value = true;
     void finish() {
-      if (_current == player) stop();
+      if (_request == request) stop();
     }
 
+    _guard = Timer(const Duration(seconds: 5), finish);
     try {
-      _end = player.onPlayerComplete.listen(
-        (_) => finish(),
-        onError: (Object _) => finish(),
-      );
-      await player
-          .setSource(AssetSource(asset, mimeType: 'audio/mpeg'))
-          .timeout(const Duration(seconds: 5));
-      if (_current != player) return;
-      await player.setVolume(volume);
-      if (_current != player) return;
-      // 浏览器阻止自动播放时，保留重听入口，不让配乐一直被压低。
+      if (browser case final bank?) {
+        final start = await bank.prepareRecording(asset);
+        if (_request != request) return;
+        _stopRecording = start(finish);
+      } else {
+        final player = _current = _open();
+        _end = player.onPlayerComplete.listen(
+          (_) => finish(),
+          onError: (Object _) => finish(),
+        );
+        await player.setSource(AssetSource(asset, mimeType: 'audio/mpeg'));
+        if (_request != request) return;
+        await player.setVolume(volume);
+        if (_request != request) return;
+        await player.resume();
+        if (_request != request) return;
+      }
+      // 只在出声后让配乐退下。系统中断丢失结束事件时也能恢复。
+      _guard?.cancel();
       _guard = Timer(const Duration(seconds: 25), finish);
-      await player.resume().timeout(const Duration(seconds: 3));
-      if (_current != player) return;
       _speaking = true;
       _mix(true);
     } catch (_) {
@@ -54,15 +62,19 @@ class StoryVoice extends ValueNotifier<bool> {
   }
 
   void stop() {
+    if (_request == null) return;
+    _request = null;
     final player = _current;
-    if (player == null) return;
     _current = null;
     _guard?.cancel();
     unawaited(_end?.cancel());
+    _end = null;
+    _stopRecording?.call();
+    _stopRecording = null;
     if (_speaking) _mix(false);
     _speaking = false;
     value = false;
-    unawaited(player.dispose().catchError((Object _) {}));
+    unawaited(player?.dispose().catchError((Object _) {}));
   }
 
   @override

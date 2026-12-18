@@ -13,6 +13,7 @@ import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/data/song_music_controller.dart';
+import 'package:macaron_girlfriend_run/data/story_voice.dart';
 
 /// 歌曲与预热的道具声道独立，短音不等待音乐或网络。
 class AudioService {
@@ -137,18 +138,37 @@ class AudioService {
     unawaited(_effects.warm().catchError((Object _) {}));
   }
 
-  bool _storySpeaking = false;
+  StoryVoice createStoryVoice() => StoryVoice(
+    mixStoryVoice,
+    browser: _effects is StoryCueBank ? _effects : null,
+  );
+
+  Timer? _storyFade;
+  double _storyGain = 1;
 
   double get _songLevel {
     if (!musicOn) return 0;
     final volume = SaveService.instance.musicVolume;
-    return _storySpeaking ? volume * .23 : volume;
+    return volume * _storyGain;
   }
 
   void mixStoryVoice(bool speaking) {
-    if (_storySpeaking == speaking) return;
-    _storySpeaking = speaking;
-    unawaited(applyVolumes().catchError((Object _) {}));
+    _storyFade?.cancel();
+    final start = _storyGain;
+    final target = speaking ? .23 : 1.0;
+    if (start == target) return;
+    // 第一声前轻轻淡下。翻页间留出短暂停顿，避免每换一句歌声就猛地抬头。
+    final delay = speaking ? 0 : 4;
+    final steps = speaking ? 4 : 10;
+    _storyFade = Timer.periodic(const Duration(milliseconds: 30), (timer) {
+      final step = timer.tick - delay;
+      if (step <= 0) return;
+      if (step >= steps) timer.cancel();
+      _storyGain = step >= steps
+          ? target
+          : start + (target - start) * step / steps;
+      unawaited(applyVolumes().catchError((Object _) {}));
+    });
   }
 
   void _syncEffectVolumes() {
@@ -250,6 +270,8 @@ class AudioService {
 
   Future<void> stopBgm({Object? owner}) {
     if (owner == null || identical(owner, _owner)) {
+      _storyFade?.cancel();
+      _storyGain = 1;
       _interruptSongStart();
       _owner = null;
       stopFinale();

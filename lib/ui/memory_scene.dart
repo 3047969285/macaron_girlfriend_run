@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:macaron_girlfriend_run/data/audio_service.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
-import 'package:macaron_girlfriend_run/data/story_voice.dart';
 import 'package:macaron_girlfriend_run/ui/memory_stage.dart';
 import 'package:macaron_girlfriend_run/ui/partner.dart';
 import 'package:macaron_girlfriend_run/ui/run_card.dart';
@@ -33,7 +32,7 @@ class MemoryScene extends StatefulWidget {
 
 class _MemorySceneState extends State<MemoryScene>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  late final _voice = StoryVoice(AudioService.instance.mixStoryVoice);
+  late final _voice = AudioService.instance.createStoryVoice();
   final _focus = FocusNode();
   late final _turn = AnimationController(
     vsync: this,

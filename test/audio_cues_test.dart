@@ -58,6 +58,24 @@ void main() {
 
   group('实时触发', _immediateCues);
   group('音乐与音量', _music);
+  testWidgets('人声淡入时压低歌曲，接话间隙不突响，读完回到玩家音量', (tester) async {
+    audio.mixStoryVoice(true);
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(_bank.musicVolume, inExclusiveRange(.35 * .23, .35));
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(_bank.musicVolume, closeTo(.35 * .23, .0001));
+    expect(_bank.soundVolume, .65);
+    audio.mixStoryVoice(false);
+    await tester.pump(const Duration(milliseconds: 100));
+    audio.mixStoryVoice(true);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(_bank.musicVolume, closeTo(.35 * .23, .0001));
+    audio.mixStoryVoice(false);
+    await tester.pump(const Duration(milliseconds: 270));
+    expect(_bank.musicVolume, inExclusiveRange(.35 * .23, .35));
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(_bank.musicVolume, .35);
+  });
   group('明信片', _postcard);
   group('合成音', _attack);
 }

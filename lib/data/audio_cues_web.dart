@@ -27,7 +27,7 @@ CueBank createOfflineCueBank(
 );
 
 /// 手机浏览器只用一个音效上下文，避免各播放器分别解锁、换源和等待 loadeddata。
-class _WebCues implements VoiceCueBank, InterludeCueBank {
+class _WebCues implements VoiceCueBank, InterludeCueBank, StoryCueBank {
   _WebCues({
     this.offlineContext,
     List<AudioCue>? cues,
@@ -115,19 +115,52 @@ class _WebCues implements VoiceCueBank, InterludeCueBank {
     _buffers[cue] = (buffer: buffer, offset: 0);
   }
 
+  Future<web.AudioBuffer> _readBuffer(
+    web.BaseAudioContext context,
+    String asset,
+  ) async {
+    final data = await _loadAsset('assets/$asset');
+    // decodeAudioData 会转移 ArrayBuffer 所有权，不交出共享资源缓存。
+    final bytes = Uint8List.fromList(Uint8List.sublistView(data));
+    return context.decodeAudioData(bytes.buffer.toJS).toDart;
+  }
+
+  @override
+  Future<StartRecording> prepareRecording(String asset) async {
+    final ready = warm();
+    // 重听按钮也是一次有效手势，必须在第一个 await 前唤醒。
+    if (!contextReady) unlock();
+    await ready;
+    final context = _context;
+    if (context == null) throw StateError('浏览器音频不可用');
+    final buffer = await _readBuffer(context, asset);
+    return (finish) {
+      if (!contextReady ||
+          _soundVolume <= 0 ||
+          (offlineContext == null && web.document.hidden)) {
+        throw StateError('当前页面无法播放人声');
+      }
+      // 复用已解锁的音效通道及玩家音量，不为每页单独创建媒体播放器。
+      final source = context.createBufferSource()..buffer = buffer;
+      void onEnd(web.Event event) => finish();
+      source.onended = onEnd.toJS;
+      source.connect(_sound);
+      source.start();
+      return () {
+        source.onended = null;
+        source.stop();
+        source.disconnect();
+      };
+    };
+  }
+
   Future<void> _decode(
     web.BaseAudioContext context,
     AudioCue cue,
     String asset,
   ) async {
     try {
-      final buffer = await _loadAsset('assets/$asset')
-          .then((data) {
-            // decodeAudioData 会转移 ArrayBuffer 所有权，不交出共享资源缓存。
-            final bytes = Uint8List.fromList(Uint8List.sublistView(data));
-            return context.decodeAudioData(bytes.buffer.toJS).toDart;
-          })
-          .timeout(assetDeadline);
+      final buffer = await _readBuffer(context, asset).timeout(assetDeadline);
       final offset = cue.offset.inMilliseconds / 1000;
       if (buffer.duration > offset) {
         _buffers[cue] = (buffer: buffer, offset: offset);
