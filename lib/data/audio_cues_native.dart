@@ -19,7 +19,7 @@ class _NativeCues implements VoiceCueBank {
   Future<void> warm() async {
     if (_voices.isNotEmpty) return;
     final jobs = <Future<void>>[];
-    for (final cue in AudioCue.values) {
+    for (final cue in AudioCue.gameplay) {
       final source = cue.asset == null
           ? _wavSource(cue)
           : AssetSource(cue.asset!);

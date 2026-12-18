@@ -516,7 +516,7 @@ class _PlayPageState extends State<PlayPage>
     if (game.cooldownRatioOf(HeroSkill.airHop) > 0) return null;
     if (game.player.onGround &&
         game.player.y > (game.level.height - 3) * GameConstants.tileSize) {
-      return '下方可走，上方有爱心';
+      return '下方可走，上方有咖啡';
     }
     return _inputMode == InputMode.touch ? '到最高处，再按住跳' : '到最高处，再按住空格';
   }
@@ -873,7 +873,7 @@ class _PlayPageState extends State<PlayPage>
       title: '${List.filled(result.stars, '★').join()} 到底了',
       body:
           '${WorldCatalog.paletteOf(widget.worldIndex).displayName} · 歌曲深处\n'
-          '分数 ${result.score} · 糖果 ${result.coins}/${game.totalCoins}',
+          '分数 ${result.score} · 收集 ${result.coins}/${game.totalCoins}',
       actions: [_levelSelectAction()],
     );
   }
@@ -1147,6 +1147,7 @@ class _PlayPageState extends State<PlayPage>
               MemoryScene(
                 key: ObjectKey(scene),
                 sequence: scene,
+                runner: game.role,
                 onDone: _finishScene,
                 onExit: _goToLevelSelect,
                 finishing: _pendingWin != null,
@@ -1328,7 +1329,7 @@ class _PlayPageState extends State<PlayPage>
     fromLifecycle: _lifecyclePaused,
     starTips: game.starTips(),
     runSummary:
-        '糖果 ${game.collected}/${game.totalCoins}  ·  '
+        '收集 ${game.collected}/${game.totalCoins}  ·  '
         '${game.score} 分  ·  剩 ${game.timeLeft.ceil()} 秒',
     onResume: _togglePause,
     onQuit: _confirmExit,
@@ -1376,30 +1377,7 @@ class _KeyboardSkill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              SizedBox.square(
-                dimension: 19,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Positioned.fill(
-                      child: CircularProgressIndicator(
-                        value: 1 - cooldown,
-                        strokeWidth: 2,
-                        color: theme.light,
-                        backgroundColor: Colors.white24,
-                      ),
-                    ),
-                    const Text(
-                      'J',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              _skillKey(),
               const SizedBox(width: 8),
               Text(
                 theme.signatureSkill.shortLabel,
@@ -1411,7 +1389,7 @@ class _KeyboardSkill extends StatelessWidget {
               ),
               if (extra)
                 const Text(
-                  '   F  射击',
+                  '   F  快门',
                   style: TextStyle(color: Colors.white, fontSize: 13),
                 ),
               const SizedBox(width: 10),
@@ -1426,6 +1404,31 @@ class _KeyboardSkill extends StatelessWidget {
       ),
     );
   }
+
+  Widget _skillKey() => SizedBox.square(
+      dimension: 19,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned.fill(
+            child: CircularProgressIndicator(
+              value: 1 - cooldown,
+              strokeWidth: 2,
+              color: theme.light,
+              backgroundColor: Colors.white24,
+            ),
+          ),
+          const Text(
+            'J',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
 }
 
 class GameHudTitle extends StatelessWidget {
@@ -1604,7 +1607,7 @@ class _GameHudHeader extends StatelessWidget {
   }
 
   String? _runningHint() {
-    if (game.weaponVisible) return '糖弹可用';
+    if (game.weaponVisible) return '按住快门连拍';
     if (game.poweredUpVisible) return '现在能跳得更高';
     if (game.timeLeft < 30 && game.levelReady) return '时间不多啦，先找出口';
     return routeCue;
@@ -1803,7 +1806,7 @@ class BossHpBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final ratio = maxHp <= 0 ? 0.0 : (hp / maxHp).clamp(0.0, 1.0);
     final status = counterWindow
-        ? 'Boss 狂暴 · 糖弹可反击'
+        ? 'Boss 狂暴 · 快门可反击'
         : enraged
         ? 'Boss 狂暴中'
         : 'Boss · 踩踏破防';

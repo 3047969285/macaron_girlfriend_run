@@ -199,7 +199,7 @@ class _TouchControlsState extends State<TouchControls> {
           shootX,
           groundY + 6,
           shoot,
-          _hold('射击', shoot, compact, MacaronColors.rose, action),
+          _hold('快门', shoot, compact, MacaronColors.rose, action),
         ),
       if (widget.onCycleSkill != null && widget.onSkill != null)
         place(

@@ -40,8 +40,9 @@ void main() {
 
     final bank = createCueBank();
     await bank.warm();
+    const muted = {AudioCue.gum, AudioCue.mamba, AudioCue.march, AudioCue.kill};
     final expected = AudioCue.values
-        .where((cue) => cue.synthesize != null)
+        .where((cue) => !muted.contains(cue) && cue.synthesize != null)
         .fold<int>(0, (count, cue) => count + cue.voices);
     expect(formats, hasLength(expected));
     expect(formats, everyElement('audio/wav'));
@@ -49,6 +50,8 @@ void main() {
     expect(bank.play(AudioCue.jump), isTrue);
     expect(bank.play(AudioCue.coin), isTrue);
     expect(bank.play(AudioCue.girlfriendVoice), isTrue);
-    expect(bank.play(AudioCue.kill), isFalse);
+    for (final cue in muted) {
+      expect(bank.play(cue), isFalse, reason: cue.name);
+    }
   });
 }

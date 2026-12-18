@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:macaron_girlfriend_run/game/render/love_effects.dart';
 import 'package:macaron_girlfriend_run/game/render/story_relic.dart';
+import 'package:macaron_girlfriend_run/game/render/treat_art.dart';
 import 'package:macaron_girlfriend_run/ui/anniversary_print.dart';
 import 'package:macaron_girlfriend_run/ui/neighbor_art.dart';
 import 'package:macaron_girlfriend_run/ui/reunion_photo.dart';
@@ -29,7 +30,9 @@ class MemoryArt extends StatelessWidget {
     final still = MediaQuery.disableAnimationsOf(context);
     final world = sequence.world;
     final illustration = card.illustration;
-    if (world == 0 && sequence.level == 0 && sequence.kind == MemoryKind.encounter) {
+    if (world == 0 &&
+        sequence.level == 0 &&
+        sequence.kind == MemoryKind.encounter) {
       final photo = AnniversaryPrint(page: index);
       final inspect = card.inspect;
       return inspect == null ? photo : _target(photo, inspect);
@@ -43,10 +46,14 @@ class MemoryArt extends StatelessWidget {
         tween: Tween(begin: still ? 1 : 0, end: 1),
         duration: const Duration(milliseconds: 620),
         curve: Curves.easeOutCubic,
-        builder: (_, t, _) => StoryVignette(world: world, page: illustration, progress: t),
+        builder: (_, t, _) =>
+            StoryVignette(world: world, page: illustration, progress: t),
       );
     }
     if (sequence.kind == MemoryKind.neighbor) {
+      if (world == 0 && sequence.level == 0 && TreatArt.ready) {
+        return _firstMessage(still);
+      }
       return NeighborArt(level: sequence.level, index: index);
     }
     final relic = StoryRelic(world, sequence.level);
@@ -58,13 +65,33 @@ class MemoryArt extends StatelessWidget {
         tween: Tween(begin: still ? .54 : 0, end: still ? .54 : 1),
         duration: Duration(milliseconds: action != null ? 1300 : 2900),
         builder: (_, t, _) => CustomPaint(
-          painter: shutter != null ? ShutterPainter(shutter, t) : _Light(relic, fx, t, card),
+          painter: shutter != null
+              ? ShutterPainter(shutter, t)
+              : _Light(relic, fx, t, card),
           size: Size.infinite,
         ),
       ),
     );
     if (action == null) return IgnorePointer(child: art);
     return _target(art, action);
+  }
+
+  // 两件熟悉的道具先同时出现，回答时只留下选过的那一件。
+  Widget _firstMessage(bool still) {
+    final choosing = card.choice != null;
+    final answer = index >= sequence.cards.length;
+    final photo =
+        answer && sequence.cards.last.choice?.first.answer == card.text;
+    final item = photo ? Treat.photo : Treat.headphones;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: still ? 1 : 0, end: 1),
+      duration: const Duration(milliseconds: 530),
+      curve: Curves.easeOutCubic,
+      builder: (_, t, _) => CustomPaint(
+        size: Size.infinite,
+        painter: _MessageArt(item, choosing, t),
+      ),
+    );
   }
 
   Widget _target(Widget art, String action) => Semantics(
@@ -127,4 +154,41 @@ class _Light extends CustomPainter {
 
   @override
   bool shouldRepaint(_Light old) => old.time != time || old.card != card;
+}
+
+class _MessageArt extends CustomPainter {
+  const _MessageArt(this.item, this.choosing, this.progress);
+  final Treat item;
+  final bool choosing;
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final extent = size.shortestSide * (choosing ? .61 : .79);
+    final rise = (1 - progress) * extent * .1;
+    final center = size.center(Offset(0, rise));
+    if (choosing) {
+      final shift = extent * .23;
+      TreatArt.draw(
+        canvas,
+        Treat.photo,
+        center.translate(-shift, -shift),
+        extent,
+        height: extent * 1.06,
+      );
+      TreatArt.draw(
+        canvas,
+        item,
+        center.translate(shift, shift),
+        extent,
+        height: extent * 1.06,
+      );
+    } else {
+      TreatArt.draw(canvas, item, center, extent, height: extent * 1.06);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MessageArt old) =>
+      item != old.item || choosing != old.choosing || progress != old.progress;
 }

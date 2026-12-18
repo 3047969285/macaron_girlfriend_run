@@ -141,5 +141,13 @@ class RunStory {
     if (_finale) _partner.epilogue,
     for (final (i, page) in _chapter.replyPages.indexed)
       RunCard('你的回信', page, illustration: i + 1),
+    if (_finale) RunCard('一周后', _nextFriday),
   ];
+
+  // 又一次改约。把上周没说出口的话，落在这一周具体做的事上。
+  String get _nextFriday => _partner.who.line((
+    lady: '她发来两件衬衣的照片。这次我回，“白的。上次你穿白的，我都没好意思多看。”',
+    man: '排练又拖堂了。五点四十，我先给他打了电话。他说，“那正好，教我上回没学会的那一步。”',
+    otter: '六点不到，小蓝打来电话。“今天得晚半小时。你先吃。”我说，“行。你那碗，我让老板晚点下。”',
+  ));
 }

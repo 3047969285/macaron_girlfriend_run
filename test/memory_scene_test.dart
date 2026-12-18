@@ -11,13 +11,16 @@ import 'package:macaron_girlfriend_run/ui/story_chapter.dart';
 import 'support/memory_run.dart';
 
 void main() {
+  for (final (size, minimum) in [
+    (const Size(568, 260), 19.0),
+    (const Size(678, 466), 22.0),
+    (const Size(844, 390), 22.0),
+  ]) {
+    testWidgets('素颜的照片、独白和两个选择在手机上可直接读完 $size', (t) => _read(t, size, minimum));
+  }
   testWidgets('禁止空白调查、连续按键和自动翻页，退出仍可留下', _inspect);
   testWidgets('强制选择，在转屏和放大时保留页码与键盘操作', _choice);
-  for (final size in [
-    const Size(568, 260),
-    const Size(390, 844),
-    const Size(1624, 998),
-  ]) {
+  for (final size in [const Size(568, 260), const Size(390, 844), const Size(1624, 998)]) {
     testWidgets('大字与安全区内可完整点完调查、支线和选项 $size', (t) => _touch(t, size));
   }
 }
@@ -28,6 +31,7 @@ Future<void> _show(
   MemorySequence seq,
   ValueChanged<bool?> done, {
   bool still = false,
+  double scale = 1.7,
 }) async {
   t.view.devicePixelRatio = 1;
   t.view.physicalSize = size;
@@ -38,10 +42,9 @@ Future<void> _show(
   await t.pumpWidget(
     MaterialApp(
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          disableAnimations: still,
-          textScaler: const TextScaler.linear(1.7),
-        ),
+        data: MediaQuery.of(
+          context,
+        ).copyWith(disableAnimations: still, textScaler: TextScaler.linear(scale)),
         child: child!,
       ),
       home: GameViewport(
@@ -62,6 +65,33 @@ Future<void> _turn(WidgetTester t) async {
   await t.pump();
   await t.pump(const Duration(milliseconds: 1100));
   expect(t.takeException(), isNull);
+}
+
+Future<void> _read(WidgetTester t, Size size, double minimum) async {
+  final story = RunStory(0, 0);
+  for (final _ in [0, 1]) {
+    final sequence = story.take(won: false, caught: true)!;
+    await _show(t, size, sequence, (_) {}, scale: 1);
+    await _turn(t);
+    for (final card in sequence.cards) {
+      final body = find.text(card.text);
+      final font = t.widget<Text>(body).style!.fontSize!;
+      expect(font, greaterThanOrEqualTo(minimum));
+      final scroll = Scrollable.of(t.element(body));
+      expect(scroll.position.maxScrollExtent, 0, reason: card.text);
+      if (card.choice case final choice?) {
+        for (final answer in [choice.first, choice.second]) {
+          final label = find.text(answer.action);
+          expect(t.widget<Text>(label).style!.fontSize, greaterThanOrEqualTo(17));
+          expect(find.ancestor(of: label, matching: find.byType(FittedBox)), findsNothing);
+        }
+      } else {
+        await t.sendKeyEvent(LogicalKeyboardKey.space);
+        await _turn(t);
+      }
+    }
+  }
+  await t.pumpWidget(const SizedBox.shrink());
 }
 
 Future<void> _inspect(WidgetTester t) async {

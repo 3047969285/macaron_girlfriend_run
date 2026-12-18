@@ -17,9 +17,11 @@ CueBank createCueBank() => _WebCues();
 CueBank createOfflineCueBank(
   web.OfflineAudioContext context, {
   required Future<ByteData> Function(String) loadAsset,
+  List<AudioCue>? cues,
   Duration assetDeadline = const Duration(seconds: 4),
 }) => _WebCues(
   offlineContext: context,
+  cues: cues,
   loadAsset: loadAsset,
   assetDeadline: assetDeadline,
 );
@@ -28,9 +30,13 @@ CueBank createOfflineCueBank(
 class _WebCues implements VoiceCueBank, InterludeCueBank {
   _WebCues({
     this.offlineContext,
+    List<AudioCue>? cues,
     Future<ByteData> Function(String)? loadAsset,
     this.assetDeadline = const Duration(seconds: 4),
-  }) : _loadAsset = loadAsset ?? rootBundle.load;
+  }) : _cues = cues ?? AudioCue.gameplay,
+       _loadAsset = loadAsset ?? rootBundle.load;
+
+  final List<AudioCue> _cues;
 
   final web.OfflineAudioContext? offlineContext;
   final Future<ByteData> Function(String) _loadAsset;
@@ -65,7 +71,7 @@ class _WebCues implements VoiceCueBank, InterludeCueBank {
       _context = context;
       setVolumes(_soundVolume, _musicVolume);
 
-      for (final cue in AudioCue.values) {
+      for (final cue in _cues) {
         final wav = switch (cue) {
           AudioCue.march => SynthWav.marchCue(),
           AudioCue.gum => SynthWav.gumCue(),
@@ -79,9 +85,9 @@ class _WebCues implements VoiceCueBank, InterludeCueBank {
         _loadVoice(context);
         return;
       }
-      // 离线渲染需要提前解码全部声音。
+      // 离线渲染在播放前解码本次需要的原片。
       await Future.wait([
-        for (final cue in AudioCue.values)
+        for (final cue in _cues)
           if (cue.asset case final asset?) _decode(context, cue, asset),
       ]);
     } catch (_) {
@@ -90,21 +96,11 @@ class _WebCues implements VoiceCueBank, InterludeCueBank {
   }
 
   final _voices = <AudioCue>{};
-  bool _queued = false;
 
   void _loadVoice(web.BaseAudioContext context) {
     if (_soundVolume <= 0) return;
     final voice = AudioCue.voiceOf(SaveService.instance.playerRole);
     if (_voices.add(voice)) unawaited(_decode(context, voice, voice.asset!));
-  }
-
-  Future<void> _loadClips(web.BaseAudioContext context) async {
-    // 逐个解码，给正在缓冲的歌曲留出网络连接。已触发的声音不补播。
-    for (final cue in AudioCue.values) {
-      if (cue.spoken || cue.asset == null) continue;
-      if ((cue.loop ? _musicVolume : _soundVolume) <= 0) continue;
-      await _decode(context, cue, cue.asset!);
-    }
   }
 
   void _cachePcm(web.BaseAudioContext context, AudioCue cue, Uint8List wav) {
@@ -161,10 +157,6 @@ class _WebCues implements VoiceCueBank, InterludeCueBank {
     if (context == null) return;
     if (context.state != 'running') _resume(context, gesture);
     _loadVoice(context);
-    if (!_queued && (_soundVolume > 0 || _musicVolume > 0)) {
-      _queued = true;
-      unawaited(_loadClips(context));
-    }
   }
 
   void _resume(web.AudioContext context, int gesture) {

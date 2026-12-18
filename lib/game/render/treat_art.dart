@@ -2,30 +2,34 @@ import 'dart:math' as math;
 import 'dart:ui';
 import 'package:macaron_girlfriend_run/game/render/game_sheet.dart';
 
-/// 六个世界的糖果在前，接着是补给、机关和限时能力。
+/// 六章的纪念物按歌曲顺序排列，其后是补给、机关和限时能力。
 enum Treat {
-  heart,
-  horseshoe,
-  tear,
-  blossom,
+  photo,
+  map,
+  mirror,
+  cosmos,
   watch,
-  lantern,
-  heal,
-  wings,
-  gift,
-  spring,
-  seed,
-  wand,
-  car,
-  cape,
+  torch,
+  coffee,
+  headphones,
+  parcel,
+  sneakers,
+  bookmark,
+  camera,
+  ticket,
+  scarf,
   plane,
-  gum,
+  umbrella,
 }
 
 abstract final class TreatArt {
   static final _sheet = GameSheet('treats');
   static Future<void> preload() => _sheet.load();
+  static bool get ready => _sheet.image != null;
   static final _sprite = Paint()..filterQuality = FilterQuality.medium;
+  static final _edge = Paint()
+    ..colorFilter = const ColorFilter.mode(Color(0xb3fff7e4), BlendMode.srcIn)
+    ..filterQuality = FilterQuality.low;
   static final _glint = Paint();
   static final _star = Path()
     ..moveTo(0, -1)
@@ -33,27 +37,27 @@ abstract final class TreatArt {
     ..quadraticBezierTo(.1, .1, 0, 1)
     ..quadraticBezierTo(-.07, .06, -.73, 0)
     ..quadraticBezierTo(-.08, -.1, 0, -1);
+  // 原画切片保留纸边、流苏和伞柄，透明沟槽不参与缩放。
   static const _cells = [
-    Rect.fromLTRB(21, 39, 298, 294),
-    Rect.fromLTRB(337, 21, 619, 300),
-    Rect.fromLTRB(686, 18, 881, 308),
-    Rect.fromLTRB(955, 28, 1235, 296),
-    Rect.fromLTRB(33, 323, 276, 621),
-    Rect.fromLTRB(369, 325, 571, 618),
-    Rect.fromLTRB(655, 331, 912, 620),
-    Rect.fromLTRB(940, 357, 1253, 608),
-    Rect.fromLTRB(28, 648, 284, 914),
-    Rect.fromLTRB(335, 646, 603, 916),
-    Rect.fromLTRB(659, 652, 907, 915),
-    Rect.fromLTRB(990, 635, 1223, 928),
-    Rect.fromLTRB(7, 981, 308, 1211),
-    Rect.fromLTRB(325, 964, 618, 1225),
-    Rect.fromLTRB(627, 964, 932, 1209),
-    Rect.fromLTRB(942, 974, 1246, 1201),
+    Rect.fromLTRB(39, 39, 289, 306),
+    Rect.fromLTRB(322, 54, 606, 285),
+    Rect.fromLTRB(660, 28, 901, 309),
+    Rect.fromLTRB(973, 45, 1233, 301),
+    Rect.fromLTRB(63, 333, 275, 626),
+    Rect.fromLTRB(322, 371, 610, 599),
+    Rect.fromLTRB(677, 345, 889, 616),
+    Rect.fromLTRB(970, 342, 1225, 613),
+    Rect.fromLTRB(38, 661, 294, 920),
+    Rect.fromLTRB(315, 683, 628, 891),
+    Rect.fromLTRB(663, 641, 905, 931),
+    Rect.fromLTRB(945, 691, 1244, 885),
+    Rect.fromLTRB(24, 991, 300, 1206),
+    Rect.fromLTRB(342, 956, 600, 1239),
+    Rect.fromLTRB(643, 987, 922, 1211),
+    Rect.fromLTRB(952, 959, 1232, 1226),
   ];
 
-  // 相邻糖果只有一格间距。漂浮补给向上长，保持底边，不沉进站台。
-  // 问号砖、弹簧直接对应可踩边界，沿用实体传入的宽高与压缩量。
+  // 同格相邻的纪念物不重叠。放大补给时锚定底边，落脚的机关保留压缩量。
   static Rect _placement(
     Treat item,
     Offset center,
@@ -64,17 +68,18 @@ abstract final class TreatArt {
       return Rect.fromCenter(center: center, width: size, height: height);
     }
     final extent = switch (item) {
-      Treat.gift || Treat.spring => size,
-      Treat.heal => 52.0,
-      Treat.seed || Treat.wand => 56.0,
-      Treat.wings || Treat.cape || Treat.plane || Treat.gum => 62.0,
-      Treat.car => 66.0,
-      _ => 44.0,
+      Treat.parcel || Treat.sneakers => size,
+      Treat.coffee => 52.0,
+      Treat.bookmark || Treat.camera => 56.0,
+      Treat.headphones || Treat.scarf || Treat.plane || Treat.umbrella => 62.0,
+      Treat.ticket => 66.0,
+      Treat.cosmos => 45.0,
+      _ => 43.0,
     };
     final src = _cells[item.index];
     final mask = src.size / math.max(src.width, src.height);
     final extra = (extent - size) * mask.height;
-    final lift = item.index <= Treat.lantern.index ? 2.0 : extra / 2;
+    final lift = item.index <= Treat.torch.index ? 2.0 : extra / 2;
     return Rect.fromCenter(
       center: center.translate(0, -lift),
       width: extent * mask.width,
@@ -102,6 +107,9 @@ abstract final class TreatArt {
       canvas.rotate(angle);
       canvas.translate(-dst.center.dx, -dst.center.dy);
     }
+    if (phase != null) {
+      canvas.drawImageRect(image, src, dst.inflate(1.15), _edge);
+    }
     canvas.drawImageRect(image, src, dst, _sprite);
     if (phase != null) {
       final twinkle = math.sin(phase * .96 + center.dx * .13 + item.index * 3);
@@ -111,12 +119,31 @@ abstract final class TreatArt {
           dst.top + dst.height * .19,
         );
         canvas.scale((twinkle - .55) * dst.longestSide * .44);
-        canvas.drawPath(_star, _glint..color = const Color(0xffffde7d));
+        canvas.drawPath(_star, _glint..color = const Color(0xfff4cb9a));
         canvas.scale(.77);
         canvas.drawPath(_star, _glint..color = const Color(0xfffffff9));
       }
     }
     canvas.restore();
     return true;
+  }
+
+  /// 同一把伞既是捡起的信物，也是三位跑者身上的保护提示。
+  static void shelter(Canvas canvas, double height) {
+    final center = Offset(0, -height * .51);
+    final radius = math.max(36.0, height * .55);
+    final rim = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..color = const Color(0xe6ffedbc);
+    canvas.drawCircle(center, radius, Paint()..color = const Color(0x21ffce80));
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius),
+      -.4,
+      math.pi * 1.62,
+      false,
+      rim,
+    );
+    draw(canvas, Treat.umbrella, Offset(24, -height * .98), 38, height: 36);
   }
 }

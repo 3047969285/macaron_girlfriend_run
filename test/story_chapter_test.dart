@@ -37,7 +37,15 @@ void main() {
       opening[1],
       allOf(contains('上周你俩一起来的'), contains('照片上只有我'), contains('黄伞')),
     );
-    expect(opening.last, allOf(contains('下班'), contains('糖星')));
+    expect(
+      opening.last,
+      allOf(
+        contains('下班'),
+        contains('第六首歌'),
+        contains('电量只剩百分之十'),
+        isNot(contains('糖星')),
+      ),
+    );
     expect(chapters.first.reply, contains('两张'));
     expect(
       chapters.last.reply,

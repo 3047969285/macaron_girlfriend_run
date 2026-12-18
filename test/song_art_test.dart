@@ -9,7 +9,10 @@ import 'package:macaron_girlfriend_run/game/render/guardian_art.dart';
 import 'package:macaron_girlfriend_run/game/render/song_walkway.dart';
 import 'package:macaron_girlfriend_run/game/render/treat_art.dart';
 
+import 'support/detail_assets.dart';
+
 void main() {
+  enableBrowserAssets();
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('十六件道具在小尺寸下都有完整的独立轮廓', () async {
@@ -27,7 +30,7 @@ void main() {
 
   test('每个世界八种小怪和守护者分别解码，绘制时不带入邻格', _characters);
   test('怪物蓄力时收身，预警牌中心留空且脚底贴近地面', _warning);
-  test('补给向上放大，问号砖和弹簧不越过平台边缘', _pickupSize);
+  test('补给向上放大，包裹和运动鞋不越过平台边缘', _pickupSize);
   test('桥面只占地砖内的像素，悬崖和坑口留空', _ground);
 
   test('连续使用技能不无限堆积，动画结束能回收', () {
@@ -104,17 +107,17 @@ Future<void> _warning() async {
 Future<void> _pickupSize() async {
   await TreatArt.preload();
   for (final (item, original, min, max) in [
-    (Treat.heart, 32.0, 40, 44),
-    (Treat.heal, 34.0, 46, 52),
-    (Treat.wings, 43.0, 53, 62),
-    (Treat.seed, 40.0, 50, 56),
-    (Treat.wand, 41.0, 50, 56),
-    (Treat.car, 48.0, 59, 66),
-    (Treat.cape, 45.0, 54, 62),
+    for (final item in Treat.values.take(6)) (item, 32.0, 40, 44),
+    (Treat.coffee, 34.0, 46, 52),
+    (Treat.headphones, 43.0, 53, 62),
+    (Treat.bookmark, 40.0, 50, 56),
+    (Treat.camera, 41.0, 50, 56),
+    (Treat.ticket, 48.0, 59, 66),
+    (Treat.scarf, 45.0, 54, 62),
     (Treat.plane, 45.0, 54, 62),
-    (Treat.gum, 45.0, 54, 62),
-    (Treat.gift, 48.0, 42, 48),
-    (Treat.spring, 48.0, 42, 48),
+    (Treat.umbrella, 45.0, 54, 62),
+    (Treat.parcel, 48.0, 42, 48),
+    (Treat.sneakers, 48.0, 42, 48),
   ]) {
     final pixels = await _render((c) {
       TreatArt.draw(
@@ -122,15 +125,15 @@ Future<void> _pickupSize() async {
         item,
         const Offset(48, 48),
         original,
-        height: item == Treat.spring ? 18 : null,
+        height: item == Treat.sneakers ? 18 : null,
       );
     });
     final box = _outline(pixels);
     expect(box.longestSide, inInclusiveRange(min, max), reason: '$item $box');
     expect(box.center.dx, closeTo(48, 3), reason: '$item $box');
     final bottom = switch (item) {
-      Treat.spring => 57.0,
-      Treat.heart => 68.0,
+      Treat.sneakers => 57.0,
+      _ when item.index < 6 => 68.0,
       _ => 48 + original / 2,
     };
     expect(box.bottom, lessThanOrEqualTo(bottom + .5), reason: '$item $box');

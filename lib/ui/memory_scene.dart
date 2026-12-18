@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:macaron_girlfriend_run/data/audio_service.dart';
+import 'package:macaron_girlfriend_run/data/game_models.dart';
+import 'package:macaron_girlfriend_run/data/save_service.dart';
+import 'package:macaron_girlfriend_run/data/story_voice.dart';
 import 'package:macaron_girlfriend_run/ui/memory_stage.dart';
 import 'package:macaron_girlfriend_run/ui/partner.dart';
 import 'package:macaron_girlfriend_run/ui/run_card.dart';
@@ -12,10 +17,12 @@ class MemoryScene extends StatefulWidget {
     required this.sequence,
     required this.onDone,
     required this.onExit,
+    this.runner,
     this.finishing = false,
   });
 
   final MemorySequence sequence;
+  final PlayerRole? runner;
   final ValueChanged<bool?> onDone;
   final VoidCallback onExit;
   final bool finishing;
@@ -24,7 +31,9 @@ class MemoryScene extends StatefulWidget {
   State<MemoryScene> createState() => _MemorySceneState();
 }
 
-class _MemorySceneState extends State<MemoryScene> with SingleTickerProviderStateMixin {
+class _MemorySceneState extends State<MemoryScene>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  late final _voice = StoryVoice(AudioService.instance.mixStoryVoice);
   final _focus = FocusNode();
   late final _turn = AnimationController(
     vsync: this,
@@ -42,6 +51,7 @@ class _MemorySceneState extends State<MemoryScene> with SingleTickerProviderStat
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _focus.requestFocus();
     _reveal();
   }
@@ -62,15 +72,62 @@ class _MemorySceneState extends State<MemoryScene> with SingleTickerProviderStat
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _voice.dispose();
     _focus.dispose();
     _turn.dispose();
     super.dispose();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _voice.stop();
+  }
+
+  void _showExit(bool show) {
+    if (show) _voice.stop();
+    setState(() => _leaving = show);
+  }
+
+  String? get _recording {
+    final role = widget.runner;
+    final save = SaveService.instance;
+    if (role == null || !save.soundEnabled || save.soundVolume <= 0) {
+      return null;
+    }
+    return widget.sequence.recording(role, _page, _branch);
+  }
+
+  Widget? _voiceControl() {
+    final asset = _recording;
+    if (asset == null) return null;
+    return ValueListenableBuilder<bool>(
+      valueListenable: _voice,
+      builder: (_, reading, _) => IconButton(
+        key: const ValueKey('memory.voice'),
+        tooltip: reading ? '停止人声' : '重听这一页',
+        color: Colors.white,
+        onPressed: reading
+            ? _voice.stop
+            : () => _voice.play(asset, SaveService.instance.soundVolume),
+        icon: Icon(
+          reading ? Icons.volume_up_rounded : Icons.replay_rounded,
+          size: 22,
+        ),
+      ),
+    );
+  }
+
   // 每张必须实际出现。屏蔽上一个动作的连击、长按和松键，不设自动翻页。
   void _reveal() {
-    _turn.duration = Duration(milliseconds: _current.inspect != null ? 430 : 340);
+    _turn.duration = Duration(
+      milliseconds: _current.inspect != null ? 430 : 340,
+    );
     _turn.forward(from: 0);
+    _voice.stop();
+    if (_recording case final asset?) {
+      unawaited(_voice.play(asset, SaveService.instance.soundVolume));
+    }
   }
 
   void _advance({bool inspect = false, bool? branch}) {
@@ -83,6 +140,7 @@ class _MemorySceneState extends State<MemoryScene> with SingleTickerProviderStat
     }
     if (_last) {
       _finished = true;
+      _voice.stop();
       widget.onDone(_branch);
       return;
     }
@@ -90,7 +148,13 @@ class _MemorySceneState extends State<MemoryScene> with SingleTickerProviderStat
       if (fork != null && branch != null) {
         _branch = branch;
         final face = _current.portrait;
-        _pages.add(RunCard(face?.speaker ?? '回音', fork.pick(branch).answer, portrait: face));
+        _pages.add(
+          RunCard(
+            face?.speaker ?? '回音',
+            fork.pick(branch).answer,
+            portrait: face,
+          ),
+        );
       }
       _page++;
       _reveal();
@@ -102,7 +166,7 @@ class _MemorySceneState extends State<MemoryScene> with SingleTickerProviderStat
     if (key == LogicalKeyboardKey.tab) return KeyEventResult.ignored;
     if (event is! KeyDownEvent) return KeyEventResult.handled;
     if (key == LogicalKeyboardKey.escape) {
-      setState(() => _leaving = !_leaving);
+      _showExit(!_leaving);
     } else if (!_leaving) {
       _readKey(key, node.hasPrimaryFocus);
     }
@@ -112,7 +176,8 @@ class _MemorySceneState extends State<MemoryScene> with SingleTickerProviderStat
   void _readKey(LogicalKeyboardKey key, bool primary) {
     if (key == LogicalKeyboardKey.digit1 || key == LogicalKeyboardKey.numpad1) {
       _advance(branch: false);
-    } else if (key == LogicalKeyboardKey.digit2 || key == LogicalKeyboardKey.numpad2) {
+    } else if (key == LogicalKeyboardKey.digit2 ||
+        key == LogicalKeyboardKey.numpad2) {
       _advance(branch: true);
     } else if (key == LogicalKeyboardKey.keyE) {
       _advance(inspect: true);
@@ -128,7 +193,7 @@ class _MemorySceneState extends State<MemoryScene> with SingleTickerProviderStat
   Widget build(BuildContext context) => PopScope(
     canPop: false,
     onPopInvokedWithResult: (popped, _) {
-      if (!popped && mounted) setState(() => _leaving = !_leaving);
+      if (!popped && mounted) _showExit(!_leaving);
     },
     child: Focus(
       focusNode: _focus,
@@ -149,7 +214,8 @@ class _MemorySceneState extends State<MemoryScene> with SingleTickerProviderStat
                 onInspect: () => _advance(inspect: true),
                 onNext: () => _advance(),
                 onChoose: (other) => _advance(branch: other),
-                onClose: () => setState(() => _leaving = true),
+                onClose: () => _showExit(true),
+                voiceControl: _voiceControl(),
                 last: _last,
                 finishing: widget.finishing,
               ),
@@ -169,7 +235,10 @@ class _MemorySceneState extends State<MemoryScene> with SingleTickerProviderStat
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('现在离开，本关不会通关。', style: TextStyle(color: Colors.white, fontSize: 17)),
+              const Text(
+                '现在离开，本关不会通关。',
+                style: TextStyle(color: Colors.white, fontSize: 17),
+              ),
               const SizedBox(height: 14),
               Wrap(
                 alignment: WrapAlignment.center,
@@ -177,10 +246,13 @@ class _MemorySceneState extends State<MemoryScene> with SingleTickerProviderStat
                 children: [
                   TextButton(
                     onPressed: widget.onExit,
-                    child: const Text('离开本关', style: TextStyle(color: Colors.white)),
+                    child: const Text(
+                      '离开本关',
+                      style: TextStyle(color: Colors.white),
+                    ),
                   ),
                   FilledButton(
-                    onPressed: () => setState(() => _leaving = false),
+                    onPressed: () => _showExit(false),
                     child: const Text('留下来'),
                   ),
                 ],

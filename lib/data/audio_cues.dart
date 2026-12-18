@@ -66,6 +66,16 @@ enum AudioCue {
   /// 首次加载慢或音频不支持时，仅在当前拍响一声低音，不延迟补播独白。
   static Uint8List _quietNote() => SynthWav.postcardNote(220);
 
+  // 老录音留在资源库。手机和浏览器都只预热本轮会播放的声音。
+  static final gameplay = values
+      .where(
+        (cue) => switch (cue) {
+          march || gum || mamba || kill => false,
+          _ => true,
+        },
+      )
+      .toList(growable: false);
+
   static AudioCue voiceOf(PlayerRole role) => switch (role) {
     PlayerRole.girlfriend => girlfriendVoice,
     PlayerRole.boyfriend => boyfriendVoice,

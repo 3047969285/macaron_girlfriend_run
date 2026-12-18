@@ -138,7 +138,7 @@ Future<void> _intro(WidgetTester t) async {
   expect(find.byType(MemoryScene), findsNothing);
   await _reach(t, .73);
   final next = await readMemories(t, other: true);
-  expect(next.first, contains('歌单'));
+  expect(next.first, allOf(contains('聊天'), contains('半小时'), contains('一直在听')));
   final path = MemoryChoice.at(0, 0)!.second;
   expect(next, [
     SideStory.onRoad(0, 0).single.text,
@@ -265,8 +265,9 @@ Future<void> _shutter(WidgetTester t, bool other) async {
   expect(find.text('按下快门'), findsOneWidget);
   expect(_save.starsOf(65), 0);
   final end = await readMemories(t);
-  expect(end[1], contains('歪了一点，没重拍'));
-  expect(end.last, contains('笑得一模一样'));
+  expect(end[1], contains('我们都没看镜头'));
+  expect(end[end.length - 2], contains('笑得一模一样'));
+  expect(end.last, allOf(contains('小蓝打来电话'), contains('晚点下')));
   await _awards(t);
   expect(_save.starsOf(65), 2);
   expect(find.byType(LoopyFinish), findsOneWidget);

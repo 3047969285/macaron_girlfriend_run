@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:macaron_girlfriend_run/game/entities/bridge_grip.dart';
@@ -159,7 +158,7 @@ class BoyfriendArt {
     if (player.superMode) {
       TreatArt.draw(
         canvas,
-        Treat.cape,
+        Treat.scarf,
         Offset(-14, rect.top * .65),
         42,
         height: 52,
@@ -189,32 +188,16 @@ class BoyfriendArt {
       final side = player.plantFacingRight == player.facingRight ? 1 : -1;
       TreatArt.draw(
         canvas,
-        Treat.seed,
+        Treat.bookmark,
         Offset(side * 23.0, -h * .68),
         26,
         height: 30,
       );
     }
     if (player.holdingCandyGun) {
-      TreatArt.draw(canvas, Treat.wand, Offset(21, -h * .55), 32, height: 28);
+      TreatArt.draw(canvas, Treat.camera, Offset(21, -h * .55), 32, height: 21);
     }
-    if (player.gumBubble) {
-      final center = Offset(0, -h * .5);
-      final radius = math.max(36.0, h * .54);
-      canvas.drawCircle(
-        center,
-        radius,
-        Paint()..color = const Color(0x38ff91c0),
-      );
-      canvas.drawCircle(
-        center,
-        radius,
-        Paint()
-          ..color = const Color(0xc9fff4f7)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
-      );
-    }
+    if (player.gumBubble) TreatArt.shelter(canvas, h);
   }
 
   void _streaks(Canvas canvas, Rect rect) {

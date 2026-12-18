@@ -8,12 +8,13 @@ import 'package:macaron_girlfriend_run/ui/run_story.dart';
 import 'package:macaron_girlfriend_run/ui/story_chapter.dart';
 
 const _motifs = {
-  PlayerRole.boyfriend: '信纸',
-  PlayerRole.girlfriend: '花瓣',
-  PlayerRole.lumei: '糖星',
+  PlayerRole.boyfriend: ('两杯奶茶', '信'),
+  PlayerRole.girlfriend: ('店员', '花瓣'),
+  PlayerRole.lumei: ('百分之十', '手机'),
 };
 
 void main() {
+  test('原照和录音决定揭面时如何认出对方，一周后再遇改约有不同回应', _callbacks);
   test('从每一首歌的第一张卡到最后的回信都沿用本局两人的经历', _chapters);
   test('每关调查信物都会想起本局角色自己的经历，六首歌里有各自的告白', _memories);
   test('所有选择的即时回答和下关的回忆都对应当时的角色和方向', _decisions);
@@ -41,9 +42,9 @@ void _memories() {
         }
       }
     }
-    expect(memories.first, contains(_motifs[role]!));
+    expect(memories.first, contains(_motifs[role]!.$1));
     expect(memories.join(), contains('恋语花散'));
-    expect(memories.last, contains(_motifs[role]!.substring(0, 1)));
+    expect(memories.last, contains(_motifs[role]!.$2));
   }
   expect(seen, hasLength(SongProfile.storyLevels * PlayerRole.values.length));
 }
@@ -169,4 +170,23 @@ void _chapters() {
   }
   // 取照片的前两幕相同。从主角的第三页起，三段感情各有下文。
   expect(written, hasLength(66));
+}
+
+void _callbacks() {
+  final after = <String>{};
+  for (final role in PlayerRole.values) {
+    for (final song in [true, false]) {
+      final first = RunStory(0, song ? 6 : 5, role: role, firstChoice: song);
+      final reveal = _read(
+        first,
+      ).singleWhere((c) => c.portrait?.pose == PartnerPose.unveil);
+      expect(reveal.text, matches(song ? RegExp('哼|歌|拍子') : RegExp('照片|手机')));
+    }
+    final last = RunStory(5, 10, role: role, recognized: true);
+    _read(last);
+    final c = last.take(won: true, caught: false)!.cards.last;
+    expect(c.speaker, '一周后');
+    expect(c.text.runes.length, lessThanOrEqualTo(55));
+    expect(after.add(c.text), isTrue);
+  }
 }

@@ -862,7 +862,7 @@ class TerrainRenderer extends PositionComponent {
     const tile = GameConstants.tileSize;
     // 路标在分岔前给动作提示，在分岔后把视线引回同一个检查点。
     for (final (column, height, title, hint) in [
-      (12, 190, '长椅上的信', '前三颗糖，跳着吃是高音'),
+      (12, 190, '长椅上的信', '跳起来接相片，音会更高'),
       (42, 225, '雨中逛街', '上台绕过 · 下方蹲行'),
       (56, 173, '两路相接', '向右回到路面'),
       (81, 184, '舞池灯下', '可走地面，也可踩移动台'),

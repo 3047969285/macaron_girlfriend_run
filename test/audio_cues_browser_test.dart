@@ -22,31 +22,7 @@ void main() {
 }
 
 void _startup() {
-  test('真实音频图：原片卡住时，道具和主题仍在首批采样点发声', () async {
-    final context = graph();
-    final assets = Completer<ByteData>();
-    final cues = createOfflineCueBank(
-      context,
-      loadAsset: (_) => assets.future,
-      assetDeadline: const Duration(milliseconds: 100),
-    )..setVolumes(0.7, 0.6);
-
-    final warming = cues.warm();
-    for (final cue in [
-      AudioCue.power,
-      AudioCue.vehicle,
-      AudioCue.gum,
-      AudioCue.mamba,
-    ]) {
-      expect(cues.play(cue), isTrue, reason: cue.name);
-    }
-    expect(assets.isCompleted, isFalse);
-    final rendered = await context.startRendering().toDart;
-    final samples = rendered.getChannelData(0).toDart;
-    expect(samples.take(133).any((x) => x.abs() > 0.025), isTrue);
-    // 网络永远不完成也不把 warm 留在 pending。
-    await warming.timeout(const Duration(seconds: 2));
-  });
+  test('真实音频图：独白缓冲时仍有跑跳和道具声，已停用的片段不下载、不发声', _duringVoiceLoad);
 
   test('新增的短音和三音回声能在浏览器渲染出非静音采样', () async {
     for (final cue in [
@@ -75,6 +51,46 @@ void _startup() {
   });
 }
 
+Future<void> _duringVoiceLoad() async {
+  final context = graph();
+  final assets = Completer<ByteData>();
+  final requests = <String>[];
+  final cues = createOfflineCueBank(
+    context,
+    loadAsset: (name) {
+      requests.add(name);
+      return assets.future;
+    },
+    assetDeadline: const Duration(milliseconds: 100),
+  )..setVolumes(0.7, 0.6);
+
+  final warming = cues.warm();
+  for (final cue in [
+    AudioCue.power,
+    AudioCue.vehicle,
+    AudioCue.coin,
+    AudioCue.jump,
+  ]) {
+    expect(cues.play(cue), isTrue, reason: cue.name);
+  }
+  for (final cue in [
+    AudioCue.gum,
+    AudioCue.mamba,
+    AudioCue.march,
+    AudioCue.kill,
+  ]) {
+    expect(cues.play(cue), isFalse, reason: cue.name);
+  }
+  expect(requests, isNotEmpty);
+  expect(requests.where((path) => path.contains('meme_')), isEmpty);
+  expect(assets.isCompleted, isFalse);
+  final rendered = await context.startRendering().toDart;
+  final samples = rendered.getChannelData(0).toDart;
+  expect(samples.take(133).any((x) => x.abs() > 0.025), isTrue);
+  // 网络永远不完成也不把 warm 留在 pending。
+  await warming.timeout(const Duration(seconds: 2));
+}
+
 void _decoding() {
   test('真实解码：载入原片后保留指定起播时刻', () async {
     final context = graph();
@@ -84,6 +100,8 @@ void _decoding() {
     ]);
     final cues = createOfflineCueBank(
       context,
+      // 单独载入已归档的剪辑，验证有起播偏移的文件仍能正确解码。
+      cues: const [AudioCue.kill],
       loadAsset: (name) async {
         if (name.endsWith('/meme_gum.mp4')) return ByteData.sublistView(clip);
         throw StateError('asset unavailable');

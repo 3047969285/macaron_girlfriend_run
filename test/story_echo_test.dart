@@ -30,7 +30,7 @@ void main() {
       SongProfile.songs.length - 1,
       GameConstants.levelsPerWorld - 1,
     );
-    expect(first, allOf(contains('恋爱一周年'), contains('歌里等你')));
+    expect(first, allOf(contains('恋爱一周年'), contains('六首歌我都找齐了')));
     expect(last, contains('合照'));
   });
 

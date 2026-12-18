@@ -852,7 +852,7 @@ class HowToPlayPage extends StatelessWidget {
     icon: Icons.favorite_outline,
     title: '爱的力量 · ${role.moveName}',
     body:
-        '移动中连吃三颗糖，每颗相隔不到五秒，或连续跑七秒。落地后保持方向，松开跳和蹲，就会自动起舞。冲刺、下楼或有路线提示时贴地展翼，仍能跳。\n'
+        '跑动中连收三件纪念物，每次相隔不到五秒，或连续跑七秒。落地后保持方向，松开跳和蹲，就会自动起舞。冲刺、下楼或有路线提示时贴地展翼，仍能跳。\n'
         '${role.flightHint}。左右控制方向，按下提前落地。收翼落地，等「散」字亮起，屏幕里的怪物和首领就会一起消失。从展翼开始，冷却二十秒。\n'
         '${role.routeHint}每组收齐三件信物，另加 ${3 * GameConstants.coinScore} 分。',
   );
@@ -866,7 +866,7 @@ class HowToPlayPage extends StatelessWidget {
           icon: Icons.flag_outlined,
           title: '本关目标',
           body:
-              '限时内跑到旗杆通关。第 11 关先击败首领再碰旗。错过时，点上方「返回首领」或按 R。\n每关前三颗糖，跳着吃，音会更高。纸鸟记住《素颜》的三个音，在《Lost》里回给你。',
+              '限时内跑到旗杆通关。第 11 关先击败首领再碰旗。错过时，点上方「返回首领」或按 R。\n每关前三件纪念物，跳着接，音会更高。纸鸟记住《素颜》的三个音，在《Lost》里回给你。',
         ),
         SizedBox(height: 10),
         _TipCard(
@@ -899,9 +899,9 @@ class HowToPlayPage extends StatelessWidget {
           icon: Icons.help_outline,
           title: '机关与商店',
           body:
-              '顶「?」砖：糖 / 超级跳 / 积分糖特效。\n'
-              '天空三色台：蓝虚线从下面跳得穿、黄台站久会塌、紫台会带着人左右走。\n'
-              '关卡糖果进钱包，首页「糖果商店」可换外观。',
+              '从下方顶开包裹。咖啡恢复体力，耳机让你跳得更高，踩跑鞋可以弹起。\n'
+              '蓝色虚线台能从下方跳穿，黄台站久会塌，紫台能带你移动。\n'
+              '相机可以连拍，车票能加速，围巾自动护航。用黄伞挡伤害，乘纸飞机时上下控制。每章的纪念物能换成糖果，攒起来换外观。',
         ),
         SizedBox(height: 10),
         _TipCard(
@@ -1014,7 +1014,7 @@ class AboutPage extends StatelessWidget {
         Text(GameTitle.chinese, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
         Text('${GameTitle.english}   /   遗失的六首歌'),
         SizedBox(height: 12),
-        Text('六颗马卡龙，一张空了一半的合照。跟着纸鸟，再走一遍我们相遇的路。'),
+        Text('说好了六点半一起取合照。七点零五分，照片上只有我，身边还留着半截黄伞。'),
         SizedBox(height: 18),
         Text('隐私与存档', style: TextStyle(fontWeight: FontWeight.w700)),
         Text('游戏进度保存在当前设备。网页版需要联网下载资源，缓存后可离线游玩。同步歌词需要网络。'),

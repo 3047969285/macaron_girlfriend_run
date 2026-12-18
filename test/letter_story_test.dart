@@ -44,16 +44,16 @@ void main() {
     expect(LetterStory.forStage(0, 999), isNull);
   });
 
-  test('雨街的信指向清水湾，最后一关让纸鸟补上合照', () {
+  test('六点半的约定，从单人照到两个人都没看镜头的合照', () {
     final first = LetterStory.forStage(0, 0)!;
     final bay = LetterStory.forStage(0, 1)!;
     final last = LetterStory.forStage(5, 10)!;
-    expect(first.opening, contains('六颗马卡龙'));
-    expect(first.discovery, contains('纸鸟'));
+    expect(first.opening, contains('六点半'));
+    expect(first.discovery, contains('单人照'));
     expect(first.ending, contains(LevelNames.of(0, 1)));
     expect(bay.opening, contains('倒影'));
     expect(bay.discovery, contains('背面'));
-    expect(last.discovery, contains('六颗马卡龙'));
-    expect(last.ending, allOf(contains('纸鸟'), contains('合照')));
+    expect(last.discovery, contains('我听着'));
+    expect(last.ending, allOf(contains('没看镜头'), contains('合照')));
   });
 }

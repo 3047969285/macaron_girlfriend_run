@@ -84,7 +84,7 @@ class WorldArt {
   static final _full = _recordBox(false);
   static final _empty = _recordBox(true);
   static void bonusBox(Canvas canvas, bool used, double lift) {
-    if (!used && TreatArt.draw(canvas, Treat.gift, Offset(24, 24 - lift), 48)) {
+    if (!used && TreatArt.draw(canvas, Treat.parcel, Offset(24, 24 - lift), 48)) {
       return;
     }
     canvas.save();

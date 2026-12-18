@@ -1,4 +1,4 @@
-/// 《5点20AM》歌曲深处：使用原地形，在晓报机房侧台借旧弹垫找高处的糖。
+/// 《5点20AM》歌曲深处：使用原地形，在晓报机房侧台借旧弹垫找高处的腕表。
 abstract final class DawnDepthCourse {
   static const world = 4;
   static const side = (row: 11, left: 55, spring: 59, upperRow: 4);
@@ -14,7 +14,7 @@ abstract final class DawnDepthCourse {
       return '跳过中间空口，再往下走';
     }
     if (row > 9.7 && row <= 11.15) {
-      if (column >= 55 && column <= 62) return '踩弹垫，往右拿糖';
+      if (column >= 55 && column <= 62) return '踩跑鞋，往右拿腕表';
       if (column >= 36 && column <= 51) return '向左下楼，或跳去右边小台';
     }
     return null;

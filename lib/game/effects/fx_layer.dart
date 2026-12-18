@@ -371,7 +371,7 @@ class FxLayer extends PositionComponent {
     );
   }
 
-  /// 超人模式的眼睛射线：从眼睛到目标的两道红光。
+  /// 围巾护航时，从肩头到目标的两道暖光。
   void eyeBeam(Vector2 from, Vector2 to) {
     _addBounded(
       _beams,
@@ -382,7 +382,7 @@ class FxLayer extends PositionComponent {
       count: 8,
       speed: 160,
       spread: math.pi * 2,
-      colors: [const Color(0xFFFF5A5A), MacaronColors.lemon, Colors.white],
+      colors: [const Color(0xFFFFBD83), MacaronColors.lemon, Colors.white],
       sizeMin: 2,
       sizeMax: 5,
       life: 0.3,
@@ -557,7 +557,7 @@ class FxLayer extends PositionComponent {
         a,
         c,
         _beamGlowPaint
-          ..color = const Color(0xFFFF4040).withValues(alpha: alpha * 0.55),
+          ..color = const Color(0xFFFFC487).withValues(alpha: alpha * 0.55),
       );
       canvas.drawLine(
         a,

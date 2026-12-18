@@ -75,6 +75,7 @@ flutter:
     - assets/audio/longing_girlfriend.wav
     - assets/audio/longing_boyfriend.wav
     - assets/audio/longing_lumei.wav
+    - assets/audio/suyan/
     - assets/worlds/treats.webp
     - assets/worlds/song-guardians.webp
     - assets/worlds/neighbors-0.webp

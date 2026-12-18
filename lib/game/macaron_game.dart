@@ -219,7 +219,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   final List<VehiclePickup> vehiclePickups = [];
   final List<BonusPickup> bonusPickups = [];
 
-  /// 关掉后不放超人/飞机/口香糖道具（路线机器人测试需要固定的基础物理）。
+  /// 关掉后不放围巾/纸飞机/黄伞道具（路线机器人测试需要固定的基础物理）。
   @visibleForTesting
   static bool spawnBonusPickups = true;
   final List<LifeHeart> hearts = [];
@@ -878,13 +878,11 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     _notifyHud();
   }
 
-  /// 超人 / 飞机 / 口香糖三种道具不在关卡字符里：按关卡长度的固定比例，
+  /// 围巾、纸飞机和黄伞三种道具不在关卡字符里：按关卡长度的固定比例，
   /// 在附近第一块有地面且上方留空的列上方两格放置，避开敌人出生点。
   void _placeBonusPickups(double tile) {
     if (spawnBonusPickups &&
         level.levelIndex == GameConstants.depthLevelIndex) {
-      // 歌曲深处：口香糖护盾放在第 2 层，超人放在第 5 层（下面的怪交给眼睛射线），
-      // 中间第 4 层放一架飞机，可以飞着换层。
       final layers = LevelCatalog.depthLayers(worldIndex);
       final plan = <(BonusKind, int)>[
         (BonusKind.gum, 1),
@@ -1545,7 +1543,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
             GameConstants.maxPlayerShots) {
       return;
     }
-    _gunCooldown = 0.16; // AK-47 连发
+    _gunCooldown = 0.16; // 连拍间隔
     _spawnPlayerShot(Vector2(player.facingRight ? 1 : -1, 0), isPea: false);
     AudioService.instance.shoot();
   }
@@ -1943,7 +1941,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     }
     final two = (totalCoins * 0.58).ceil();
     final three = (totalCoins * 0.88).ceil();
-    return '★ 通关　★★ 糖果≥$two　★★★ 糖果≥$three 且剩≥45秒';
+    return '★ 通关　★★ 收集≥$two　★★★ 收集≥$three 且剩≥45秒';
   }
 
   bool get _phoneViewport => size.y <= 520 && size.x > size.y;
@@ -2006,7 +2004,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         (player.y - QuietDepthGarden.shelfRow * tile).abs() < 7 &&
         col >= QuietDepthGarden.first - 2 && col <= QuietDepthGarden.alcoveEnd) {
       return col >= QuietDepthGarden.eavesEnd
-          ? '拿到心后，蹲着向左走'
+          ? '拿到咖啡，蹲着向左走'
           : '可以蹲进花门，也能向左下层';
     }
     if (worldIndex == DawnDepthCourse.world &&
@@ -2029,6 +2027,21 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         levelIndex == GameConstants.depthLevelIndex) {
       return WhiteDepthCourse.cue(col, player.position.y / tile);
     }
+    return _arenaAndDepthCue(col, tile) ??
+        _mirrorAndEchoCue(col, dir, tile) ??
+        _obstacleCue(col, dir, tile) ??
+        _trailEntranceCue(col, dir, tile) ??
+        _gardenCue(col, tile) ??
+        _crossingCue(col, tile) ??
+        _movingPlatformCue(col, tile) ??
+        _lightAndTideCue(col, dir, tile) ??
+        _hiddenPathCue(col, dir, tile) ??
+        _nightSkyCue(col, dir, tile) ??
+        _streetCue(col, dir, tile) ??
+        _terrainCue(col, dir, tile);
+  }
+
+  String? _arenaAndDepthCue(int col, double tile) {
     if (boss case final rival?
         when worldIndex == 3 && levelIndex == 10 &&
             !rival.dead && (rival.x - player.x).abs() < 12 * tile) {
@@ -2071,6 +2084,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.position.y < (level.height - 4) * tile) {
       return '回头看灯下的小路';
     }
+    return null;
+  }
+
+  String? _mirrorAndEchoCue(int col, int dir, double tile) {
     if (_lostMaze case final maze?
         when dir > 0 &&
             col >= LostMazeStairs.shoe.left - 4 &&
@@ -2113,6 +2130,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     if (_mirrorBalance != null && dir > 0 && col >= 13 && col < 33) {
       return '踩桥两边会一起动，也能走水边';
     }
+    return null;
+  }
+
+  String? _obstacleCue(int col, int dir, double tile) {
     if (_stormCrates.isNotEmpty && dir > 0) {
       for (final crate in _stormCrates) {
         if ((crate.x - player.x).abs() > 7 * tile ||
@@ -2135,16 +2156,20 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       return '跳过镜框点亮上泡，跑过去点亮下泡';
     }
     if (_briars.isNotEmpty && dir > 0) {
-      if (col >= 114 && col < 119) return '上台取发射器，或走石桥';
+      if (col >= 114 && col < 119) return '上台拿相机，或走石桥';
       if (gunTimer > 0 && col >= 122 && col <= 143) {
         final feet = player.position.y;
         for (final gate in _briars) {
           if (!gate.clipped && (feet - gate.position.y).abs() <= 3) {
-            return '瞄准亮花，按射击开路';
+            return '瞄准亮花，按快门开路';
           }
         }
       }
     }
+    return null;
+  }
+
+  String? _trailEntranceCue(int col, int dir, double tile) {
     if (worldIndex == 1 && levelIndex == 1 && dir > 0) {
       final ledge = WhiteManeCave.ledge;
       final height = (level.height - 2 - ledge.rise) * tile;
@@ -2158,7 +2183,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         levelIndex == 2 &&
         col >= WhiteReinPasture.spring.col - 5 &&
         col < WhiteReinPasture.spring.col) {
-      return '踩弹簧能向前，也能回头';
+      return '踩跑鞋弹起，向前或回头';
     }
     if (worldIndex == 1 &&
         levelIndex == 3 &&
@@ -2168,6 +2193,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           ? '踩马背，接着跳过断桥'
           : '沿下面的石滩走';
     }
+    return null;
+  }
+
+  String? _gardenCue(int col, double tile) {
     if (worldIndex == 3 && levelIndex == 0) {
       if (col >=
               LevelCatalog.quietFlowerStart - SongWorldTheme.rewardInterval &&
@@ -2195,6 +2224,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         return '低头穿过叶下';
       }
     }
+    return null;
+  }
+
+  String? _crossingCue(int col, double tile) {
     if (worldIndex == 5 &&
         levelIndex == 1 &&
         col >= LostTurn.liftStart &&
@@ -2232,6 +2265,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           ? '它要冲了，跳起来'
           : '走地面，也可上台踩弹垫';
     }
+    return null;
+  }
+
+  String? _movingPlatformCue(int col, double tile) {
     if (_crownLedge != null && col >= 51 && col < 80) {
       return col >= DawnCrownCourse.ledge.right &&
               player.y < (level.height - 4) * tile
@@ -2246,7 +2283,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           : '走下层，或上台去雪铃';
     }
     if (_sandRoof case final roof? when col >= 49 && col < 73) {
-      if (!roof.solid && player.y < (level.height - 5) * tile) return '取心后向右跳出';
+      if (!roof.solid && player.y < (level.height - 5) * tile) return '拿咖啡后向右跳出';
       return player.y <= roof.y + 3 ? '下砸进沙堡，或从顶上走' : '走沙滩，或跳上沙堡';
     }
     if (_seaSlide case final slide? when col >= 50 && col < 73) {
@@ -2270,6 +2307,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       }
       return '跳上银台，或沿地面走';
     }
+    return null;
+  }
+
+  String? _lightAndTideCue(int col, int dir, double tile) {
     if (_sunMirrors case final mirrors?
         when dir > 0 && mirrors.litCount < DawnSunCourse.mirrors.length) {
       for (final (i, (x, _)) in DawnSunCourse.mirrors.indexed) {
@@ -2294,6 +2335,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.position.y <= (level.height - 4) * tile + 5) {
       return col < SuyanSlope.cartColumn ? '走到车后向右推' : '跳上车，顺坡去看风车';
     }
+    return null;
+  }
+
+  String? _hiddenPathCue(int col, int dir, double tile) {
     if (worldIndex == 3 &&
         levelIndex == 4 &&
         dir > 0 &&
@@ -2305,7 +2350,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     if (_quietVault case final vault?
         when col >= QuietStarVault.lip.left && col <= 101 &&
             player.y <= vault.y + 15) {
-      return vault.complete ? '两半合好，前面有爱心' :
+      return vault.complete ? '两半合好，前面有咖啡' :
           vault.firstCaught ? '落下时穿过后半' : '一跳穿过两半爱心';
     }
     if (_whisperBells case final bells?
@@ -2328,6 +2373,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
             : '落稳后，蹲下向左进屋';
       }
     }
+    return null;
+  }
+
+  String? _nightSkyCue(int col, int dir, double tile) {
     if (_wayfinder case final lamp?
         when col >= LostWayfinder.booth.left - 1 &&
             col <= LostWayfinder.steps.last.$1 + 5 && player.y <= lamp.y + 9) {
@@ -2364,6 +2413,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.position.y < (level.height - 3) * tile) {
       return '在月影上落脚，接亮下一块';
     }
+    return null;
+  }
+
+  String? _streetCue(int col, int dir, double tile) {
     if (worldIndex == 0 &&
         levelIndex == 4 &&
         col > SuyanDew.membrane.left &&
@@ -2377,7 +2430,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       return '等晨钟移开再走，也能走下方';
     }
     if (_photoPads.isNotEmpty && dir > 0 && col >= 12 && col <= 34) {
-      return '跳到粉色垫上再弹起，也能走下面';
+      return '踏上跑鞋弹起，也能走下面';
     }
     if (_flowerWatcher != null && col >= SuyanFlowerField.shadows.first.$1 - 2 && col < SuyanFlowerField.watcher) {
       if (_inFlowerShadow) return '花影里，先别起身';
@@ -2403,6 +2456,10 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.position.y < (level.height - 3) * tile) {
       return '跑向白纱，按住跳';
     }
+    return null;
+  }
+
+  String? _terrainCue(int col, int dir, double tile) {
     final row = (player.position.y / tile).round();
     if (row < 0 || row >= level.height) return null;
     final alarm = _dawnAlarm;
@@ -2871,7 +2928,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           accelerating &&
           _vehicleCharge >= GameConstants.vehicleMinCharge) {
         _vehicleBoostTimer = 0.35 + _vehicleCharge * 0.35;
-        AudioService.instance.vehicle();
+        AudioService.instance.skillDash();
         fx.jumpDust(player.position.clone(), tint: MacaronColors.mint);
       }
       _vehicleCharge = 0;
@@ -2939,7 +2996,6 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.wantsLeft == player.wantsRight) {
       final dir = _autoRamDirection();
       if (dir != 0) {
-        // 理想汽车：没人操作时自动朝最近的怪冲撞。
         _vehicleBoostTimer = math.max(_vehicleBoostTimer, 0.2);
         player.velocity.x =
             dir *
@@ -3763,9 +3819,9 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   void attractCoinsForTest(double dt) => _attractCoins(dt);
 
   void _attractCoins(double dt) {
-    // 拿着 AK-47 时是“零元购”：吸力范围翻倍，路过的糖果全拿走。
-    final freeShopping = gunTimer > 0;
-    if ((!player.poweredUp && !freeShopping && _songMagnetTimer <= 0) ||
+    // 相机扩大取景范围，自动吸引更远的纪念物。
+    final wideAngle = gunTimer > 0;
+    if ((!player.poweredUp && !wideAngle && _songMagnetTimer <= 0) ||
         player.dead) {
       return;
     }
@@ -3784,7 +3840,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.position.x < (end + 2) * tile &&
         player.velocity.x.abs() <=
             GameConstants.playerMoveSpeedFor(level.difficulty);
-    final radius = freeShopping
+    final radius = wideAngle
         ? coinMagnetRadius * 2.4
         : quietWalk
         ? 5 * tile
@@ -3889,121 +3945,86 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   void _resolvePowers() {
     final box = _playerHitbox();
     for (final p in powers) {
-      if (p.collected) {
-        continue;
-      }
-      final r = Rect.fromCenter(
-        center: Offset(p.position.x, p.position.y),
-        width: p.size.x,
-        height: p.size.y,
-      );
-      if (box.overlaps(r)) {
-        p.collected = true;
-        p.removeFromParent();
-        player.grantPower();
-        powerTimer = GameConstants.playerPowerUpDurationFor(level.difficulty);
-        score += 300;
-        AudioService.instance.powerUp();
-        fx.powerUp(p.position.clone());
-      }
+      if (p.collected || !_touchesItem(box, p, 1)) continue;
+      p.collected = true;
+      player.grantPower();
+      powerTimer = GameConstants.playerPowerUpDurationFor(level.difficulty);
+      _collectItem(p, 300, '耳机 · 跳得更高', AudioCue.postcardSol);
     }
   }
 
   void _resolveFeaturePickups() {
     final box = _playerHitbox();
     for (final pickup in gunPickups) {
-      if (pickup.collected) {
-        continue;
-      }
-      final hitbox = Rect.fromCenter(
-        center: Offset(pickup.position.x, pickup.position.y),
-        width: pickup.size.x * 0.8,
-        height: pickup.size.y * 0.8,
-      );
-      if (box.overlaps(hitbox)) {
-        pickup.collected = true;
-        pickup.removeFromParent();
-        final gunDuration = level.levelIndex == GameConstants.levelsPerWorld - 1
-            ? GameConstants.playerBossGunDurationFor(level.difficulty)
-            : GameConstants.playerGunDurationFor(level.difficulty);
-        gunTimer = math.max(gunTimer, gunDuration);
-        score += 150;
-        AudioService.instance.powerUp();
-        fx.powerUp(pickup.position.clone());
-        fx.heroCallout(
-          'AK-47 · 零元购！',
-          player.position + Vector2(0, -player.hitHeight * 0.55),
-        );
-        _notifyHud();
-      }
+      if (pickup.collected || !_touchesItem(box, pickup, .8)) continue;
+      pickup.collected = true;
+      final duration = level.levelIndex == GameConstants.levelsPerWorld - 1
+          ? GameConstants.playerBossGunDurationFor(level.difficulty)
+          : GameConstants.playerGunDurationFor(level.difficulty);
+      gunTimer = math.max(gunTimer, duration);
+      _collectItem(pickup, 150, '相机 · 按住快门连拍', AudioCue.shutter);
     }
     for (final pickup in vehiclePickups) {
-      if (pickup.collected) {
-        continue;
-      }
-      final hitbox = Rect.fromCenter(
-        center: Offset(pickup.position.x, pickup.position.y),
-        width: pickup.size.x * 0.9,
-        height: pickup.size.y * 0.9,
+      if (pickup.collected || !_touchesItem(box, pickup, .9)) continue;
+      pickup.collected = true;
+      vehicleTimer = math.max(
+        vehicleTimer,
+        GameConstants.playerVehicleDurationFor(level.difficulty),
       );
-      if (box.overlaps(hitbox)) {
-        pickup.collected = true;
-        pickup.removeFromParent();
-        vehicleTimer = math.max(
-          vehicleTimer,
-          GameConstants.playerVehicleDurationFor(level.difficulty),
-        );
-        player.isDriving = true;
-        score += 200;
-        AudioService.instance.vehicle();
-        if (gumTimer <= 0) AudioService.instance.startTheme('march');
-        fx.powerUp(pickup.position.clone());
-        fx.heroCallout(
-          '理想，启动！',
-          player.position + Vector2(0, -player.hitHeight * 0.55),
-        );
-        _notifyHud();
-      }
+      player.isDriving = true;
+      _collectItem(pickup, 200, '末班车 · 加速', AudioCue.postcardSol);
     }
     for (final pickup in bonusPickups) {
-      if (pickup.collected) {
-        continue;
-      }
-      final hitbox = Rect.fromCenter(
-        center: Offset(pickup.position.x, pickup.position.y),
-        width: pickup.size.x * 0.9,
-        height: pickup.size.y * 0.9,
-      );
-      if (!box.overlaps(hitbox)) {
-        continue;
-      }
+      if (pickup.collected || !_touchesItem(box, pickup, .9)) continue;
       pickup.collected = true;
-      pickup.removeFromParent();
-      score += 200;
-      AudioService.instance.powerUp();
-      fx.powerUp(pickup.position.clone());
-      final at = player.position + Vector2(0, -player.hitHeight * 0.55);
-      switch (pickup.kind) {
-        case BonusKind.superman:
-          superTimer = superDuration;
-          fx.heroCallout('超人模式！', at);
-        case BonusKind.plane:
-          planeTimer = planeDuration;
-          player.onGround = false;
-          player.velocity.y = -220;
-          fx.heroCallout('起飞！摇杆控制方向', at);
-        case BonusKind.gum:
-          gumTimer = gumDuration;
-          AudioService.instance.startTheme('gum');
-          fx.heroCallout('我从山中来，带着兰花草', at);
-      }
-      _notifyHud();
+      _useKeepsake(pickup);
     }
   }
 
-  /// 道具计时、状态同步和音乐切换（理想进行曲 / 口香糖旋律 / 飞机收尾音）。
+  bool _touchesItem(Rect box, PositionComponent item, double scale) {
+    return box.overlaps(
+      Rect.fromCenter(
+        center: item.position.toOffset(),
+        width: item.size.x * scale,
+        height: item.size.y * scale,
+      ),
+    );
+  }
+
+  void _collectItem(
+    PositionComponent item,
+    int points,
+    String label,
+    AudioCue cue,
+  ) {
+    item.removeFromParent();
+    score += points;
+    AudioService.instance.collectNote(cue);
+    fx.powerUp(item.position.clone());
+    fx.heroCallout(
+      label,
+      player.position + Vector2(0, -player.hitHeight * .55),
+    );
+    _notifyHud();
+  }
+
+  void _useKeepsake(BonusPickup pickup) {
+    switch (pickup.kind) {
+      case BonusKind.superman:
+        superTimer = superDuration;
+        _collectItem(pickup, 200, '围巾 · 自动护航', AudioCue.postcardMi);
+      case BonusKind.plane:
+        planeTimer = planeDuration;
+        player.onGround = false;
+        player.velocity.y = -220;
+        _collectItem(pickup, 200, '纸飞机 · 上下控制', AudioCue.postcardLa);
+      case BonusKind.gum:
+        gumTimer = gumDuration;
+        _collectItem(pickup, 200, '黄伞 · 暂时无伤', AudioCue.postcardRe);
+    }
+  }
+
   void _updateBonusModes(double dt) {
-    final hadPlane = planeTimer > 0;
     superTimer = (superTimer - dt).clamp(0.0, superDuration);
     planeTimer = (planeTimer - dt).clamp(0.0, planeDuration);
     gumTimer = (gumTimer - dt).clamp(0.0, gumDuration);
@@ -4012,29 +4033,15 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       ..superMode = superTimer > 0
       ..flying = planeTimer > 0
       ..gumBubble = gumTimer > 0;
-    if (hadPlane && planeTimer <= 0) {
-      fx.heroCallout(
-        'Mamba out',
-        player.position + Vector2(-30, -player.hitHeight),
-      );
-      AudioService.instance.mambaOut();
-    }
-    final audio = AudioService.instance;
-    final want = gumTimer > 0 ? 'gum' : (vehicleTimer > 0 ? 'march' : null);
-    if (want != null) {
-      audio.startTheme(want);
-    } else if (audio.marchPlaying) {
-      audio.stopTheme();
-    }
     if (superTimer > 0 && _beamCooldown <= 0) {
-      _fireEyeBeam();
+      _fireScarfLight();
     }
   }
 
-  /// 超人模式：自动向面朝方向最近的怪（或 Boss）喷射眼睛射线。
-  void _fireEyeBeam() {
+  /// 围巾的暖光从肩头出发，自动追向前方最近的目标。
+  void _fireScarfLight() {
     final dir = player.facingRight ? 1.0 : -1.0;
-    final eye = player.position + Vector2(dir * 8, -player.hitHeight * 0.8);
+    final source = player.position + Vector2(dir * 8, -player.hitHeight * .69);
     SoftEnemy? target;
     var best = 420.0;
     for (final enemy in enemies) {
@@ -4068,12 +4075,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     AudioService.instance.shoot();
     if (target != null) {
       final victim = target;
-      fx.eyeBeam(eye, Vector2(victim.position.x, victim.position.y - 14));
+      fx.eyeBeam(source, Vector2(victim.position.x, victim.position.y - 14));
       _defeatEnemy(victim);
       fx.stompKill(victim.position.clone());
     } else if (currentBoss != null) {
       fx.eyeBeam(
-        eye,
+        source,
         Vector2(currentBoss.position.x, currentBoss.position.y - 40),
       );
       final wasEnraged = currentBoss.enraged;
@@ -4090,32 +4097,14 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   void _resolveGardenSeeds() {
     final box = _playerHitbox();
     for (final seed in peaSeeds) {
-      if (seed.collected) {
-        continue;
-      }
-      final hitbox = Rect.fromCenter(
-        center: Offset(seed.position.x, seed.position.y),
-        width: seed.size.x * 0.85,
-        height: seed.size.y * 0.85,
-      );
-      if (!box.overlaps(hitbox)) {
-        continue;
-      }
+      if (seed.collected || !_touchesItem(box, seed, .85)) continue;
       seed.collected = true;
-      seed.removeFromParent();
       _peaBuddyTimer = math.max(
         _peaBuddyTimer,
         GameConstants.gardenBuddyDurationFor(level.difficulty),
       );
       player.plantBuddyActive = true;
-      score += 250;
-      AudioService.instance.powerUp();
-      fx.powerUp(seed.position.clone());
-      fx.heroCallout(
-        '小芽，交给你了！',
-        player.position + Vector2(0, -player.hitHeight * 0.55),
-      );
-      _notifyHud();
+      _collectItem(seed, 250, '银杏书签 · 同伴支援', AudioCue.postcardMi);
       break;
     }
   }
@@ -4123,24 +4112,16 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   void _resolveHearts() {
     final box = _playerHitbox();
     for (final h in hearts) {
-      if (h.collected) {
-        continue;
-      }
-      final r = Rect.fromCenter(
-        center: Offset(h.position.x, h.position.y),
-        width: h.size.x,
-        height: h.size.y,
+      if (h.collected || !_touchesItem(box, h, 1)) continue;
+      h.collected = true;
+      final restore = lives < GameConstants.maxLives;
+      if (restore) lives++;
+      _collectItem(
+        h,
+        500,
+        restore ? '热咖啡 · 体力 +1' : '热咖啡 · 500 分',
+        AudioCue.postcardDo,
       );
-      if (box.overlaps(r)) {
-        h.collected = true;
-        h.removeFromParent();
-        if (lives < GameConstants.maxLives) {
-          lives++;
-        }
-        score += 500;
-        AudioService.instance.powerUp();
-        fx.powerUp(h.position.clone());
-      }
     }
   }
 
@@ -4325,7 +4306,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
         player.y <= (level.height - 6) * tile + 4) {
       return '从屋檐右边落下，回头踩';
     }
-    if (rival.canReceiveProjectile && weaponVisible) return '面向首领，按住射击';
+    if (rival.canReceiveProjectile && weaponVisible) return '面向首领，按住快门';
     if (rival.isSlamming) return '躲开重砸，落地后再踩';
     return '踩首领头顶，还差 ${rival.hp} 次';
   }
@@ -4619,9 +4600,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     score += baseScore + comboBonus;
     // 保留连击和分数。大招统一发声，避免同时响起多次击杀提示。
     if (blossom) return;
-    if (comboCount == 1) {
-      AudioService.instance.killSting();
-    } else if (comboCount == 2 || comboCount == 4) {
+    if (comboCount == 2 || comboCount == 4) {
       AudioService.instance.combo();
       fx.stars.burst(
         SparkEvent.combo,
@@ -4634,7 +4613,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     }
   }
 
-  /// 糖枪和花弹的判定向上多 10 像素，够到怪扔出的糖豆；打不着贴地糖波。
+  /// 闪光和花弹的判定向上多 10 像素，够到怪扔出的糖豆；打不着贴地糖波。
   bool _swatEnemyCandy(PlayerCandyShot shot) {
     final swat = Rect.fromLTRB(
       shot.hitbox.left,

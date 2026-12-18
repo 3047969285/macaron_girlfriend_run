@@ -24,7 +24,7 @@ void main() {
     final story = RunStory(0, 0, role: PlayerRole.lumei);
     final first = _cards(story);
     expect(first, hasLength(3));
-    expect(first.last.text, contains('糖星'));
+    expect(first.last.text, allOf(contains('手机亮了'), contains('百分之十')));
     final choice = _cards(story);
     expect(choice, hasLength(2));
     expect(choice.last.choice, isNotNull);

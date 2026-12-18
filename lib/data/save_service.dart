@@ -383,7 +383,9 @@ class SaveService {
     }
   }
 
-  String _readKey(PlayerRole role) => _progress('story.read.v1.${role.name}');
+  // 新剧情单独记已读，保留上个版本的阅读记录和已做选择。
+  String _readKey(PlayerRole role, {int version = 2}) =>
+      _progress('story.read.v$version.${role.name}');
 
   // 每关一位，只记最近读完的那条路线。旧档、坏档都当作第一次见到。
   String _readPaths(PlayerRole role) {
@@ -500,6 +502,7 @@ class SaveService {
       await _prefs?.remove(_choices(role));
       await _prefs?.remove(_face(role));
       await _prefs?.remove(_readKey(role));
+      await _prefs?.remove(_readKey(role, version: 1));
     }
     await _prefs?.remove(_keySnapshots);
     for (var w = 0; w < GameConstants.worldCount; w++) {

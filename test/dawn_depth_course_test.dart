@@ -13,11 +13,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/phone_run.dart';
 
+const tile = GameConstants.tileSize;
+const world = DawnDepthCourse.world;
+const depth = GameConstants.depthLevelIndex;
+const unlocked = (world + 1) * GameConstants.levelsPerWorld;
 void main() {
-  const tile = GameConstants.tileSize;
-  const world = DawnDepthCourse.world;
-  const depth = GameConstants.depthLevelIndex;
-  const unlocked = (world + 1) * GameConstants.levelsPerWorld;
   setUp(() async {
     SharedPreferences.setMockInitialValues({
       'wallet_coins': 124,
@@ -69,67 +69,81 @@ void main() {
     }
   });
 
+  _shelfCases();
+  _descentCases();
+}
+
+void _shelfCases() {
   for (final (kind, tier, column) in [
     (BonusKind.gum, 2, 21.5),
     (BonusKind.plane, 3, 56.5),
     (BonusKind.superman, 5, 19.5),
   ]) {
     testWidgets('晓报机房 $kind 可主动去拿并落回原台', (tester) async {
-      final run = await PhoneRun.start(tester, world, depth, 60);
-      final game = run.game;
-      final hero = game.player;
-      final oldLives = game.lives;
-      final pickup = game.bonusPickups.singleWhere((p) => p.kind == kind);
-      await _reachFirstShelf(run);
-      await _descend(run, stopAtLayer: tier);
-      final shelfY =
-          (LevelCatalog.depthFirstRow + tier * LevelCatalog.depthRowGap) * tile;
-      expect(hero.y, closeTo(shelfY, 4));
-      expect(pickup.collected, isFalse);
-      if (kind == BonusKind.gum) {
-        await run.advance(30.7, left: true, walk: true, tolerance: .7);
-        await run.advance(
-          column,
-          left: true,
-          jump: true,
-          settle: .32,
-          tolerance: .8,
-        );
-        await run.coast(.38, jump: !pickup.collected);
-      } else {
-        await run.advance(
-          column,
-          left: kind == BonusKind.superman,
-          walk: true,
-          settle: .13,
-          tolerance: .75,
-        );
-        expect(pickup.collected, isFalse);
-        await run.coast(.34, jump: true);
-      }
-      expect(
-        pickup.collected,
-        isTrue,
-        reason: '英雄 ${hero.position}, 道具 ${pickup.position}',
-      );
-      await run.coast(
-        kind == BonusKind.plane ? MacaronGame.planeDuration + .9 : 1,
-      );
-      await run.steerUntil(
-        input: () => (0, false),
-        done: () => hero.onGround && (hero.y - shelfY).abs() < 4,
-        limit: 1.7,
-      );
-      expect(hero.y, closeTo(shelfY, 4));
-      expect(hero.onGround, isTrue);
-      expect(game.lives, greaterThanOrEqualTo(oldLives));
-      expect(game.bonusPickups.where((p) => p.collected).map((p) => p.kind), [
-        kind,
-      ]);
-      await run.release();
+      await _takeShelfItem(tester, kind, tier, column);
     });
   }
+}
 
+Future<void> _takeShelfItem(
+  WidgetTester tester,
+  BonusKind kind,
+  int tier,
+  double column,
+) async {
+  final run = await PhoneRun.start(tester, world, depth, 60);
+  final game = run.game;
+  final hero = game.player;
+  final oldLives = game.lives;
+  final pickup = game.bonusPickups.singleWhere((p) => p.kind == kind);
+  await _reachFirstShelf(run);
+  await _descend(run, stopAtLayer: tier);
+  final shelfY =
+      (LevelCatalog.depthFirstRow + tier * LevelCatalog.depthRowGap) * tile;
+  expect(hero.y, closeTo(shelfY, 4));
+  expect(pickup.collected, isFalse);
+  if (kind == BonusKind.gum) {
+    await run.advance(30.7, left: true, walk: true, tolerance: .7);
+    await run.advance(
+      column,
+      left: true,
+      jump: true,
+      settle: .32,
+      tolerance: .8,
+    );
+    await run.coast(.38, jump: !pickup.collected);
+  } else {
+    await run.advance(
+      column,
+      left: kind == BonusKind.superman,
+      walk: true,
+      settle: .13,
+      tolerance: .75,
+    );
+    expect(pickup.collected, isFalse);
+    await run.coast(.34, jump: true);
+  }
+  expect(
+    pickup.collected,
+    isTrue,
+    reason: '英雄 ${hero.position}, 道具 ${pickup.position}',
+  );
+  await run.coast(kind == BonusKind.plane ? MacaronGame.planeDuration + .9 : 1);
+  await run.steerUntil(
+    input: () => (0, false),
+    done: () => hero.onGround && (hero.y - shelfY).abs() < 4,
+    limit: 1.7,
+  );
+  expect(hero.y, closeTo(shelfY, 4));
+  expect(hero.onGround, isTrue);
+  expect(game.lives, greaterThanOrEqualTo(oldLives));
+  expect(game.bonusPickups.where((p) => p.collected).map((p) => p.kind), [
+    kind,
+  ]);
+  await run.release();
+}
+
+void _descentCases() {
   for (final (hz, width, withBonus) in [
     for (final hz in [30, 60, 90, 120]) (hz, const Size(844, 390), true),
     (60, const Size(667, 375), true),
@@ -141,7 +155,7 @@ void main() {
   ]) {
     for (final alternate in [false, true]) {
       testWidgets(
-        '晓报机房 ${alternate ? '找晨报糖' : '沿原路下楼'} $hz Hz $width ${withBonus ? '开道具' : '关道具'}',
+        '晓报机房 ${alternate ? '找腕表' : '沿原路下楼'} $hz Hz $width ${withBonus ? '开道具' : '关道具'}',
         (tester) async {
           MacaronGame.spawnBonusPickups = withBonus;
           addTearDown(() => MacaronGame.spawnBonusPickups = true);
@@ -153,84 +167,91 @@ void main() {
             viewport: width,
             expectBonus: withBonus,
           );
-          final game = run.game;
-          final hero = game.player;
-          final lives = game.lives;
-          expect(game.role, PlayerRole.lumei);
-          expect(game.bonusPickups, hasLength(withBonus ? 3 : 0));
-          expect((hero.x / tile).floor(), 11);
-          final pressCandy = game.coins.singleWhere(
-            (coin) =>
-                (coin.x / tile).floor() == DawnDepthCourse.delivery.column &&
-                (coin.y / tile).floor() == DawnDepthCourse.delivery.row,
-          );
-          final originalPad = game.springs.singleWhere(
-            (pad) => (pad.x / tile).floor() == DawnDepthCourse.side.spring,
-          );
-          final travelled = <int>{0, 1};
-          await _reachFirstShelf(run);
-
-          if (alternate) {
-            await run.advance(49.6);
-            await run.advance(56.7, jump: true, settle: .32, tolerance: .8);
-            expect(hero.y, closeTo(11 * tile, 5));
-            expect(game.routeCue, '踩弹垫，往右拿糖');
-            await run.steerUntil(
-              input: () => (hero.x < 59.4 * tile ? 60 : 0, true),
-              done: () => originalPad.visualHeightFactor < .92,
-              limit: 2,
-            );
-            expect(originalPad.visualHeightFactor, lessThan(.92));
-            expect(hero.velocity.y, lessThan(-650));
-            expect(pressCandy.collected, isFalse);
-            await run.steerUntil(
-              input: () => (hero.x < 61.5 * tile ? 60 : 0, false),
-              done: () => pressCandy.collected,
-              limit: 1.8,
-            );
-            expect(pressCandy.collected, isTrue);
-            expect(hero.y, lessThan(7.6 * tile));
-            await run.coast(.73);
-            expect(hero.y, closeTo(11 * tile, 5));
-            await run.advance(55.9, walk: true, left: true, tolerance: .78);
-            await run.advance(
-              49.5,
-              left: true,
-              jump: true,
-              settle: .27,
-              tolerance: .8,
-            );
-            expect(hero.y, closeTo(11 * tile, 5));
-          }
-
-          travelled.addAll(await _descend(run));
-
-          expect(
-            hero.reachedGoal,
-            isTrue,
-            reason: '落脚 x/y ${hero.position}, 经过 ${travelled.join(',')}',
-          );
-          expect(game.lives, greaterThanOrEqualTo(lives));
-          expect(travelled, containsAll(List<int>.generate(8, (i) => i)));
-          expect(pressCandy.collected, alternate);
-          expect(
-            game.bonusPickups
-                .where((pickup) => pickup.collected)
-                .map((p) => p.kind),
-            isEmpty,
-          );
-          await run.release();
-          final save = SaveService.instance;
-          expect(save.unlockedGlobalIndex, unlocked);
-          expect(save.starsOf(unlocked - 1), 2);
-          expect(save.starsOf(unlocked), 1);
-          expect(save.clearCount, 0);
-          expect(save.bossClears, 0);
-          expect(save.walletCoins, 124 + game.collected);
+          await _completeDescent(run, alternate, withBonus);
         },
       );
     }
   }
+}
+
+Future<void> _completeDescent(
+  PhoneRun run,
+  bool alternate,
+  bool withBonus,
+) async {
+  final game = run.game;
+  final hero = game.player;
+  final lives = game.lives;
+  expect(game.role, PlayerRole.lumei);
+  expect(game.bonusPickups, hasLength(withBonus ? 3 : 0));
+  expect((hero.x / tile).floor(), 11);
+  final watch = game.coins.singleWhere(
+    (coin) =>
+        (coin.x / tile).floor() == DawnDepthCourse.delivery.column &&
+        (coin.y / tile).floor() == DawnDepthCourse.delivery.row,
+  );
+  final originalPad = game.springs.singleWhere(
+    (pad) => (pad.x / tile).floor() == DawnDepthCourse.side.spring,
+  );
+  final travelled = <int>{0, 1};
+  await _reachFirstShelf(run);
+
+  if (alternate) await _collectWatch(run, originalPad, watch);
+  travelled.addAll(await _descend(run));
+
+  expect(
+    hero.reachedGoal,
+    isTrue,
+    reason: '落脚 x/y ${hero.position}, 经过 ${travelled.join(',')}',
+  );
+  expect(game.lives, greaterThanOrEqualTo(lives));
+  expect(travelled, containsAll(List<int>.generate(8, (i) => i)));
+  expect(watch.collected, alternate);
+  expect(
+    game.bonusPickups.where((pickup) => pickup.collected).map((p) => p.kind),
+    isEmpty,
+  );
+  await run.release();
+  final save = SaveService.instance;
+  expect(save.unlockedGlobalIndex, unlocked);
+  expect(save.starsOf(unlocked - 1), 2);
+  expect(save.starsOf(unlocked), 1);
+  expect(save.clearCount, 0);
+  expect(save.bossClears, 0);
+  expect(save.walletCoins, 124 + game.collected);
+}
+
+Future<void> _collectWatch(
+  PhoneRun run,
+  SpringPad originalPad,
+  MacaronCoin watch,
+) async {
+  final game = run.game;
+  final hero = game.player;
+  await run.advance(49.6);
+  await run.advance(56.7, jump: true, settle: .32, tolerance: .8);
+  expect(hero.y, closeTo(11 * tile, 5));
+  expect(game.routeCue, '踩跑鞋，往右拿腕表');
+  await run.steerUntil(
+    input: () => (hero.x < 59.4 * tile ? 60 : 0, true),
+    done: () => originalPad.visualHeightFactor < .92,
+    limit: 2,
+  );
+  expect(originalPad.visualHeightFactor, lessThan(.92));
+  expect(hero.velocity.y, lessThan(-650));
+  expect(watch.collected, isFalse);
+  await run.steerUntil(
+    input: () => (hero.x < 61.5 * tile ? 60 : 0, false),
+    done: () => watch.collected,
+    limit: 1.8,
+  );
+  expect(watch.collected, isTrue);
+  expect(hero.y, lessThan(7.6 * tile));
+  await run.coast(.73);
+  expect(hero.y, closeTo(11 * tile, 5));
+  await run.advance(55.9, walk: true, left: true, tolerance: .78);
+  await run.advance(49.5, left: true, jump: true, settle: .27, tolerance: .8);
+  expect(hero.y, closeTo(11 * tile, 5));
 }
 
 Future<void> _reachFirstShelf(PhoneRun run) async {

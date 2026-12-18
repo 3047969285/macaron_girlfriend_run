@@ -26,6 +26,7 @@ class MemoryStage extends StatelessWidget {
     required this.onNext,
     required this.onChoose,
     required this.onClose,
+    this.voiceControl,
     required this.last,
     required this.finishing,
   });
@@ -37,11 +38,12 @@ class MemoryStage extends StatelessWidget {
   final VoidCallback onInspect, onNext, onClose;
   final ValueChanged<bool> onChoose;
   final bool last, finishing;
+  final Widget? voiceControl;
   bool get _normal => card.choice == null && card.inspect == null;
 
   @override
   Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
-    maxScaleFactor: 1.22,
+    maxScaleFactor: 1.35,
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       excludeFromSemantics: true,
@@ -56,7 +58,8 @@ class MemoryStage extends StatelessWidget {
             child: LayoutBuilder(
               builder: (_, bounds) {
                 final short = bounds.maxHeight < 420;
-                final pad = bounds.maxWidth * (short ? .067 : .086);
+                final pad =
+                    bounds.maxWidth * (bounds.maxWidth < 960 ? .045 : .075);
                 return Padding(
                   padding: EdgeInsets.fromLTRB(
                     pad,
@@ -94,9 +97,14 @@ class MemoryStage extends StatelessWidget {
         Expanded(
           child: Text(
             '$song   ·   $place',
-            style: TextStyle(fontSize: small ? 13 : 16, letterSpacing: 1.3, color: _snow),
+            style: TextStyle(
+              fontSize: small ? 13 : 16,
+              letterSpacing: 1.3,
+              color: _snow,
+            ),
           ),
         ),
+        if (voiceControl case final control?) control,
         for (int i = 0; i < count; i++)
           AnimatedContainer(
             duration: Keepsake.motion(context, 200),
@@ -131,10 +139,14 @@ class MemoryStage extends StatelessWidget {
   Widget _content(bool small) {
     return LayoutBuilder(
       builder: (context, bounds) {
-        final textWidth = card.portrait == null ? 54 : 50;
+        // 以安全区内的可用宽度排字，给手机留够一行完整短句的空间。
+        final textWidth = card.portrait == null ? 61 : 50;
         final fs = math
-            .min(bounds.maxHeight * .082, bounds.maxWidth * .026)
-            .clamp(small ? 14.0 : 17.0, 30.0);
+            .min(
+              bounds.maxHeight * .108,
+              math.max(22.0, bounds.maxWidth * .035),
+            )
+            .clamp(19.0, 32.0);
         return Row(
           children: [
             Expanded(flex: textWidth, child: _lines(context, fs)),
@@ -147,7 +159,9 @@ class MemoryStage extends StatelessWidget {
   }
 
   String get _voice =>
-      card.inspect != null && card.portrait == null && sequence.kind == MemoryKind.encounter
+      card.inspect != null &&
+          card.portrait == null &&
+          sequence.kind == MemoryKind.encounter
       ? StoryChapter.chapters[sequence.world].title
       : card.speaker;
 
@@ -165,10 +179,16 @@ class MemoryStage extends StatelessWidget {
         final t = reduce ? 1.0 : Curves.easeOutCubic.transform(turn.value);
         return Opacity(
           opacity: t,
-          child: Transform.translate(offset: Offset(0, (1 - t) * 9), child: child),
+          child: Transform.translate(
+            offset: Offset(0, (1 - t) * 9),
+            child: child,
+          ),
         );
       },
-      child: Align(alignment: Alignment.centerLeft, child: letter ? _letter(text, fs) : text),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: letter ? _letter(text, fs) : text,
+      ),
     );
   }
 
@@ -183,7 +203,7 @@ class MemoryStage extends StatelessWidget {
             child: Text(
               _voice,
               style: Keepsake.serif.copyWith(
-                fontSize: fs * 1.12,
+                fontSize: (fs * .8).clamp(16.0, 22.0),
                 letterSpacing: 1.8,
                 color: letter ? Keepsake.rose : Keepsake.blush,
               ),
@@ -191,15 +211,18 @@ class MemoryStage extends StatelessWidget {
           ),
         ],
       ),
-      SizedBox(height: fs * .68),
+      SizedBox(height: fs * .46),
       Text(
         card.text,
         style: TextStyle(
           color: letter ? _ink : _snow,
-          height: 1.74,
-          letterSpacing: fs * .039,
+          height: 1.49,
+          letterSpacing: .25,
+          fontWeight: FontWeight.w500,
           fontSize: fs,
-          shadows: letter ? null : const [Shadow(blurRadius: 6, color: Color(0x8021343e))],
+          shadows: letter
+              ? null
+              : const [Shadow(blurRadius: 3, color: Color(0xb2101b24))],
         ),
       ),
     ],
@@ -207,18 +230,24 @@ class MemoryStage extends StatelessWidget {
 
   Widget _letter(Widget text, double fs) => Container(
     width: double.infinity,
-    padding: EdgeInsets.symmetric(horizontal: fs * 1.26, vertical: fs),
+    padding: EdgeInsets.symmetric(horizontal: fs * .84, vertical: fs * .68),
     decoration: const BoxDecoration(
       color: Keepsake.paper,
       borderRadius: BorderRadius.all(Radius.circular(3)),
-      boxShadow: [BoxShadow(color: Color(0x37171e28), blurRadius: 24, offset: Offset(2, 7))],
+      boxShadow: [
+        BoxShadow(
+          color: Color(0x37171e28),
+          blurRadius: 24,
+          offset: Offset(2, 7),
+        ),
+      ],
     ),
     child: text,
   );
 
   Widget _footer(bool small) {
     final fork = card.choice;
-    final size = small ? 14.0 : 18.0;
+    final size = small ? 17.0 : 19.0;
     if (fork != null) {
       return Row(
         children: [
@@ -250,7 +279,9 @@ class MemoryStage extends StatelessWidget {
                 foregroundColor: action == null ? _snow : _ink,
                 backgroundColor: action == null ? Colors.transparent : _snow,
                 minimumSize: Size(94, small ? 44 : 52),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(9),
+                ),
                 padding: EdgeInsets.symmetric(horizontal: small ? 16 : 22),
               ),
               onPressed: action == null ? onNext : onInspect,
@@ -259,7 +290,10 @@ class MemoryStage extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(action ?? next, style: TextStyle(fontSize: size, letterSpacing: 1.2)),
+                    Text(
+                      action ?? next,
+                      style: TextStyle(fontSize: size, letterSpacing: 1.2),
+                    ),
                     const SizedBox(width: 10),
                     Icon(Icons.east_rounded, size: size + 4),
                   ],
@@ -275,25 +309,31 @@ class MemoryStage extends StatelessWidget {
     key: ValueKey('memory.path.$number'),
     onPressed: () => onChoose(number == 2),
     style: OutlinedButton.styleFrom(
-      padding: EdgeInsets.symmetric(horizontal: fs, vertical: fs * .74),
-      minimumSize: Size(0, fs * 3.3),
+      padding: EdgeInsets.symmetric(horizontal: fs * .7, vertical: fs * .48),
+      minimumSize: Size(0, fs * 2.8),
       side: const BorderSide(color: Color(0x9cfffaf1)),
       backgroundColor: const Color(0xdb17272e),
       foregroundColor: _snow,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
     ),
-    child: FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Row(
-        children: [
-          Text(
-            '0$number',
-            style: TextStyle(fontSize: fs * .8, letterSpacing: 1.1, color: Keepsake.blush),
+    child: Row(
+      children: [
+        Text(
+          '0$number',
+          style: TextStyle(
+            fontSize: fs * .8,
+            letterSpacing: 1.1,
+            color: Keepsake.blush,
           ),
-          SizedBox(width: fs),
-          Text(text, style: TextStyle(fontSize: fs, letterSpacing: .6)),
-        ],
-      ),
+        ),
+        SizedBox(width: fs * .6),
+        Flexible(
+          child: Text(
+            text,
+            style: TextStyle(fontSize: fs, height: 1.25, letterSpacing: .4),
+          ),
+        ),
+      ],
     ),
   );
 }
@@ -308,7 +348,11 @@ class _Scenery extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         Image(
-          image: playLandscape(sequence.world, sequence.level, View.of(context).physicalSize),
+          image: playLandscape(
+            sequence.world,
+            sequence.level,
+            View.of(context).physicalSize,
+          ),
           fit: BoxFit.cover,
           alignment: const Alignment(.1, 0),
           filterQuality: FilterQuality.high,
@@ -320,10 +364,10 @@ class _Scenery extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.centerLeft,
               end: Alignment.centerRight,
-              stops: [0, .41, .77, 1],
+              stops: [0, .56, .82, 1],
               colors: [
                 Color(0xe5122027),
-                Color(0xb31a2930),
+                Color(0xc1172831),
                 Color(0x30242931),
                 Color(0x3529383a),
               ],

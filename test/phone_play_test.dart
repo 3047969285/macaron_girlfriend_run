@@ -310,7 +310,7 @@ Future<void> _buttonSizes(WidgetTester t) async {
       ),
     );
     final rects = <Rect>[];
-    for (final label in ['跳', '蹲', '射击', '冲刺']) {
+    for (final label in ['跳', '蹲', '快门', '冲刺']) {
       final listener = find
           .ancestor(of: find.text(label), matching: find.byType(Listener))
           .first;

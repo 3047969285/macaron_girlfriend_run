@@ -270,7 +270,7 @@ class LevelPostcard extends StatelessWidget {
   Widget _numbers() {
     final stats = [
       ('分数', '${result.score}'),
-      ('糖果', '${result.coins}/$totalCoins'),
+      ('收集', '${result.coins}/$totalCoins'),
       ('踩怪', '${result.kills}'),
       ('剩余', '${result.timeLeft} 秒'),
     ];

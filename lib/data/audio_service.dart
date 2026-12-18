@@ -137,24 +137,43 @@ class AudioService {
     unawaited(_effects.warm().catchError((Object _) {}));
   }
 
+  bool _storySpeaking = false;
+
+  double get _songLevel {
+    if (!musicOn) return 0;
+    final volume = SaveService.instance.musicVolume;
+    return _storySpeaking ? volume * .23 : volume;
+  }
+
+  void mixStoryVoice(bool speaking) {
+    if (_storySpeaking == speaking) return;
+    _storySpeaking = speaking;
+    unawaited(applyVolumes().catchError((Object _) {}));
+  }
+
   void _syncEffectVolumes() {
     _effects.setVolumes(
       soundOn ? SaveService.instance.soundVolume : 0,
-      musicOn ? SaveService.instance.musicVolume : 0,
+      _songLevel,
     );
   }
 
   /// 按存档音量刷新播放器
   Future<void> applyVolumes() async {
     _syncEffectVolumes();
-    final bgmVolume = musicOn ? SaveService.instance.musicVolume : 0.0;
+    final bgmVolume = _songLevel;
     final browser = _browserSong;
     if (browser != null) {
       // 浏览器可因媒体中断自行改变状态，每次显式恢复都重新同步 muted 和音量。
       browser.setVolume(bgmVolume);
     } else if (_nativeBgmVolume != bgmVolume) {
-      await _bgm.setVolume(bgmVolume);
       _nativeBgmVolume = bgmVolume;
+      try {
+        await _bgm.setVolume(bgmVolume);
+      } catch (_) {
+        _nativeBgmVolume = null;
+        rethrow;
+      }
     }
     _syncInterlude();
   }
@@ -220,7 +239,7 @@ class AudioService {
       unawaited(stopTheme());
     }
     _owner = nextOwner;
-    _browserSong?.setVolume(musicOn ? SaveService.instance.musicVolume : 0);
+    _browserSong?.setVolume(_songLevel);
     return _music.start(
       worldIndex,
       nextOwner,

@@ -222,7 +222,13 @@ class PowerMacaron extends PositionComponent with _VisibleInWorld {
     }
     canvas.save();
     canvas.translate(size.x / 2, size.y / 2 + math.sin(_spin) * 4);
-    if (TreatArt.draw(canvas, Treat.wings, Offset.zero, 43, phase: _spin)) {
+    if (TreatArt.draw(
+      canvas,
+      Treat.headphones,
+      Offset.zero,
+      43,
+      phase: _spin,
+    )) {
       canvas.restore();
       return;
     }
@@ -258,7 +264,7 @@ class LifeHeart extends PositionComponent with _VisibleInWorld {
     }
     canvas.save();
     canvas.translate(size.x / 2, size.y / 2 + math.sin(_bob) * 3);
-    if (TreatArt.draw(canvas, Treat.heal, Offset.zero, 34, phase: _bob)) {
+    if (TreatArt.draw(canvas, Treat.coffee, Offset.zero, 34, phase: _bob)) {
       canvas.restore();
       return;
     }
@@ -301,7 +307,7 @@ class SpringPad extends PositionComponent with _VisibleInWorld {
     final h = size.y * visualHeightFactor;
     if (TreatArt.draw(
       canvas,
-      Treat.spring,
+      Treat.sneakers,
       Offset(size.x / 2, size.y - h * .65),
       size.x,
       height: h * 1.3,
@@ -2187,7 +2193,31 @@ class CandyShockwave extends PositionComponent {
   }
 }
 
-/// 限时糖果发射器。糖弹能补掉护甲最后一层，也能打掉飞来的糖豆。
+// 图集还在路上时显示一张素色票根，保留可拾取的位置。
+void _drawPass(
+  Canvas canvas,
+  Vector2 size,
+  Treat item,
+  double width,
+  double y,
+  double phase,
+) {
+  final center = Offset(size.x / 2, size.y / 2 + y);
+  if (TreatArt.draw(canvas, item, center, width, phase: phase)) return;
+  final ticket = RRect.fromRectAndRadius(
+    Rect.fromCenter(center: center, width: width, height: width * .64),
+    const Radius.circular(4),
+  );
+  canvas.drawRRect(ticket, Paint()..color = const Color(0xfffff3d9));
+  canvas.drawRRect(
+    ticket.deflate(3),
+    Paint()
+      ..color = const Color(0xff845369)
+      ..style = PaintingStyle.stroke,
+  );
+}
+
+/// 相机的闪光可以击破最后一层护甲，也可以拦住飞来的糖豆。
 class GunPickup extends PositionComponent with _VisibleInWorld {
   GunPickup({required Vector2 position})
     : super(
@@ -2207,34 +2237,13 @@ class GunPickup extends PositionComponent with _VisibleInWorld {
 
   @override
   void render(Canvas canvas) {
-    if (collected) {
-      return;
-    }
+    if (collected) return;
     final y = math.sin(_bob) * 3;
-    canvas.drawCircle(
-      Offset(size.x / 2, size.y / 2 + y),
-      19,
-      Paint()..color = Colors.white.withValues(alpha: 0.8),
-    );
-    final center = Offset(size.x / 2, size.y / 2 + y);
-    if (TreatArt.draw(canvas, Treat.wand, center, 41, phase: _bob)) return;
-    canvas.drawLine(
-      center.translate(-8, 11),
-      center.translate(5, -5),
-      Paint()
-        ..color = MacaronColors.rose
-        ..strokeWidth = 5
-        ..strokeCap = StrokeCap.round,
-    );
-    canvas.drawCircle(
-      center.translate(5, -5),
-      8,
-      Paint()..color = MacaronColors.lemon,
-    );
+    _drawPass(canvas, size, Treat.camera, 41, y, _bob);
   }
 }
 
-/// 花园守线道具：拾取后召来短时自动攻击的豌豆伙伴。
+/// 银杏书签暂时唤来守护花园的同伴。
 class PeaSeed extends PositionComponent with _VisibleInWorld {
   PeaSeed({required Vector2 position})
     : super(
@@ -2254,56 +2263,9 @@ class PeaSeed extends PositionComponent with _VisibleInWorld {
 
   @override
   void render(Canvas canvas) {
-    if (collected) {
-      return;
-    }
-    final lift = math.sin(_bob) * 3;
-    if (TreatArt.draw(
-      canvas,
-      Treat.seed,
-      Offset(size.x / 2, size.y / 2 + lift),
-      40,
-      phase: _bob,
-    )) {
-      return;
-    }
-    canvas.drawCircle(
-      Offset(size.x / 2, size.y / 2 + lift),
-      19,
-      Paint()..color = Colors.white.withValues(alpha: 0.82),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(12, 25 + lift, 19, 10),
-        const Radius.circular(4),
-      ),
-      Paint()..color = const Color(0xFFB57A66),
-    );
-    canvas.drawLine(
-      Offset(21, 27 + lift),
-      Offset(21, 14 + lift),
-      Paint()
-        ..color = const Color(0xFF4F9D68)
-        ..strokeWidth = 3,
-    );
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(15, 17 + lift), width: 11, height: 6),
-      Paint()..color = MacaronColors.mint,
-    );
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(27, 16 + lift), width: 11, height: 6),
-      Paint()..color = const Color(0xFF76C893),
-    );
-    canvas.drawCircle(
-      Offset(21, 11 + lift),
-      5,
-      Paint()..color = const Color(0xFF83D69B),
-    );
-    canvas.drawCircle(
-      Offset(23, 10 + lift),
-      1.2,
-      Paint()..color = MacaronColors.cocoa,
-    );
+    if (collected) return;
+    final y = math.sin(_bob) * 2;
+    _drawPass(canvas, size, Treat.bookmark, 40, y, _bob);
   }
 }
 
@@ -2327,48 +2289,9 @@ class VehiclePickup extends PositionComponent with _VisibleInWorld {
 
   @override
   void render(Canvas canvas) {
-    if (collected) {
-      return;
-    }
+    if (collected) return;
     final y = math.sin(_bob) * 2;
-    if (TreatArt.draw(
-      canvas,
-      Treat.car,
-      Offset(size.x / 2, size.y / 2 + y),
-      48,
-      phase: _bob,
-    )) {
-      return;
-    }
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(5, 14 + y, 38, 15),
-        const Radius.circular(7),
-      ),
-      Paint()..color = const Color(0xFFF2F4F7),
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(11, 15 + y)
-        ..lineTo(16, 7 + y)
-        ..lineTo(35, 7 + y)
-        ..lineTo(39, 15 + y)
-        ..close(),
-      Paint()..color = MacaronColors.sky,
-    );
-    drawCarLabel(canvas, const Offset(24, 21.5), 7.5, y);
-    canvas.drawCircle(
-      Offset(14, 29 + y),
-      5,
-      Paint()..color = MacaronColors.cocoa,
-    );
-    canvas.drawCircle(
-      Offset(34, 29 + y),
-      5,
-      Paint()..color = MacaronColors.cocoa,
-    );
-    canvas.drawCircle(Offset(14, 29 + y), 2, Paint()..color = Colors.white);
-    canvas.drawCircle(Offset(34, 29 + y), 2, Paint()..color = Colors.white);
+    _drawPass(canvas, size, Treat.ticket, 48, y, _bob);
   }
 }
 
@@ -2392,9 +2315,9 @@ TextPainter _labelPainter(String text, double fontSize, Color color) {
   });
 }
 
-/// 车身上的“理想”字样（居中于 [center]，[dy] 为上下浮动）。
+/// 末班车车身上的线路号。
 void drawCarLabel(Canvas canvas, Offset center, double fontSize, double dy) {
-  final tp = _labelPainter('理想', fontSize, const Color(0xFF3B4A6B));
+  final tp = _labelPainter('11', fontSize, const Color(0xFF3B4A6B));
   tp.paint(
     canvas,
     Offset(center.dx - tp.width / 2, center.dy + dy - tp.height / 2),
@@ -2403,7 +2326,7 @@ void drawCarLabel(Canvas canvas, Offset center, double fontSize, double dy) {
 
 enum BonusKind { superman, plane, gum }
 
-/// 超人、飞机、口香糖三种限时道具。
+/// 围巾、纸飞机、黄伞三种限时道具。
 class BonusPickup extends PositionComponent with _VisibleInWorld {
   BonusPickup({required Vector2 position, required this.kind})
     : super(
@@ -2424,86 +2347,18 @@ class BonusPickup extends PositionComponent with _VisibleInWorld {
 
   @override
   void render(Canvas canvas) {
-    if (collected) {
-      return;
-    }
-    final y = math.sin(_bob) * 3;
-    final c = Offset(size.x / 2, size.y / 2 + y);
+    if (collected) return;
     final icon = switch (kind) {
-      BonusKind.superman => Treat.cape,
+      BonusKind.superman => Treat.scarf,
       BonusKind.plane => Treat.plane,
-      BonusKind.gum => Treat.gum,
+      BonusKind.gum => Treat.umbrella,
     };
-    if (TreatArt.draw(canvas, icon, c, 45, phase: _bob)) return;
-    canvas.drawCircle(
-      c,
-      20,
-      Paint()..color = Colors.white.withValues(alpha: 0.85),
-    );
-    switch (kind) {
-      case BonusKind.superman:
-        canvas.drawPath(
-          Path()
-            ..moveTo(c.dx - 12, c.dy - 8)
-            ..lineTo(c.dx + 12, c.dy - 8)
-            ..lineTo(c.dx + 8, c.dy + 14)
-            ..lineTo(c.dx - 8, c.dy + 14)
-            ..close(),
-          Paint()..color = const Color(0xFFE8484F),
-        );
-        final s = _labelPainter('S', 15, const Color(0xFFFFE066));
-        s.paint(canvas, Offset(c.dx - s.width / 2, c.dy - s.height / 2 + 1));
-      case BonusKind.plane:
-        _drawPlane(canvas, c);
-      case BonusKind.gum:
-        canvas.drawCircle(
-          c,
-          13,
-          Paint()..color = MacaronColors.rose.withValues(alpha: 0.85),
-        );
-        canvas.drawCircle(
-          c + const Offset(-4, -4),
-          4,
-          Paint()..color = Colors.white.withValues(alpha: 0.8),
-        );
-        final s = _labelPainter('糖', 11, Colors.white);
-        s.paint(
-          canvas,
-          Offset(c.dx - s.width / 2 + 2, c.dy - s.height / 2 + 2),
-        );
-    }
-  }
-
-  void _drawPlane(Canvas canvas, Offset c) {
-    canvas.drawPath(
-      Path()
-        ..moveTo(c.dx - 15, c.dy + 2)
-        ..lineTo(c.dx + 15, c.dy - 2)
-        ..lineTo(c.dx - 15, c.dy - 3)
-        ..close(),
-      Paint()..color = MacaronColors.sky,
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(c.dx - 4, c.dy)
-        ..lineTo(c.dx - 12, c.dy + 12)
-        ..lineTo(c.dx + 2, c.dy + 1)
-        ..close(),
-      Paint()..color = const Color(0xFF6FB4E8),
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(c.dx - 4, c.dy - 1)
-        ..lineTo(c.dx - 12, c.dy - 13)
-        ..lineTo(c.dx + 2, c.dy - 2)
-        ..close(),
-      Paint()..color = const Color(0xFF6FB4E8),
-    );
+    _drawPass(canvas, size, icon, 45, math.sin(_bob) * 3, _bob);
   }
 }
 
-/// 玩家糖枪、花弹和豌豆伙伴发射的糖豆。
-/// 豌豆打不穿护甲最后一层；糖枪和花弹可以，并能打掉飞来的糖豆。
+/// 相机闪光、花弹和豌豆伙伴发射的糖豆。
+/// 豌豆打不穿护甲最后一层；闪光和花弹可以，并能打掉飞来的糖豆。
 class PlayerCandyShot extends PositionComponent {
   static const peaSize = 20.0;
   static const hitboxScale = 0.72;

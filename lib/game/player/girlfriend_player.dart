@@ -8,6 +8,7 @@ import 'package:macaron_girlfriend_run/game/entities/entities.dart'
     show drawCarLabel;
 import 'package:macaron_girlfriend_run/game/player/hero_sprites.dart';
 import 'package:macaron_girlfriend_run/game/player/lumei_art.dart';
+import 'package:macaron_girlfriend_run/game/render/treat_art.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 
 /// 甜妹平台跳跃主角
@@ -349,7 +350,7 @@ class GirlfriendPlayer extends PositionComponent {
 
   void _drawTransport(Canvas canvas, bool running, bool grounded) {
     if (superMode) {
-      _drawCape(canvas);
+      _drawScarf(canvas);
     }
     if (ridingWhiteHorse) {
       _drawWhiteHorse(canvas, running: running, airborne: !grounded);
@@ -394,10 +395,10 @@ class GirlfriendPlayer extends PositionComponent {
     if (cosmeticId != 'pea_buddy' && cosmeticId != 'sunflower_buddy') {
       _drawCosmetic(canvas);
     }
-    if (holdingCandyGun) _drawCandyGun(canvas);
+    if (holdingCandyGun) _drawCamera(canvas);
     canvas.restore();
     _drawCompanions(canvas);
-    if (gumBubble) _drawGumBubble(canvas);
+    if (gumBubble) TreatArt.shelter(canvas, size.y);
   }
 
   void _drawCompanions(Canvas canvas) {
@@ -430,25 +431,10 @@ class GirlfriendPlayer extends PositionComponent {
         mounted ? 12 : 10,
         mounted ? -65 : -_spriteHeight * .5 + size.y * .48,
       );
-      _drawCandyGun(canvas);
+      _drawCamera(canvas);
       canvas.restore();
     }
-    if (superMode && !mounted) {
-      // 眼睛发红光（头部在站立高度的约 92% 处）。
-      final eyeHeight = ducking
-          ? _duckSpriteHeight * 0.9
-          : _spriteHeight * 0.925;
-      for (final dx in const [-1.0, 4.0]) {
-        canvas.drawCircle(
-          Offset(dx + 3, -eyeHeight),
-          3.0,
-          Paint()
-            ..color = const Color(0xFFFF4040).withValues(alpha: 0.75)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
-        );
-      }
-    }
-    if (gumBubble) _drawGumBubble(canvas);
+    if (gumBubble) TreatArt.shelter(canvas, size.y);
   }
 
   void _drawRunner(Canvas canvas, bool running, bool falling, bool rising) {
@@ -498,7 +484,7 @@ class GirlfriendPlayer extends PositionComponent {
     _drawRunnerClothes(canvas, bodyH, running, falling);
     _drawRunnerDetails(canvas, faceCenter, hairColor);
     canvas.restore();
-    if (gumBubble) _drawGumBubble(canvas);
+    if (gumBubble) TreatArt.shelter(canvas, size.y);
   }
 
   void _drawRunnerClothes(
@@ -533,19 +519,7 @@ class GirlfriendPlayer extends PositionComponent {
       _drawPeaBuddy(canvas);
     }
     if (holdingCandyGun) {
-      _drawCandyGun(canvas);
-    }
-    if (superMode) {
-      // 眼睛发红光。
-      for (final dx in const [-3.2, 3.2]) {
-        canvas.drawCircle(
-          Offset(dx + 4, faceCenter.dy - 1),
-          3.2,
-          Paint()
-            ..color = const Color(0xFFFF4040).withValues(alpha: 0.75)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
-        );
-      }
+      _drawCamera(canvas);
     }
   }
 
@@ -673,77 +647,37 @@ class GirlfriendPlayer extends PositionComponent {
     canvas.restore();
   }
 
-  void _drawGumBubble(Canvas canvas) {
-    canvas.drawCircle(
-      Offset(0, -size.y * 0.55),
-      size.y * 0.78,
-      Paint()..color = MacaronColors.blush.withValues(alpha: 0.28),
-    );
-    canvas.drawCircle(
-      Offset(0, -size.y * 0.55),
-      size.y * 0.78,
-      Paint()
-        ..color = Colors.white.withValues(alpha: 0.7)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
-    );
-  }
-
-  void _drawCape(Canvas canvas) {
-    final flap = math.sin(_anim * 0.9) * 4;
-    canvas.drawPath(
-      Path()
-        ..moveTo(-4, -size.y * 0.88)
-        ..quadraticBezierTo(
-          -26,
-          -size.y * 0.6 + flap,
-          -34,
-          -size.y * 0.18 + flap,
-        )
-        ..lineTo(-6, -size.y * 0.3)
-        ..close(),
-      Paint()..color = const Color(0xFFE8484F),
-    );
+  void _drawScarf(Canvas canvas) {
+    final neck = -size.y * .8;
+    for (var i = 0; i < 2; i++) {
+      final y = neck + 10 + math.sin(_anim * .7 + i * 1.4) * 5;
+      final x = -47.0 + i * 10;
+      final fabric = Path()
+        ..moveTo(0, neck)
+        ..cubicTo(-17, neck - 6, -26, y + 6, x, y)
+        ..lineTo(x + 3, y + 9)
+        ..cubicTo(-22, y + 14, -16, neck + 5, -1, neck + 8)
+        ..close();
+      canvas.drawPath(
+        fabric,
+        Paint()
+          ..color = i == 0 ? const Color(0xff692535) : const Color(0xffad4452),
+      );
+      final fringe = Paint()..color = const Color(0xfff3c9aa);
+      for (var strand = 1; strand < 9; strand += 2) {
+        final edge = Offset(x + strand / 3, y + strand);
+        canvas.drawLine(edge, edge.translate(-4, 1), fringe);
+      }
+    }
   }
 
   void _drawPlane(Canvas canvas) {
-    final y = math.sin(_anim * 0.5) * 1.5;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(-42, -22 + y, 84, 16),
-        const Radius.circular(8),
-      ),
-      Paint()..color = const Color(0xFFF2F4F7),
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(36, -22 + y)
-        ..lineTo(54, -14 + y)
-        ..lineTo(36, -6 + y)
-        ..close(),
-      Paint()..color = MacaronColors.rose,
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(-42, -20 + y)
-        ..lineTo(-52, -34 + y)
-        ..lineTo(-30, -20 + y)
-        ..close(),
-      Paint()..color = MacaronColors.rose,
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(-8, -8 + y)
-        ..lineTo(-22, 8 + y)
-        ..lineTo(6, -6 + y)
-        ..close(),
-      Paint()..color = MacaronColors.sky,
-    );
-    canvas.drawCircle(
-      Offset(-46 - _wheelSpin.abs() % 3, -14 + y),
-      3,
-      Paint()..color = MacaronColors.lemon.withValues(alpha: 0.8),
-    );
+    final y = math.sin(_anim * .5) * 1.5;
+    canvas.save();
+    canvas.translate(0, y - 11);
+    canvas.rotate(.21);
+    TreatArt.draw(canvas, Treat.plane, Offset.zero, 101, height: 56);
+    canvas.restore();
   }
 
   /// 头部整体缩小到 80%，以脸中心为基准，身体比例更接近真人。
@@ -2051,29 +1985,13 @@ class GirlfriendPlayer extends PositionComponent {
     );
   }
 
-  /// AK-47。
-  void _drawCandyGun(Canvas canvas) {
-    final y = -size.y * 0.48;
-    final wood = Paint()..color = const Color(0xFF9A5B35);
-    final steel = Paint()..color = const Color(0xFF3F4048);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(8, y + 1, 9, 6),
-        const Radius.circular(2),
-      ),
-      wood,
-    );
-    canvas.drawRect(Rect.fromLTWH(16, y, 13, 5), steel);
-    canvas.drawRect(Rect.fromLTWH(28, y + 1, 16, 2.5), steel);
-    canvas.drawRect(Rect.fromLTWH(26, y + 4, 8, 2.5), wood);
-    canvas.drawPath(
-      Path()
-        ..moveTo(20, y + 5)
-        ..lineTo(25, y + 5)
-        ..lineTo(26, y + 14)
-        ..lineTo(21, y + 14)
-        ..close(),
-      Paint()..color = const Color(0xFF55565E),
+  void _drawCamera(Canvas canvas) {
+    TreatArt.draw(
+      canvas,
+      Treat.camera,
+      Offset(17, -size.y * .46),
+      32,
+      height: 21,
     );
   }
 

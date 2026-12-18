@@ -19,6 +19,7 @@ void main() {
   test('六首歌共有九十幕，三条支线逐章靠近，六封回信只在关底出现', _arcs);
   test('每关调查各自信物，早接和晚接纸鸟都只读一次私信', _dialogue);
   test('十八次选择的两种回答，都会在下一关留下痕迹', _paths);
+  test('旧版已读不会跳过新版，已选分支、星级和钱包不变', _revisedEdition);
   test('最后一章回应第一次选择，兼容未做选择的旧存档', _finale);
   test('同角色同路线重玩少打断，改选、切换角色与旧进度仍能看到新故事', _replay);
   test('选择存档支持跨关、覆盖、隔离、重置和无效输入', _save);
@@ -139,14 +140,15 @@ void _finale() {
     final deck = RunStory(5, 10, firstChoice: answer);
     deck.take(won: true, caught: false);
     final mail = deck.take(won: true, caught: false)!.cards;
-    expect(mail, hasLength(answer == null ? 5 : 6));
+    expect(mail, hasLength(answer == null ? 6 : 7));
+    expect(mail.last.speaker, '一周后');
     expect(mail.where((c) => c.inspect == '按下快门'), hasLength(1));
     if (answer != null) expect(mail.first.text, contains(answer ? '闹钟' : '原照'));
   }
 }
 
 Future<void> _replay() async {
-  SharedPreferences.setMockInitialValues({'album.v1.story.read.v1.lumei': 12});
+  SharedPreferences.setMockInitialValues({'album.v1.story.read.v2.lumei': 12});
   final save = SaveService.instance;
   await save.init(slot: SaveSlot.album);
   const role = PlayerRole.lumei;
@@ -251,4 +253,27 @@ void _motion() {
   fx.catchLetter(p.position.toOffset());
   fx.update(.016);
   expect(fx.together || fx.unfolding, isFalse);
+}
+
+Future<void> _revisedEdition() async {
+  const legacy = 'album.v1.story.read.v1.lumei';
+  const role = PlayerRole.lumei;
+  SharedPreferences.setMockInitialValues({
+    legacy: '0',
+    'album.v1.wallet_coins': 43,
+  });
+  final save = SaveService.instance;
+  await save.init(slot: SaveSlot.album);
+  await save.setStars(0, 3);
+  await save.keepStoryChoice(0, true, role: role);
+  final deck = RunStory(0, 0, role: role, lastRead: save.lastReadPath(0, role));
+  expect(deck.nextMark, .22);
+  await save.rememberReadPath(0, role, deck.path);
+  await save.init(slot: SaveSlot.album);
+  final replay = RunStory(0, 0, role: role, lastRead: save.lastReadPath(0, role));
+  expect(replay.nextMark, .68);
+  expect((await SharedPreferences.getInstance()).getString(legacy), '0');
+  expect(save.starsOf(0), 3);
+  expect(save.walletCoins, 43);
+  expect(save.storyChoice(0, role: role), isTrue);
 }
