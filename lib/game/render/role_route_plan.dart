@@ -1,7 +1,6 @@
 import 'dart:ui';
 
 import 'package:macaron_girlfriend_run/data/game_models.dart';
-import 'package:macaron_girlfriend_run/game/render/story_trail.dart';
 
 /// 一条支路有三处落点。纵向关在原有平台上找回信物，保留下落口。
 class RoleRoutePlan {
@@ -11,12 +10,11 @@ class RoleRoutePlan {
   final PlayerRole role;
   static const _tile = GameConstants.tileSize;
   late final _floor = level.height - 2;
-  late final _letters = StorySites.forLevel(level);
   int get spacing => role == PlayerRole.lumei ? 3 : 4;
   int get _length => spacing * 2 + 2;
 
   /// 同一首歌里的两次相遇分别在前半程与后半程。每处都要有上得去的
-  /// 起跳台和回到原路的地面，绕开接信点、问号砖、移动机关和终点。
+  /// 起跳台和回到原路的地面，绕开问号砖、移动机关和终点。
   List<List<Offset>> decks() {
     if (level.levelIndex == GameConstants.depthLevelIndex) return [];
     final trails = <List<Offset>>[];
@@ -48,10 +46,6 @@ class RoleRoutePlan {
 
   bool _fits(int x, int base) {
     final end = x + _length;
-    for (final site in _letters) {
-      final col = site.dx / _tile;
-      if (col >= x - 2 && col <= end + 2) return false;
-    }
     var ledge = false;
     for (var col = x - 3; col <= x + 1; col++) {
       for (var rise = base - 3; rise <= 4; rise++) {
@@ -81,9 +75,6 @@ class RoleRoutePlan {
       for (var x = 6; x < level.width - 8; x++) {
         if (!_clear(x, y)) continue;
         final at = Offset((x + .5) * _tile, y * _tile - 68);
-        if (!vertical && _letters.any((s) => (s.dx - at.dx).abs() < 120)) {
-          continue;
-        }
         candidates.add(at);
       }
     }

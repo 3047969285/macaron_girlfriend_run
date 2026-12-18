@@ -11,8 +11,8 @@ const _at = Offset(190, 140);
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('六个世界均可在透明画布绘制起跳、落地、接信、重逢', _themes);
-  test('起落留出平台底部，接信的轨迹不遮信物', _clearance);
+  test('六个世界均可在透明画布绘制起跳、落地、回忆、重逢', _themes);
+  test('起落留出平台底部，回忆中的光迹不遮住中心', _clearance);
   test('双蝶从两边飞到中间，重绘相同进度不依赖上帧', _meeting);
   test('首尾、无效时间与无效位置不留残影', _invisible);
 }

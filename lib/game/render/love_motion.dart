@@ -5,7 +5,7 @@ import 'package:flame/components.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/game/render/love_effects.dart';
 
-/// 同一关复用四个短动画。锚点在世界里，不随手机转屏或镜头移动而跳变。
+/// 同一关复用起跳、落地和重逢动画。锚点在世界里，不随手机转屏或镜头移动而跳变。
 class LoveMotion extends Component {
   LoveMotion(this.game, {this.onLaunch, this.onLand}) : super(priority: 37);
 
@@ -17,16 +17,11 @@ class LoveMotion extends Component {
   Offset? _previous;
   double _clock = 0;
   double _airtime = 0;
-  _Pulse? _lift, _touch, _heart, _pair;
+  _Pulse? _lift, _touch, _pair;
 
   bool get takingOff => _lift != null;
   bool get landing => _touch != null;
-  bool get unfolding => _heart != null;
   bool get together => _pair != null;
-
-  void catchLetter(Offset at) {
-    _heart = _Pulse(at, _clock, 1.45);
-  }
 
   void answer() {
     if (game.userPaused || game.player.dead) return;
@@ -48,7 +43,6 @@ class LoveMotion extends Component {
     _clock += math.min(dt, 1 / 30);
     _lift = _lift?.alive(_clock);
     _touch = _touch?.alive(_clock);
-    _heart = _heart?.alive(_clock);
     _pair = _pair?.alive(_clock);
     // 地面碰撞有短暂的离地帧。用和脚底绘制一致的状态，避免此时按跳漏掉光圈。
     final grounded = p.visuallyGrounded && !p.flying && !p.bridgeHanging;
@@ -67,7 +61,7 @@ class LoveMotion extends Component {
 
   void _clear() {
     _previous = null;
-    _lift = _touch = _heart = _pair = null;
+    _lift = _touch = _pair = null;
     _airtime = 0;
     _grounded = false;
   }
@@ -76,12 +70,12 @@ class LoveMotion extends Component {
   void render(Canvas canvas) {
     final p = game.player;
     if (p.dead || p.reachedGoal) return;
-    if (_lift case final a?) _fx.takeoff(canvas, a.at, a.progress(_clock));
-    if (_touch case final a?) _fx.landing(canvas, a.at, a.progress(_clock));
-    if (_heart case final a?) {
-      final t = a.progress(_clock);
-      final target = p.position.toOffset().translate(0, -p.hitHeight * .7);
-      _fx.letter(canvas, Offset.lerp(a.at, target, t)!, t);
+    // 游玩页已有贴地的回响。独立使用时才由此处绘制起落，避免同一跳叠两套光圈。
+    if (_lift case final a? when onLaunch == null) {
+      _fx.takeoff(canvas, a.at, a.progress(_clock));
+    }
+    if (_touch case final a? when onLand == null) {
+      _fx.landing(canvas, a.at, a.progress(_clock));
     }
     if (_pair case final a?) {
       final center = p.position.toOffset().translate(0, -p.hitHeight - 48);

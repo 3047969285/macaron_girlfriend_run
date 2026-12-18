@@ -27,7 +27,6 @@ import 'package:macaron_girlfriend_run/game/render/love_motion.dart';
 import 'package:macaron_girlfriend_run/game/render/love_power.dart';
 import 'package:macaron_girlfriend_run/game/render/role_route.dart';
 import 'package:macaron_girlfriend_run/game/render/run_lights.dart';
-import 'package:macaron_girlfriend_run/game/render/story_trail.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/keepsake.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
@@ -86,7 +85,7 @@ class PlayPage extends StatefulWidget {
 class _PlayPageState extends State<PlayPage>
     with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   late final MacaronGame game;
-  late final _dance = HeartDance(game, storyDue: () => _canRead);
+  late final _dance = HeartDance(game);
   late final _lights = RunLights(game, _dance.power);
   late final _motion = LetterMotion(game, onImpact: _lights.impact);
   late final _route = RoleRoute(game);
@@ -100,9 +99,6 @@ class _PlayPageState extends State<PlayPage>
     onLand: _lights.land,
   );
   late final _deck = _makeStory();
-  late final _trail = _letter == null
-      ? null
-      : StoryTrail(game, onCatch: _love.catchLetter);
   MemorySequence? _scene;
   LevelResult? _pendingWin;
   AnimationController? _embrace;
@@ -113,17 +109,11 @@ class _PlayPageState extends State<PlayPage>
 
   FlightResult? _flight;
   bool _flying = false;
-  String? get _reply {
-    final replies = [
-      if (_trail?.caught == true && _deck?.heard != true)
-        StoryEcho.forStage(widget.worldIndex, widget.levelIndex),
-      _flight?.answer(widget.worldIndex),
-    ].whereType<String>();
-    return replies.isEmpty ? null : replies.join('\n');
-  }
+  String? get _reply => _flight?.answer(widget.worldIndex);
 
   late final ValueNotifier<int> _hudTick;
   late final _controls = ValueNotifier((false, 0.0));
+  final _bloomCooldown = ValueNotifier(0.0);
   final _keyboardControls = ValueNotifier((false, 0.0));
   Record? _lastHeader;
   final _lyric = ValueNotifier<String?>(null);
@@ -165,13 +155,23 @@ class _PlayPageState extends State<PlayPage>
   void _mountWorldEffects() {
     if (!game.levelReady || _dance.parent != null) return;
     if (game.role == PlayerRole.lumei) unawaited(LoopyFinish.preload());
-    if (_trail case final trail?) game.world.add(trail);
     game.world.add(_lights);
     game.world.add(_lights.finale);
     game.world.add(_love);
     game.world.add(_route);
     game.world.add(_motion);
     game.world.add(_dance);
+    if (_deck?.replaying == true) _rememberWalk();
+  }
+
+  void _rememberWalk() {
+    final line = StoryEcho.onFoot(widget.worldIndex, widget.levelIndex);
+    if (line != null) game.letterBird.remember(line, AudioService.instance.companionNote);
+  }
+
+  String? get _streetLine {
+    if (!game.levelReady || _letter == null) return null;
+    return _lights.photoLine ?? game.letterBird.line;
   }
 
   RunStory? _makeStory() {
@@ -201,6 +201,7 @@ class _PlayPageState extends State<PlayPage>
     if (!game.levelReady || game.userPaused || _busy || _scene != null) {
       return false;
     }
+    if (_lights.finale.active) return false;
     final mark = _deck?.nextMark;
     if (mark == null) return false;
     final p = game.player;
@@ -228,7 +229,7 @@ class _PlayPageState extends State<PlayPage>
 
   void _openScene() {
     final win = _pendingWin;
-    final next = _deck?.take(won: win != null, caught: _trail?.caught == true);
+    final next = _deck?.take(won: win != null);
     if (next == null) {
       if (win != null) {
         _pendingWin = null;
@@ -253,6 +254,7 @@ class _PlayPageState extends State<PlayPage>
     }
     game.setPaused(false);
     _love.answer();
+    _rememberWalk();
     _focus.requestFocus();
     _refreshHud();
   }
@@ -264,6 +266,7 @@ class _PlayPageState extends State<PlayPage>
   }
 
   void _syncControls() {
+    _bloomCooldown.value = _dance.power.cooldown;
     final controls = (
       game.weaponVisible,
       (game.cooldownRatioOf(game.songTheme.signatureSkill) * 100).ceil() / 100,
@@ -283,12 +286,18 @@ class _PlayPageState extends State<PlayPage>
     if (!mounted) return;
     _mountWorldEffects();
     _checkScene();
+    if (game.levelReady && _letter != null) {
+      game.letterBird.obscured = _lights.finale.active ||
+          _lights.photoLine != null || _routeCue != null ||
+          game.weaponVisible || game.poweredUpVisible || game.timeLeft < 30;
+    }
     _syncControls();
     final audio = AudioService.instance;
     _syncLyrics(audio);
     final boss = game.boss;
     final next = (
       game.levelReady,
+      _streetLine,
       game.lives,
       game.totalCoins,
       game.collected,
@@ -398,6 +407,7 @@ class _PlayPageState extends State<PlayPage>
     _lyric.dispose();
     _controls.dispose();
     _keyboardControls.dispose();
+    _bloomCooldown.dispose();
     super.dispose();
   }
 
@@ -564,6 +574,12 @@ class _PlayPageState extends State<PlayPage>
     AudioService.instance.powerUp();
   }
 
+  void _castBloom() {
+    if (_busy || _showTutorial || _scene != null || game.userPaused) return;
+    unawaited(AudioService.instance.unlockAudio());
+    if (_dance.castBloom()) _bloomCooldown.value = _dance.power.cooldown;
+  }
+
   void _danceTap() {
     if (_busy || _showTutorial || game.userPaused) return;
     final audio = AudioService.instance;
@@ -616,6 +632,25 @@ class _PlayPageState extends State<PlayPage>
     _focus.requestFocus();
   }
 
+  static const _playKeys = <LogicalKeyboardKey>[
+    LogicalKeyboardKey.keyA,
+    LogicalKeyboardKey.keyD,
+    LogicalKeyboardKey.keyS,
+    LogicalKeyboardKey.keyW,
+    LogicalKeyboardKey.arrowLeft,
+    LogicalKeyboardKey.arrowRight,
+    LogicalKeyboardKey.arrowUp,
+    LogicalKeyboardKey.arrowDown,
+    LogicalKeyboardKey.space,
+    LogicalKeyboardKey.keyJ,
+    LogicalKeyboardKey.keyH,
+    LogicalKeyboardKey.keyK,
+    LogicalKeyboardKey.keyE,
+    LogicalKeyboardKey.keyF,
+    LogicalKeyboardKey.shiftLeft,
+    LogicalKeyboardKey.shiftRight,
+  ];
+
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (_scene != null) return KeyEventResult.handled;
     final down = event is KeyDownEvent;
@@ -624,24 +659,7 @@ class _PlayPageState extends State<PlayPage>
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
-    if (down &&
-        const [
-          LogicalKeyboardKey.keyA,
-          LogicalKeyboardKey.keyD,
-          LogicalKeyboardKey.keyS,
-          LogicalKeyboardKey.keyW,
-          LogicalKeyboardKey.arrowLeft,
-          LogicalKeyboardKey.arrowRight,
-          LogicalKeyboardKey.arrowUp,
-          LogicalKeyboardKey.arrowDown,
-          LogicalKeyboardKey.space,
-          LogicalKeyboardKey.keyJ,
-          LogicalKeyboardKey.keyH,
-          LogicalKeyboardKey.keyE,
-          LogicalKeyboardKey.keyF,
-          LogicalKeyboardKey.shiftLeft,
-          LogicalKeyboardKey.shiftRight,
-        ].contains(key)) {
+    if (down && _playKeys.contains(key)) {
       _setInputMode(InputMode.keyboard);
       _retrySong();
     }
@@ -658,6 +676,10 @@ class _PlayPageState extends State<PlayPage>
     }
     if (key == LogicalKeyboardKey.keyE) {
       if (down) _openFlight();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyK) {
+      if (down) _castBloom();
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.keyH) {
@@ -1253,6 +1275,7 @@ class _PlayPageState extends State<PlayPage>
           routeCue: _routeCue,
           lyrics: game.userPaused || _showTutorial ? null : _lyric,
           lyricFont: _hasLyricFont,
+          photoLine: _streetLine,
           title: game.role == PlayerRole.lumei
               ? '${game.role.runnerName} · $levelTitle'
               : levelTitle,
@@ -1280,6 +1303,9 @@ class _PlayPageState extends State<PlayPage>
             key: ValueKey(_touchGeneration),
             scale: SaveService.instance.controlScale,
             compact: true,
+            bloomButton: _inputMode == InputMode.touch
+                ? BloomButton(cooldown: _bloomCooldown, onTap: _castBloom)
+                : null,
             onInteract: _onControlInteract,
             onLeft: (v) => game.leftPressed = v,
             onRight: (v) => game.rightPressed = v,
@@ -1307,11 +1333,21 @@ class _PlayPageState extends State<PlayPage>
     child: RepaintBoundary(
       child: ValueListenableBuilder<(bool, double)>(
         valueListenable: _keyboardControls,
-        builder: (_, state, _) => _KeyboardSkill(
-          theme: game.songTheme,
-          cooldown: state.$2,
-          extra: state.$1,
-          onTap: () => _setInputMode(InputMode.touch),
+        builder: (_, state, _) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _KeyboardSkill(
+              theme: game.songTheme,
+              cooldown: state.$2,
+              extra: state.$1,
+              onTap: () => _setInputMode(InputMode.touch),
+            ),
+            BloomButton(
+              cooldown: _bloomCooldown,
+              onTap: _castBloom,
+              keyboard: true,
+            ),
+          ],
         ),
       ),
     ),
@@ -1406,29 +1442,29 @@ class _KeyboardSkill extends StatelessWidget {
   }
 
   Widget _skillKey() => SizedBox.square(
-      dimension: 19,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Positioned.fill(
-            child: CircularProgressIndicator(
-              value: 1 - cooldown,
-              strokeWidth: 2,
-              color: theme.light,
-              backgroundColor: Colors.white24,
-            ),
+    dimension: 19,
+    child: Stack(
+      alignment: Alignment.center,
+      children: [
+        Positioned.fill(
+          child: CircularProgressIndicator(
+            value: 1 - cooldown,
+            strokeWidth: 2,
+            color: theme.light,
+            backgroundColor: Colors.white24,
           ),
-          const Text(
-            'J',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-            ),
+        ),
+        const Text(
+          'J',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
           ),
-        ],
-      ),
-    );
+        ),
+      ],
+    ),
+  );
 }
 
 class GameHudTitle extends StatelessWidget {
@@ -1500,30 +1536,32 @@ class GameLyricCaption extends StatelessWidget {
     super.key,
     required this.line,
     this.lyricFont = false,
+    this.memory = false,
   });
 
   final String line;
   final bool lyricFont;
+  final bool memory;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
     child: DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xa6302334),
+        color: Color(memory ? 0xd02d2630 : 0xa6302334),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
         child: Text(
           line,
-          maxLines: 1,
+          maxLines: memory ? 2 : 1,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
           style: TextStyle(
             fontFamily: lyricFont ? MacaronColors.lyricFallbackFamily : null,
             color: const Color(0xfffff5ee),
-            height: 1.2,
-            fontSize: 12,
+            height: memory ? 1.36 : 1.2,
+            fontSize: memory ? 16 : 12,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -1547,6 +1585,7 @@ class _GameHudHeader extends StatelessWidget {
     required this.title,
     required this.lyrics,
     required this.lyricFont,
+    required this.photoLine,
     this.onMusic,
     this.onPause,
   });
@@ -1560,6 +1599,7 @@ class _GameHudHeader extends StatelessWidget {
   final VoidCallback? onMusic;
   final VoidCallback? onPause;
   final String? routeCue;
+  final String? photoLine;
 
   static const ink = Color(0xfffff6ef);
 
@@ -1644,6 +1684,9 @@ class _GameHudHeader extends StatelessWidget {
 
   Widget _caption() {
     if (lyrics == null) return const SizedBox.shrink();
+    if (photoLine case final note?) {
+      return GameLyricCaption(line: note, memory: true);
+    }
     return ValueListenableBuilder<String?>(
       valueListenable: lyrics!,
       builder: (_, line, _) => line == null || line.trim().isEmpty

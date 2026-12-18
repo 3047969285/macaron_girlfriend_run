@@ -1,5 +1,6 @@
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:macaron_girlfriend_run/data/enemy_kind.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
@@ -11,6 +12,13 @@ import 'package:macaron_girlfriend_run/ui/macaron_dialogs.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  _characterMotion();
+  _environmentMotion();
+  _celebration();
+  _mapMotion();
+}
+
+void _characterMotion() {
   test('stride animation depends on travelled distance at 30/60/120 FPS', () {
     for (final fps in [30, 60, 120]) {
       final animator = HeroPoseAnimator();
@@ -56,7 +64,9 @@ void main() {
     }
     expect(sawLanding, isTrue);
   });
+}
 
+void _environmentMotion() {
   test(
     'pickup and death visuals end in 300 ms without changing collision state',
     () {
@@ -94,24 +104,52 @@ void main() {
     spring.update(1);
     expect(spring.visualHeightFactor, 1);
   });
+}
 
+void _celebration() {
   testWidgets('celebration reveals lines and counts score over 800 ms', (
     tester,
   ) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(body: CelebrationBody(body: '第一行\n分数 1000\n第三行')),
-      ),
-    );
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('分数 1000'), findsNothing);
-    final opacities = tester.widgetList<Opacity>(find.byType(Opacity)).toList();
-    expect(opacities[0].opacity, 1);
-    expect(opacities[2].opacity, 0);
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('分数 1000'), findsOneWidget);
+    final before = debugSemanticsDisableAnimations;
+    try {
+      debugSemanticsDisableAnimations = false;
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(body: CelebrationBody(body: '第一行\n分数 1000\n第三行')),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('分数 1000'), findsNothing);
+      final opacities = tester
+          .widgetList<Opacity>(find.byType(Opacity))
+          .toList();
+      expect(opacities[0].opacity, 1);
+      expect(opacities[2].opacity, 0);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('分数 1000'), findsOneWidget);
+    } finally {
+      debugSemanticsDisableAnimations = before;
+    }
   });
 
+  testWidgets('减少动态效果时直接显示结算分数', (tester) async {
+    final before = debugSemanticsDisableAnimations;
+    try {
+      debugSemanticsDisableAnimations = true;
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(body: CelebrationBody(body: '分数 1000')),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('分数 1000'), findsOneWidget);
+    } finally {
+      debugSemanticsDisableAnimations = before;
+    }
+  });
+}
+
+void _mapMotion() {
   testWidgets('level tile scales down while held and resets on release', (
     tester,
   ) async {

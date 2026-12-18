@@ -103,6 +103,8 @@ void _scenario(
 
 void _playbackTest(String name, WidgetTesterCallback exercise) {
   testWidgets(name, (t) async {
+    // 浏览器批量运行时，测试页可能在隐藏的标签中加载。明确从前台开始这次切换。
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     try {
       await exercise(t);
       expect(_audio.currentSong, 0);

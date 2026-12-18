@@ -51,8 +51,8 @@ void main() {
   for (final high in [false, true]) {
     testWidgets('下砸首领在同一层才结算最后一击，隔层 $high', (t) => _pound(t, high));
   }
-  testWidgets('恋语花散只清除当前镜头内的敌人，保护四边外、已死和暂停时的目标', _mixed);
-  testWidgets('恋语花散清掉露出一角的狂暴首领，保留掉落和终点判定', _rushingBoss);
+  testWidgets('花开有信只清除当前镜头内的敌人，保护四边外、已死和暂停时的目标', _mixed);
+  testWidgets('花开有信清掉露出一角的狂暴首领，保留掉落和终点判定', _rushingBoss);
 }
 
 Future<MacaronGame> _open(WidgetTester tester, int world) async {

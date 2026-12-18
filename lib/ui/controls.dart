@@ -69,6 +69,7 @@ class TouchControls extends StatefulWidget {
     this.onInteract,
     this.onSkill,
     this.onCycleSkill,
+    this.bloomButton,
     this.onVertical,
     this.onShoot,
     this.skillCooldown = 0,
@@ -88,6 +89,7 @@ class TouchControls extends StatefulWidget {
 
   /// 非空时，在技能键旁显示文字为「换」的小按钮，点按调用它。
   final VoidCallback? onCycleSkill;
+  final Widget? bloomButton;
 
   /// 摇杆上推 / 下拉：-1 / 1 / 0。飞机飞行时控制升降。
   final ValueChanged<int>? onVertical;
@@ -161,13 +163,13 @@ class _TouchControlsState extends State<TouchControls> {
     final duck = math.max(44.0, 54 * scale);
     final shoot = math.max(44.0, 48 * scale);
     final skill = math.max(46.0, 58 * scale);
-    final jumpX = jump / 2 + 6;
+    final jumpCenter = jump / 2 + 6;
     final duckX = jump + duck / 2 + 6 + 18 * scale;
     final shootX = duckX + (duck + shoot) / 2 + 5;
-    final groundY = jump / 2 + 6;
     // 矮屏把技能键放在蹲键上方，留出路标下沿和起跳点。
-    final skillY = groundY + 9 + (duck + skill) / 2;
+    final skillY = jumpCenter + 9 + (duck + skill) / 2;
     final skillX = duckX - 10 * scale;
+    final bloomY = math.max(skillY, jumpCenter + (jump + skill) / 2 + 6);
 
     Widget place(double x, double y, double d, Widget child) => Positioned(
       right: pad.right + _side + x - d / 2,
@@ -180,24 +182,26 @@ class _TouchControlsState extends State<TouchControls> {
     final tint = Color.lerp(widget.skillTint, Colors.white, .36)!;
     return [
       place(
-        jumpX,
-        groundY,
+        jumpCenter,
+        jumpCenter,
         jump,
         _hold('跳', jump, compact, tint, widget.onJumpHeld),
       ),
       if (widget.onDuck case final action?)
         place(
           duckX,
-          groundY + 6,
+          jumpCenter + 6,
           duck,
           _hold('蹲', duck, compact, MacaronColors.lilac, action),
         ),
       if (widget.onSkill != null)
         place(skillX, skillY, skill, _skill(skill, compact)),
+      if (widget.bloomButton case final bloom?)
+        place(jumpCenter, bloomY, skill, bloom),
       if (widget.onShoot case final action?)
         place(
           shootX,
-          groundY + 6,
+          jumpCenter + 6,
           shoot,
           _hold('快门', shoot, compact, MacaronColors.rose, action),
         ),

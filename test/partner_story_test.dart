@@ -23,8 +23,9 @@ void main() {
   test('loopy 先追查空位，第二关带来回声，画面暂不揭晓对象', () {
     final story = RunStory(0, 0, role: PlayerRole.lumei);
     final first = _cards(story);
-    expect(first, hasLength(3));
-    expect(first.last.text, allOf(contains('手机亮了'), contains('百分之十')));
+    expect(first, hasLength(4));
+    expect(first.last.speaker, '照片背后');
+    expect(first[2].text, allOf(contains('手机亮了'), contains('百分之十')));
     final choice = _cards(story);
     expect(choice, hasLength(2));
     expect(choice.last.choice, isNotNull);
@@ -48,7 +49,7 @@ void main() {
 }
 
 List<RunCard> _cards(RunStory deck) =>
-    deck.take(won: false, caught: false)!.cards;
+    deck.take(won: false)!.cards;
 
 void _timeline(PlayerRole role) {
   for (final second in [false, true]) {
@@ -67,7 +68,7 @@ void _timeline(PlayerRole role) {
       if (g == reveal || g == arrival) expect(deck.nextMark, .49);
       final cards = _cards(deck);
       expect(deck.shouldUnveil, g == reveal);
-      final neighbor = deck.take(won: false, caught: false);
+      final neighbor = deck.take(won: false);
       var unveiled = false;
       for (final card in [...cards, ...?neighbor?.cards]) {
         final frame = card.portrait;
@@ -185,7 +186,7 @@ void _endings() {
         recognized: true,
       );
       _cards(deck);
-      final mail = deck.take(won: true, caught: false)!.cards;
+      final mail = deck.take(won: true)!.cards;
       final ending = mail.singleWhere(
         (card) => card.portrait?.pose == PartnerPose.together,
       );

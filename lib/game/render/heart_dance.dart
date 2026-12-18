@@ -22,9 +22,7 @@ typedef DancePrompt = ({DanceCue cue, int found, int seconds});
 
 /// 跟着亮起的心跳三拍。只挂在游玩页，和关卡计分、纸鸟的三音暗号相互独立。
 class HeartDance extends Component {
-  HeartDance(this.game, {this.storyDue}) : super(priority: 99);
-
-  final bool Function()? storyDue;
+  HeartDance(this.game) : super(priority: 99);
 
   final MacaronGame game;
   final prompt = ValueNotifier<DancePrompt>((
@@ -90,9 +88,16 @@ class HeartDance extends Component {
     if (!isMounted || game.userPaused || game.player.dead) return null;
     if (cue == DanceCue.collect ||
         cue == DanceCue.rain ||
-        power.stage == LoveStage.airborne ||
-        power.stage == LoveStage.dance) {
+        power.stage != LoveStage.running) {
       return null;
+    }
+    if (_beat == 0 && power.startFlight()) {
+      _show(DanceCue.idle);
+      return switch (game.role) {
+        PlayerRole.boyfriend => AudioCue.postcardRe,
+        PlayerRole.girlfriend => AudioCue.postcardMi,
+        PlayerRole.lumei => AudioCue.postcardSol,
+      };
     }
     if (!_canDance) {
       _end(DanceCue.stopFirst);
@@ -133,49 +138,40 @@ class HeartDance extends Component {
     }
   }
 
+  bool castBloom() {
+    if (!isMounted || !game.levelReady || !power.castBloom()) return false;
+    game.greetFirstFlight(LovePower.bloomTime);
+    if (AudioService.instance.longing(game.role, reprise: _spoke)) {
+      _spoke = true;
+    }
+    return true;
+  }
+
   void _advancePower(double dt) {
-    final old = power.stage;
+    final old = power.motion;
+    final casting = power.stage == LoveStage.longing;
     final previousAge = power.age;
-    // 刚落地就到读信点，先让回忆打开。回到跑道再播放收翼的独白。
-    if (old == LoveStage.landing && storyDue?.call() == true) return;
-    power.update(
-      dt,
-      candy: game.collected - _collected,
-      manual: _beat > 0 || cue == DanceCue.collect || cue == DanceCue.rain,
-    );
+    power.update(dt);
     _aura.update(dt);
-    final stage = power.stage;
-    // 用模拟时间跨过盛放瞬间来结算。暂停和重绘都不会重复命中。
-    if (stage == LoveStage.longing &&
+    if (casting && power.stage != LoveStage.longing) {
+      game.dismissFlightGuest();
+    } else if (casting &&
         previousAge < LovePower.bloomTime &&
         power.age >= LovePower.bloomTime) {
       game.clearVisibleEnemiesForLove();
     }
-    _pose.gliding = power.steeringFlight && power.age > .24;
+    final motion = power.motion;
+    _pose.gliding = power.steeringFlight && power.motionAge > .24;
     if (game.role == PlayerRole.lumei) {
       game.player.loopyStep = _pose.gliding ? LumeiFrame.fly : null;
     }
-    if (stage == LoveStage.dance) {
-      _pose.celebrate(power.age / game.role.danceLength, dt);
+    if (motion == LoveStage.dance) {
+      _pose.celebrate(power.motionAge / game.role.danceLength, dt);
     } else if (old == LoveStage.dance) {
       _pose.active = false;
     }
-    if (stage == old) return;
-    if (old == LoveStage.longing) game.dismissFlightGuest();
-    final audio = AudioService.instance;
-    if (stage == LoveStage.dance) {
-      unawaited(
-        audio.collectNote(switch (game.role) {
-          PlayerRole.boyfriend => AudioCue.postcardRe,
-          PlayerRole.girlfriend => AudioCue.postcardMi,
-          PlayerRole.lumei => AudioCue.postcardSol,
-        }),
-      );
-    } else if (stage == LoveStage.airborne) {
-      unawaited(audio.powerUp());
-    } else if (stage == LoveStage.longing) {
-      game.greetFirstFlight(LovePower.bloomTime);
-      if (audio.longing(game.role, reprise: _spoke)) _spoke = true;
+    if (motion == LoveStage.airborne && old != motion && !casting) {
+      unawaited(AudioService.instance.powerUp());
     }
   }
 

@@ -164,7 +164,7 @@ class LetterWings {
     canvas.restore();
   }
 
-  /// 触地点先开一轮金边花，随后飞羽受重力回落。光环压扁在落脚面上。
+  /// 击杀处的金边在两侧展开，飞羽受重力回落，中心留给花瓣。
   void impact(Canvas canvas, Offset at, double t) {
     if (t <= 0 || t >= 1) return;
     final reach = 1 - (1 - t) * (1 - t) * (1 - t);
@@ -175,7 +175,7 @@ class LetterWings {
     for (final sign in const [-1.0, 1.0]) {
       canvas.save();
       canvas.scale(sign, 1);
-      for (var i = 0; i < 4; i++) {
+      for (var i = 0; i < 3; i++) {
         final sway = math.sin(i * 4 + sign + 7 * t);
         final x = (39 + 24 * i + 8 * sway) * reach;
         final y = -(340 - 46 * i + 30 * sway) * t + 226 * t * t;
@@ -186,7 +186,6 @@ class LetterWings {
         _pinion(canvas, alpha);
         canvas.restore();
         _glint(canvas, Offset(x - 5, y), 11 - 4 * t, alpha);
-        _glint(canvas, Offset(x + 12, y * .8 - 21), 6, alpha);
       }
       canvas.restore();
     }
@@ -214,7 +213,7 @@ class LetterWings {
         ..color = _pearl.withValues(alpha: alpha)
         ..strokeWidth = 2.6;
       canvas.drawPath(_petal, _line);
-      _glint(canvas, const Offset(91, 0), 11, alpha);
+      if (i.isEven) _glint(canvas, const Offset(91, 0), 8, alpha);
     }
     _shine(canvas, _ring, alpha);
     canvas.restore();

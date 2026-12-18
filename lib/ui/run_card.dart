@@ -4,6 +4,21 @@ import 'package:macaron_girlfriend_run/ui/partner.dart';
 
 enum MemoryKind { encounter, neighbor, letter }
 
+enum MemoryPrint {
+  fold,
+  map,
+  timetable,
+  pharmacy,
+  watch,
+  openTicket,
+  firstFrame,
+  burst,
+  departure,
+  umbrella,
+  stepCloser,
+  portrait,
+}
+
 /// 一幕里的物件、对话或选择。调查和选择都需要玩家明确操作。
 class RunCard {
   const RunCard(
@@ -13,6 +28,7 @@ class RunCard {
     this.choice,
     this.illustration,
     this.portrait,
+    this.image,
   });
 
   final String speaker;
@@ -21,10 +37,18 @@ class RunCard {
   final MemoryChoice? choice;
   final int? illustration;
   final PartnerFrame? portrait;
+  final MemoryPrint? image;
 }
 
 class MemorySequence {
-  const MemorySequence(this.world, this.level, this.kind, this.cards);
+  const MemorySequence(
+    this.world,
+    this.level,
+    this.kind,
+    this.cards, {
+    this.runner = PlayerRole.lumei,
+  });
+  final PlayerRole runner;
   final int world;
   final int level;
   final MemoryKind kind;

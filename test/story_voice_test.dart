@@ -100,15 +100,14 @@ void main() {
 
 Future<void> _route(PlayerRole role) async {
   final story = RunStory(0, 0, role: role);
-  final encounter = story.take(won: false, caught: true)!;
-  final neighbor = story.take(won: false, caught: true)!;
-  final early = RunStory(0, 0, role: role).take(won: false, caught: false)!;
+  final encounter = story.take(won: false)!;
+  final neighbor = story.take(won: false)!;
   final repeat = RunStory(
     0,
     0,
     role: role,
     lastRead: story.path,
-  ).take(won: false, caught: false)!;
+  ).take(won: false)!;
   final names = [
     for (final i in encounter.cards.asMap().keys)
       encounter.recording(role, i, null),
@@ -130,15 +129,15 @@ Future<void> _route(PlayerRole role) async {
   expect(names, [
     for (final scene in scenes) 'audio/suyan/${role.name}_$scene.mp3',
   ]);
-  expect(early.cards.length, 3);
-  expect(early.recording(role, 3, null), isNull);
-  expect(early.recording(role, -1, null), isNull);
+  expect(encounter.cards.length, 4);
+  expect(encounter.recording(role, 4, null), isNull);
+  expect(encounter.recording(role, -1, null), isNull);
   expect(neighbor.recording(role, 2, null), isNull);
   expect(repeat.recording(role, 0, null), names[5]);
   expect(repeat.recording(role, 1, true), names.last);
   for (final other in [RunStory(1, 0), RunStory(0, 1)]) {
     expect(
-      other.take(won: false, caught: true)!.recording(role, 0, null),
+      other.take(won: false)!.recording(role, 0, null),
       isNull,
     );
   }

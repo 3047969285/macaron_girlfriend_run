@@ -9,6 +9,7 @@ import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/game/render/heart_dance.dart';
 import 'package:macaron_girlfriend_run/game/render/letter_motion.dart';
+import 'package:macaron_girlfriend_run/game/render/love_power.dart';
 import 'package:macaron_girlfriend_run/main.dart';
 import 'package:macaron_girlfriend_run/ui/controls.dart';
 import 'package:macaron_girlfriend_run/ui/dance_button.dart';
@@ -40,6 +41,7 @@ void main() {
   }
   testWidgets('手机二段跳越过触发点，落地后才开启回忆', _clearJump);
   testWidgets('起舞中暂停、重按、移动和超时', _interruptDance);
+  testWidgets('手机点花开有信和键盘 K 共用冷却，暂停冻结，连按只结算一次', _manualBloom);
   testWidgets('双蝶伴飞从第三拍开始计时，实际跑过三颗糖开花，超时可重新起舞', _flowerChase);
   testWidgets('小屏、副键、底栏和刘海不挤占触控范围', _buttonSizes);
   testWidgets('长跳期间第二根手指抬起或取消不会提前结束跳跃', _hold);
@@ -251,6 +253,48 @@ Future<void> _flowerChase(WidgetTester t) async {
   await t.pump(const Duration(seconds: 4));
 }
 
+Future<void> _manualBloom(WidgetTester t) async {
+  final game = await _play(t, size: const Size(667, 320));
+  final button = find.byKey(bloomButtonKey).hitTestable();
+  final power = game.world.children.whereType<HeartDance>().single.power;
+  _ticks(game, 18);
+  expect(game.collected, 0);
+  expect(power.cooldown, 0);
+  expect(t.getSize(button).shortestSide, greaterThanOrEqualTo(44));
+  final jump = await t.startGesture(t.getCenter(find.text('跳').hitTestable()));
+  _ticks(game, 6);
+  final speed = game.player.velocity.clone();
+  await t.tap(button);
+  expect(power.stage, LoveStage.longing);
+  expect(game.player.velocity, speed);
+  expect(game.jumpHeld, isTrue);
+  await jump.up();
+  await t.pump();
+  expect(find.text('12s'), findsOneWidget);
+  _ticks(game, 30);
+  final left = power.cooldown;
+  await t.tap(button);
+  await t.sendKeyEvent(LogicalKeyboardKey.keyK);
+  await t.pump();
+  expect(power.cooldown, left);
+  game.setPaused(true);
+  _ticks(game, 80);
+  expect(power.cooldown, left);
+  game.setPaused(false);
+  game.pauseEngine();
+  _ticks(game, 52);
+  expect(game.kills, 1);
+  _ticks(game, 643);
+  expect(power.cooldown, 0);
+  expect(game.kills, 1);
+  await t.sendKeyEvent(LogicalKeyboardKey.keyK);
+  await t.pump();
+  expect(power.cooldown, 12);
+  expect(find.textContaining('K   12s'), findsOneWidget);
+  await t.pumpWidget(const SizedBox.shrink());
+  await t.pump(const Duration(seconds: 4));
+}
+
 Future<void> _interruptDance(WidgetTester t) async {
   final game = await _play(t);
   final dance = game.world.children.whereType<HeartDance>().single;
@@ -277,9 +321,10 @@ Future<void> _interruptDance(WidgetTester t) async {
   _ticks(game, 2);
   expect(dance.cue, DanceCue.idle);
   await t.tap(button);
-  expect(dance.cue, DanceCue.stopFirst);
+  expect(dance.power.stage, LoveStage.dance);
   game.rightPressed = false;
   _ticks(game, 70);
+  expect(dance.power.stage, LoveStage.running);
   expect(dance.cue, DanceCue.idle);
   await t.pumpWidget(const SizedBox.shrink());
   await t.pump(const Duration(seconds: 4));

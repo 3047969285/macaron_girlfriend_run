@@ -27,7 +27,8 @@ void main() {
 
   group('旋律与结局', _melody);
   group('存档分区', _saveSlots);
-  group('相册与触控', _album);
+  group('相册', _album);
+  group('触控', _albumControls);
   testWidgets('横屏小窗可翻相册，关掉重进仍能看到照片', _browseAlbum);
 }
 
@@ -207,12 +208,17 @@ void _album() {
     expect(indices.any(save.hasSnapshot), isFalse);
     expect(save.snapshotIndices, isEmpty);
   });
+}
 
-  testWidgets('真实摇杆通过雨街前三颗糖，过关前不写入相册', (t) async {
+void _albumControls() {
+  testWidgets('摇杆走过长椅不触发拾取，屋檐前三张相片仍可奏出三个音', (t) async {
     await save.init(slot: SaveSlot.album);
     final run = await PhoneRun.start(t, 0, 0, 60);
     expect(run.game.photoDeveloped, isFalse);
     await run.advance(14);
+    expect(run.game.collected, 0);
+    expect(run.game.phrase.count, 0);
+    await run.advance(23);
     expect(run.game.phrase.count, 3);
     expect(run.game.photoDeveloped, isTrue);
     expect(run.game.fx.stars.count, greaterThan(0));

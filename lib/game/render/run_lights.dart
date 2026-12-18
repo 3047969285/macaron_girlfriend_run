@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flame/components.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
+import 'package:macaron_girlfriend_run/data/lyric_world.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/game/render/light_ink.dart';
@@ -12,12 +13,12 @@ import 'package:macaron_girlfriend_run/game/render/run_light_art.dart';
 import 'package:macaron_girlfriend_run/game/render/song_sky.dart';
 
 enum _Cue {
-  foot(.58),
-  pickup(.64),
-  launch(.55),
-  landing(.66),
-  impact(.86),
-  salute(1.24);
+  foot(.36),
+  pickup(.46),
+  launch(.39),
+  landing(.48),
+  impact(.48),
+  salute(.96);
 
   const _Cue(this.duration);
   final double duration;
@@ -25,7 +26,7 @@ enum _Cue {
 
 typedef _Pulse = ({_Cue cue, Offset at, double born, double facing});
 
-/// 天幕和烟花都放在地形下，角色附近的脉冲记录世界坐标，不跟镜头滑动。
+/// 天幕和光痕都放在地形下，角色附近的脉冲记录世界坐标，不跟镜头滑动。
 class RunLights extends Component {
   RunLights(this.game, LovePower power)
     : finale = LoveFinale(power),
@@ -33,7 +34,7 @@ class RunLights extends Component {
 
   final MacaronGame game;
   final LoveFinale finale;
-  late final _art = RunLightArt(LightInk(game.role));
+  late final _art = RunLightArt(LightInk(game.role), game.songTheme);
   late final _sky = SongSky(game.worldIndex);
   final _pulses = <_Pulse>[];
   static const capacity = 18;
@@ -44,6 +45,17 @@ class RunLights extends Component {
   bool _firstStride = true;
   double _nextBurst = 0;
   int _collected = 0;
+  double _captionLeft = 0;
+  static const _readingTime = 4.2;
+
+  // 让起舞、飞行和收翼先演完。照片题字在固定字幕栏停留，不跟角色飘走。
+  String? get photoLine {
+    if (_captionLeft <= 0 || _captionLeft > _readingTime) return null;
+    if (finale.power.stage != LoveStage.running) return null;
+    final index = LyricWorld.snapshotIndex(game.worldIndex, game.levelIndex);
+    return LyricWorld.snapshots[index];
+  }
+
   int _skills = 0;
   Offset? _last;
   Offset? _flag;
@@ -58,11 +70,10 @@ class RunLights extends Component {
     _sync(game.player.position.toOffset());
     _energy = 1;
     final feet = _last!;
-    _emit(_Cue.landing, feet);
     _welcome(feet, 80, .18);
   }
 
-  // 近景横屏的天空很矮，礼花中心要留在歌词栏之下。
+  // 近景横屏的天空很矮，光点要留在歌词栏之下。
   void _welcome(Offset feet, double lead, double delay) {
     final view = game.camera.visibleWorldRect;
     if (view.isEmpty || !view.isFinite) return;
@@ -83,6 +94,7 @@ class RunLights extends Component {
   void _reset() {
     _last = null;
     _pulses.clear();
+    _captionLeft = 0;
     _stride = _energy = _nextBurst = 0;
   }
 
@@ -132,6 +144,9 @@ class RunLights extends Component {
     _energy = math.max(0, _energy - step * .67);
     _pulses.removeWhere((item) => _clock - item.born >= item.cue.duration);
     _steps(feet, (feet.dx - previous.dx).abs());
+    if (_captionLeft > 0 && finale.power.stage == LoveStage.running) {
+      _captionLeft -= step;
+    }
     _collect(feet);
     final current = _activeSkills();
     if (current & ~_skills != 0) {
@@ -155,13 +170,13 @@ class RunLights extends Component {
       _stride = 0;
       return;
     }
-    // 加载遮罩或剧情可能挡住进场礼花，把第二束留给玩家第一次起跑。
+    // 进场余光已消退时才在起步补一次，避免叠在同一片天空。
     if (_firstStride && distance > 0) {
       _firstStride = false;
-      _welcome(feet, 156, 0);
+      if (salutes == 0) _welcome(feet, 136, 0);
     }
     _stride += distance;
-    const length = 62;
+    const length = 88;
     if (_stride < length) return;
     _stride %= length;
     _emit(_Cue.foot, feet.translate(0, p.visualLift - 2));
@@ -171,6 +186,9 @@ class RunLights extends Component {
     final previous = _collected;
     _collected = game.collected;
     if (_collected <= previous) return;
+    if (previous < game.photoTarget && game.photoDeveloped) {
+      _captionLeft = _readingTime + .25;
+    }
     _energy = math.min(1, _energy + .48);
     _emit(_Cue.pickup, feet.translate(0, -game.player.hitHeight * .54));
     const reward = SongWorldTheme.rewardInterval;
@@ -197,30 +215,28 @@ class RunLights extends Component {
     if (!view.isFinite || view.isEmpty) return;
     final stage = finale.power.stage;
     final lit = stage == LoveStage.airborne || stage == LoveStage.dance;
-    _sky.paint(canvas, view, _clock, lit ? 1 : _energy);
+    // 心跳同频与花开有信各自占用主画面，普通装饰不争抢视线。
     if (finale.active) {
       finale.paintBackdrop(canvas, view);
       return;
     }
-    final bounds = view.inflate(196);
-    for (final item in _pulses) {
-      if (lit && item.cue == _Cue.salute) continue;
-      if (_clock > item.born && bounds.contains(item.at)) {
-        _drawPulse(canvas, item);
-      }
+    if (lit || stage == LoveStage.landing) return;
+    _sky.paint(canvas, view, _clock, _energy);
+    final bounds = view.inflate(105);
+    // 同一位置只显示最近的反馈。延迟中的光点不会遮住已经出现的那一拍。
+    var visible = 0;
+    for (var i = _pulses.length - 1; i >= 0; i--) {
+      final item = _pulses[i];
+      if (_clock <= item.born || !bounds.contains(item.at)) continue;
+      final layer = switch (item.cue) {
+        _Cue.foot || _Cue.launch || _Cue.landing => 1,
+        _Cue.impact || _Cue.pickup => 2,
+        _Cue.salute => 4,
+      };
+      if ((visible & layer) != 0) continue;
+      visible |= layer;
+      _drawPulse(canvas, item);
     }
-    if (lit) return;
-    final speed = (p.velocity.x.abs() / GameConstants.runSpeed).clamp(0.0, 1.0);
-    canvas.save();
-    canvas.translate(p.x, p.y + p.visualLift);
-    canvas.scale(p.facingRight ? _scale : -_scale, _scale);
-    if (!p.ducking) {
-      _art.satellites(canvas, _clock, speed, .75 + .25 * _energy);
-    }
-    if (speed > .78 || p.skillDashing || p.vehicleBoosting) {
-      _art.rush(canvas, _clock, .78);
-    }
-    canvas.restore();
   }
 
   // 广角手机下世界坐标会缩到 56%，只补偿装饰线和徽章，保留原碰撞尺寸。
@@ -242,9 +258,9 @@ class RunLights extends Component {
       case _Cue.landing:
         _art.ring(c, t, rising: false);
       case _Cue.impact:
-        _art.firework(c, t, 94);
+        _art.impact(c, t);
       case _Cue.salute:
-        _art.firework(c, t, 131);
+        _art.glimmer(c, t);
     }
     c.restore();
   }

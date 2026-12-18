@@ -72,7 +72,6 @@ Future<PhoneRun> _crossTowers(WidgetTester tester, int hz, bool upper) async {
     (p) => p.origin.x == (axis - 3) * tile,
   );
   final floor = (game.level.height - 2) * tile;
-  var earlyBloom = false;
   if (upper) {
     await run.advance(8.6);
     await run.advance(14.55, jump: true, settle: .25);
@@ -88,16 +87,9 @@ Future<PhoneRun> _crossTowers(WidgetTester tester, int hz, bool upper) async {
     await run.advance(18.4);
     await run.advance(19.05, jump: true);
     await run.advance(24.8, settle: .2);
-    // 跳键与起舞结束接近同一帧。按真实收翼阶段判断这一轮何时清屏。
     final power = game.world.children.whereType<HeartDance>().single.power;
-    earlyBloom = power.stage == LoveStage.longing;
-    if (earlyBloom) {
-      expect(
-        game.camera.visibleWorldRect.overlaps(mirror.toAbsoluteRect()),
-        isTrue,
-      );
-      expect(power.age, lessThan(LovePower.bloomTime));
-    }
+    expect(power.stage, LoveStage.running);
+    expect(power.cooldown, 0);
     await run.approach(mirror, 128);
     await run.cast();
     expect(game.player.invincibleTimer, greaterThan(0));
@@ -109,8 +101,8 @@ Future<PhoneRun> _crossTowers(WidgetTester tester, int hz, bool upper) async {
   }
   await run.advance(53.55);
   expect(game.spawnPoint.x, 53.5 * tile);
-  expect(mirror.hitPoints, earlyBloom ? 0 : 2);
-  expect(game.kills, earlyBloom ? 1 : 0);
+  expect(mirror.hitPoints, 2);
+  expect(game.kills, 0);
   expect(game.collected, upper ? lessThan(8) : equals(16));
   expect(game.peaSeeds.single.collected, upper);
   return run;

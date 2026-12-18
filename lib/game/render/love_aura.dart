@@ -47,16 +47,16 @@ class LoveAura {
       return;
     }
     _sample += dt;
-    if (_sample < .023) return;
-    _sample %= .023;
-    if (_trail.length >= 19) _trail.removeAt(0);
+    if (_sample < .032) return;
+    _sample %= .032;
+    if (_trail.length >= 11) _trail.removeAt(0);
     _trail.add(power.game.player.position.toOffset());
   }
 
   void paint(Canvas c, Offset at) {
     final stage = power.stage;
     final t = power.age;
-    if (stage == LoveStage.running && power.hearts == 0) return;
+    if (stage == LoveStage.running) return;
     if (_trail.length > 1) _ribbons(c);
     if (stage == LoveStage.longing) {
       final camera =
@@ -73,12 +73,10 @@ class LoveAura {
     final h = _role == PlayerRole.lumei ? 104.0 : 133.0;
     switch (stage) {
       case LoveStage.running:
-        for (var i = 0; i < power.hearts; i++) {
-          _heartLight(c, 20 * (i - (power.hearts - 1) / 2), -h);
-        }
+        return;
       case LoveStage.dance:
         _crescendo.dance(c, t / _role.danceLength);
-        _say(c, '爱的力量', -h - 28);
+        _say(c, LoveNames.dance, -h - 28);
       case LoveStage.airborne:
         _wings ??= LoveWings(_role, _silk);
         _wings!.paint(c, t, h);
@@ -87,7 +85,7 @@ class LoveAura {
         if (t < .58) _fallingPetals(c, t / .58);
       case LoveStage.longing:
         _heartLight(c, 0, -h - 44);
-        _say(c, '恋语花散', -h - 12);
+        _say(c, LoveNames.bloom, -h - 12);
     }
     c.restore();
   }

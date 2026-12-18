@@ -26,7 +26,7 @@ class RoleRoute extends Component {
   @override
   void onMount() {
     super.onMount();
-    _art = RoleRouteArt(game.role, game.songTheme.light);
+    _art = RoleRouteArt(game.role, game.songTheme);
     final plan = RoleRoutePlan(game.level, game.role);
     for (final path in plan.decks()) {
       for (final point in path) {
@@ -89,7 +89,7 @@ class RoleRoute extends Component {
     final at = Vector2(marker.dx, marker.dy);
     game.fx.coinSparkle(at);
     final label = switch (game.role) {
-      PlayerRole.boyfriend => '信送到了',
+      PlayerRole.boyfriend => '乘风而过',
       PlayerRole.girlfriend => '花开了',
       PlayerRole.lumei => '接住星星',
     };
@@ -182,7 +182,7 @@ class _RouteDeck extends StagePlatform {
       return;
     }
     route._claim(index, rect.topCenter.translate(0, -48));
-    // 第一次顺着糖星跑才回弹。原地、回头和已点亮的落点都能正常站立。
+    // 第一次顺着星光跑才回弹。原地、回头和已点亮的落点都能正常站立。
     if (game.role == PlayerRole.lumei &&
         !_last &&
         game.rightPressed &&

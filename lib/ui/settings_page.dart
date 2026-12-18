@@ -344,7 +344,7 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget _voiceControl() => Row(
     children: [
       Expanded(
-        child: _toggle('恋语花散 · 人声', voice, (v) {
+        child: _toggle('${LoveNames.bloom} · 人声', voice, (v) {
           _audio.stopFinale();
           setState(() => voice = v);
           _save.setLoveVoiceEnabled(v);

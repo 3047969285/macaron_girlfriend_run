@@ -3,12 +3,15 @@ import 'dart:ui';
 
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 
+import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
+import 'package:macaron_girlfriend_run/game/render/song_landing.dart';
+
 /// 支路的台面和信物各录制一次。台面以实际落脚点正中为原点。
 class RoleRouteArt {
-  RoleRouteArt(this.role, this.light);
+  RoleRouteArt(this.role, this.theme);
 
   final PlayerRole role;
-  final Color light;
+  final SongWorldTheme theme;
   final _paint = Paint();
   Picture? _deck;
   Picture? _charm;
@@ -64,30 +67,8 @@ class RoleRouteArt {
   }
 
   void _surface(Canvas c) {
-    final ink = switch (role) {
-      PlayerRole.boyfriend => _blue,
-      PlayerRole.girlfriend => _rose,
-      PlayerRole.lumei => _jam,
-    };
-    c.drawOval(
-      const Rect.fromLTWH(-42, 7, 84, 14),
-      _paint..color = ink.withAlpha(100),
-    );
-    switch (role) {
-      case PlayerRole.boyfriend:
-        _paper(c);
-      case PlayerRole.girlfriend:
-        _petals(c);
-      case PlayerRole.lumei:
-        _candy(c);
-    }
-    final edge = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(-48, -2, 96, 6),
-      const Radius.circular(3),
-    );
-    c.drawRRect(edge, _paint..color = ink);
-    c.drawRRect(edge.deflate(1.25), _paint..color = _cream);
-    c.drawRRect(edge.deflate(2.5), _paint..color = light);
+    c.translate(-48, 0);
+    SongLanding(c, theme, 96, Landing.open, variant: role.index).draw();
   }
 
   void _paper(Canvas c) {
@@ -123,63 +104,11 @@ class RoleRouteArt {
     }
   }
 
-  void _petals(Canvas c) {
-    for (var i = -3; i <= 3; i++) {
-      c.save();
-      c.translate(i * 8.0, 5);
-      c.rotate(-.34 * i);
-      final leaf = Rect.fromLTWH(-11, -4, 22, 25 - i.abs() * 1.5);
-      c.drawOval(leaf, _paint..color = _rose);
-      c.drawOval(
-        leaf.deflate(1.6),
-        _paint
-          ..color = i.isEven
-              ? const Color(0xffff9da0)
-              : const Color(0xffe35e85),
-      );
-      c.drawOval(leaf.deflate(5), _paint..color = const Color(0x70fff3bf));
-      c.restore();
-    }
-    for (var i = -2; i <= 2; i++) {
-      c.drawCircle(
-        Offset(i * 8.0, 8 - i.abs() * 1.1),
-        2.5,
-        _paint..color = _gold,
-      );
-    }
-  }
-
-  void _candy(Canvas c) {
-    const radius = Radius.circular(11);
-    final cookie = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(-45, 0, 90, 20),
-      radius,
-    );
-    c.drawRRect(cookie, _paint..color = _jam);
-    c.drawRRect(cookie.deflate(2), _paint..color = const Color(0xffffaa67));
-    c.save();
-    c.clipRRect(cookie.deflate(2));
-    for (var i = -52.0; i < 52; i += 18) {
-      c.save();
-      c.translate(i, 10);
-      c.rotate(.53);
-      c.drawRect(const Rect.fromLTWH(-4, -14, 8, 28), _paint..color = _cream);
-      c.restore();
-    }
-    c.restore();
-    c.drawCircle(const Offset(0, 11), 11, _paint..color = _jam);
-    c.save();
-    c.translate(0, 11);
-    c.scale(.43);
-    c.drawPath(_star(), _paint..color = _gold);
-    c.restore();
-  }
-
   void _keepsake(Canvas c) {
     final shimmer = Gradient.radial(
       Offset.zero,
       43,
-      [_cream, light.withAlpha(100), light.withAlpha(0)],
+      [_cream, theme.light.withAlpha(100), theme.light.withAlpha(0)],
       const [0, .48, 1],
     );
     c.drawCircle(Offset.zero, 43, _paint..shader = shimmer);
@@ -187,7 +116,10 @@ class RoleRouteArt {
     shimmer.dispose();
     switch (role) {
       case PlayerRole.boyfriend:
-        _letter(c);
+        c.rotate(-.25);
+        c.scale(.53);
+        c.translate(0, -9);
+        _paper(c);
       case PlayerRole.girlfriend:
         _flower(c);
       case PlayerRole.lumei:
@@ -200,25 +132,6 @@ class RoleRouteArt {
         c.drawPath(star, _paint..color = const Color(0xffffdf62));
         c.drawCircle(const Offset(-6, -5), 3, _paint..color = _cream);
     }
-  }
-
-  void _letter(Canvas c) {
-    final frame = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(-21, -14, 42, 28),
-      const Radius.circular(4),
-    );
-    c.rotate(-.14);
-    c.drawRRect(frame, _paint..color = _blue);
-    c.drawRRect(frame.deflate(2.5), _paint..color = const Color(0xffb7e5f4));
-    final flap = Path()
-      ..moveTo(-19, -11)
-      ..lineTo(19, -11)
-      ..lineTo(0, 5)
-      ..close();
-    c.drawPath(flap.shift(const Offset(0, 2)), _paint..color = _blue);
-    c.drawPath(flap, _paint..color = _cream);
-    c.drawCircle(const Offset(0, 4), 5, _paint..color = _rose);
-    c.drawCircle(const Offset(-1, 3), 2, _paint..color = _gold);
   }
 
   void _flower(Canvas c) {

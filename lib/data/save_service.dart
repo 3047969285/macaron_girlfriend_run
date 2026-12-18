@@ -383,18 +383,25 @@ class SaveService {
     }
   }
 
-  // 新剧情单独记已读，保留上个版本的阅读记录和已做选择。
-  String _readKey(PlayerRole role, {int version = 2}) =>
+  // 首张相片、各章收尾和重逢篇有新镜头。其他关卡仍沿用原来的已读状态。
+  int _storyEdition(int global) {
+    final last = (global + 1) % GameConstants.levelsPerWorld == 0;
+    final reunion = global >= SongProfile.storyLevels - GameConstants.levelsPerWorld;
+    return global == 0 || last || reunion ? 3 : 2;
+  }
+
+  String _readKey(PlayerRole role, {required int version}) =>
       _progress('story.read.v$version.${role.name}');
 
   // 每关一位，只记最近读完的那条路线。旧档、坏档都当作第一次见到。
-  String _readPaths(PlayerRole role) {
-    final saved = _prefs?.get(_readKey(role));
+  String _readPaths(String key) {
+    final saved = _prefs?.get(key);
     return saved is String && saved.length <= SongProfile.storyLevels ? saved : '';
   }
 
   int? lastReadPath(int global, PlayerRole role) {
-    final text = _readPaths(role);
+    final key = _readKey(role, version: _storyEdition(global));
+    final text = _readPaths(key);
     if (global < 0 || global >= text.length) return null;
     return int.tryParse(text[global]);
   }
@@ -403,11 +410,12 @@ class SaveService {
     if (global < 0 || global >= SongProfile.storyLevels || path < 0 || path > 8) {
       return;
     }
-    final text = _readPaths(role);
+    final key = _readKey(role, version: _storyEdition(global));
+    final text = _readPaths(key);
     final next = text.padRight(global + 1, '-').replaceRange(global, global + 1, '$path');
     if (next == text) return;
     try {
-      await _prefs?.setString(_readKey(role), next);
+      await _prefs?.setString(key, next);
     } catch (_) {
       // 浏览器存储受限时，仍然可以领取奖励并解锁下一关。
     }
@@ -501,8 +509,9 @@ class SaveService {
     for (final role in PlayerRole.values) {
       await _prefs?.remove(_choices(role));
       await _prefs?.remove(_face(role));
-      await _prefs?.remove(_readKey(role));
-      await _prefs?.remove(_readKey(role, version: 1));
+      for (final version in const [1, 2, 3]) {
+        await _prefs?.remove(_readKey(role, version: version));
+      }
     }
     await _prefs?.remove(_keySnapshots);
     for (var w = 0; w < GameConstants.worldCount; w++) {

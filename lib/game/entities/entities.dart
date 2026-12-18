@@ -1,3 +1,4 @@
+import 'package:macaron_girlfriend_run/game/render/song_landing.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_crown_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_snow_art.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_sand_art.dart';
@@ -1897,7 +1898,7 @@ class SoftEnemy extends PositionComponent with _VisibleInWorld {
   }
 }
 
-/// 保留最后一帧供击败动效使用。恋语花散由同一段演出接手消散音画。
+/// 保留最后一帧供击败动效使用。花开有信由同一段演出接手消散音画。
 class EnemyDeathVisual extends PositionComponent {
   EnemyDeathVisual(this.enemy, {this.blossom = false})
     : super(
@@ -1917,15 +1918,33 @@ class EnemyDeathVisual extends PositionComponent {
     if (age >= duration) removeFromParent();
   }
 
+  final _afterglow = Paint();
+
   @override
   void render(Canvas canvas) {
     final p = progress;
-    canvas.saveLayer(
-      null,
-      Paint()..color = Colors.white.withValues(alpha: 1 - p),
+    if (p >= 1) return;
+    // 用最后一帧本身作遮罩。金色轮廓只出现在命中目标上，连杀时不会闪全屏。
+    final center = size.x / 2;
+    final lift = (blossom ? 44 : 29) * (2 - p) * p;
+    final recoil = math.sin(math.pi * math.min(1, p * 2.8));
+    final scale = 1 - .74 * p * p;
+    final flash = math.sin(math.pi * math.sqrt(p));
+    final ink = blossom ? const Color(0xffffd2df) : const Color(0xffffedae);
+    _afterglow
+      ..color = Colors.white.withValues(alpha: 1 - p * p)
+      ..colorFilter = ColorFilter.mode(
+        ink.withValues(alpha: .92 * flash),
+        BlendMode.srcATop,
+      );
+    final at = Offset(center, size.y - lift);
+    canvas.saveLayer(Rect.fromCircle(center: at, radius: 110), _afterglow);
+    canvas.translate(at.dx, at.dy);
+    canvas.rotate((blossom ? .16 : -.25) * p * enemy.dir);
+    canvas.scale(
+      enemy.dir * scale * (1 + .16 * recoil),
+      scale * (1 - .21 * recoil),
     );
-    canvas.translate(size.x / 2, size.y);
-    canvas.scale(enemy.dir * (1 - p * 0.5), 1 - p * 0.5);
     enemy._drawAppearance(canvas);
     canvas.restore();
   }
@@ -3130,7 +3149,7 @@ class StagePlatform extends PositionComponent {
         Offset.zero & size.toSize(),
         const Radius.circular(7),
       );
-      canvas.drawRRect(slab, Paint()..color = _flavor.$1.withValues(alpha: .4));
+      canvas.drawRRect(slab, Paint()..color = const Color(0x64ffbd8d));
       return;
     }
     canvas.drawPicture(_surface ??= _recordSurface());
@@ -3141,82 +3160,51 @@ class StagePlatform extends PositionComponent {
     }
   }
 
-  // 同一种机关在六个世界中保留同一种配色。只录制静态糖壳，裂纹与方向随物理状态绘制。
   Picture? _surface;
-  (Color, Color) get _flavor => switch (kind) {
-    StagePlatformKind.oneWay => (MacaronColors.sky, const Color(0xff43628b)),
-    StagePlatformKind.mover => (MacaronColors.lilac, const Color(0xff774d99)),
-    StagePlatformKind.verticalMover => (
-      MacaronColors.mint,
-      const Color(0xff206a70),
-    ),
-    StagePlatformKind.crumble || StagePlatformKind.coastCart => (
-      MacaronColors.lemon,
-      const Color(0xffae5630),
-    ),
-  };
+  SongWorldTheme? _theme;
+  double _drop = 0;
+
+  // 只在台下确实是平地时落柱，留出坑洞、空中岔路和专属机关的轮廓。
+  void placeInStreet(SongWorldTheme theme, LevelData level) {
+    _theme = theme;
+    if (kind != StagePlatformKind.oneWay ||
+        underlay != null ||
+        paintSurface != null ||
+        tiles < 3) {
+      return;
+    }
+    const tile = GameConstants.tileSize;
+    final x = (origin.x / tile).round();
+    final y = (origin.y / tile).round();
+    final floor = level.height - 2;
+    if (floor - y < 3 || floor - y > 5) return;
+    for (var i = x; i < x + tiles; i++) {
+      if (level.tileAt(i, floor) != '#') return;
+      for (var j = y + 1; j < floor; j++) {
+        if ('U=OXID#?'.contains(level.tileAt(i, j))) return;
+      }
+    }
+    _drop = (floor - y) * tile;
+  }
 
   Picture _recordSurface() {
     final recorder = PictureRecorder();
     final canvas = Canvas(recorder);
-    final (shell, rim) = _flavor;
-    final slab = Offset.zero & size.toSize();
-    final body = RRect.fromRectAndRadius(slab, const Radius.circular(7));
-    final paint = Paint();
-    canvas.drawRRect(
-      body.shift(const Offset(0, 2.4)),
-      paint..color = const Color(0x6645273d),
-    );
-    canvas.drawRRect(body, paint..color = rim);
-    final glaze = LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [Colors.white, shell, rim, rim, shell, rim],
-      stops: const [0, .21, .39, .66, .74, 1],
-    ).createShader(slab);
-    canvas.drawRRect(body.deflate(1), paint..shader = glaze);
-    paint.shader = null;
-    glaze.dispose();
-    canvas.drawRect(
-      Rect.fromLTWH(6, 1, size.x - 12, 1.6),
-      paint..color = const Color(0xfffff8dd),
-    );
-    _decorateSurface(canvas, paint, rim);
+    final type = switch (kind) {
+      _ when underlay != null => Landing.trim,
+      StagePlatformKind.oneWay => Landing.open,
+      StagePlatformKind.crumble => Landing.fragile,
+      _ => Landing.moving,
+    };
+    SongLanding(
+      canvas,
+      _theme ?? SongWorldTheme.firstLove,
+      size.x,
+      type,
+      drop: _drop,
+      variant: (origin.x / GameConstants.tileSize).round(),
+    ).draw();
     return recorder.endRecording();
-  }
-
-  void _decorateSurface(Canvas canvas, Paint paint, Color rim) {
-    const butter = Color(0xffffe4a9);
-    if (kind == StagePlatformKind.oneWay) {
-      for (var x = 16.0; x <= size.x - 16; x += 16) {
-        if (x % 48 == 0) {
-          canvas.save();
-          canvas.translate(x, 8);
-          canvas.rotate(math.pi / 4);
-          canvas.drawRect(
-            const Rect.fromLTWH(-2.8, -2.8, 5.6, 5.6),
-            paint..color = butter,
-          );
-          canvas.restore();
-        } else {
-          canvas.drawRRect(
-            RRect.fromLTRBR(x - 5, 7.1, x + 5, 8.9, const Radius.circular(1)),
-            paint..color = const Color(0xfffffaf1),
-          );
-        }
-      }
-    }
-    for (final x in [6.5, size.x - 6.5]) {
-      final center = Offset(x, 8);
-      canvas.drawCircle(center, 4.6, paint..color = rim);
-      canvas.drawCircle(center, 3.6, paint..color = const Color(0xffcc8456));
-      canvas.drawCircle(center - const Offset(0, .6), 3, paint..color = butter);
-      canvas.drawCircle(
-        center - const Offset(1, 1.7),
-        1.3,
-        paint..color = Colors.white,
-      );
-    }
   }
 
   void _drawCracks(Canvas canvas) {
@@ -3253,7 +3241,19 @@ class StagePlatform extends PositionComponent {
       ..strokeWidth = 2
       ..strokeJoin = StrokeJoin.round;
     canvas.save();
-    canvas.translate(size.x / 2, size.y / 2);
+    canvas.translate(size.x / 2, underlay == null ? 14 : 6);
+    canvas.drawCircle(
+      Offset.zero,
+      8.4,
+      Paint()..color = const Color(0xff2e4651),
+    );
+    canvas.drawCircle(
+      Offset.zero,
+      7.5,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = const Color(0xffffebb3),
+    );
     if (!horizontal) canvas.rotate(math.pi / 2);
     if (!forward && kind != StagePlatformKind.coastCart) canvas.scale(-1, 1);
     canvas.drawPath(arrow, paint);

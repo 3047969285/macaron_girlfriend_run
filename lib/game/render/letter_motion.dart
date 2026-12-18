@@ -23,7 +23,7 @@ class LetterMotion extends Component {
   final _blossoms = <({Offset at, double birth})>[];
   LoveSilk? _petals;
   static const _wingTime = .8;
-  static const _flowerTime = .62;
+  static const _flowerTime = .72;
   double _clock = 0;
   double _takeoff = double.negativeInfinity;
   double _chargedUntil = 0;
@@ -104,13 +104,13 @@ class LetterMotion extends Component {
       if (hit.age != 0) continue;
       final at = hit.position.toOffset();
       if (hit.blossom) {
-        // 保留每个被击中目标的原位，避开常规击杀大花朵和烟花的叠加。
+        // 清屏时每只怪物只开一朵花，保留原落点。
         _blossoms.add((at: at.translate(0, -hit.height * .5), birth: _clock));
         continue;
       }
       if (_flowers.length == 3) _flowers.removeAt(0);
       onImpact?.call(at);
-      _flowers.add((at: at, birth: _clock));
+      _flowers.add((at: at.translate(0, -hit.height * .5), birth: _clock));
     }
   }
 
@@ -118,17 +118,13 @@ class LetterMotion extends Component {
   void render(Canvas canvas) {
     final p = game.player;
     if (p.dead || p.reachedGoal) return;
-    for (final flower in _blossoms) {
-      final silk = _petals ??= LoveSilk(game.role);
-      final t = (_clock - flower.birth) / _flowerTime;
-      final gust = t * t;
-      final at = flower.at.translate(26 * gust, -32 * t);
-      silk.bloom(canvas, at, 21, 1, gust);
-    }
     final charge = ((_chargedUntil - _clock) * 3).clamp(0.0, 1.0);
     _silk.paint(canvas, _clock, charge);
     for (final flower in _flowers) {
-      _wings.impact(canvas, flower.at, (_clock - flower.birth) / _flowerTime);
+      _defeat(canvas, flower, cleared: false);
+    }
+    for (final flower in _blossoms) {
+      _defeat(canvas, flower, cleared: true);
     }
     if (airborne) {
       // 从半展的姿势起跳，首帧就能辨认羽尖。
@@ -143,28 +139,48 @@ class LetterMotion extends Component {
       );
     }
   }
+
+  void _defeat(
+    Canvas c,
+    ({Offset at, double birth}) flower, {
+    required bool cleared,
+  }) {
+    final silk = _petals ??= LoveSilk(game.role);
+    final t = (_clock - flower.birth) / _flowerTime;
+    final lift = (cleared ? 51 : 37) * t;
+    final center = flower.at.translate((cleared ? 24 : 10) * t * t, -lift);
+    final open = 1 - math.pow(1 - math.min(1.0, t * 3.6), 3).toDouble();
+    final drift = math.pow(((t - .25) / .75).clamp(0.0, 1.0), 2).toDouble();
+    if (!cleared) _wings.impact(c, flower.at, t);
+    silk.bloom(c, center, cleared ? 32 : 25, open, drift);
+    for (final sign in const [-1, 1]) {
+      final angle = sign * (.96 + t * 1.4) - math.pi / 2;
+      final at = center + Offset.fromDirection(angle, (22 + 30 * t) * open);
+      silk.glint(c, at, 9 * open, 1 - drift);
+    }
+  }
 }
 
 typedef _Knot = ({Offset at, double born});
 
-/// 沿真实轨迹取样。两缕绸带沿法线交织，尾端收尖，停步后从最早的点开始消退。
+/// 沿真实轨迹取样。一缕细光沿法线起伏，尾端收尖，停步后从最早的点开始消退。
 class _Silk {
   _Silk(SongWorldTheme theme, PlayerRole role)
     : _rose = Color.lerp(theme.light, switch (role) {
-        PlayerRole.boyfriend => const Color(0xff1c88fc),
-        PlayerRole.girlfriend => const Color(0xffff236c),
-        PlayerRole.lumei => const Color(0xfff23986),
-      }, .85)!,
+        PlayerRole.boyfriend => const Color(0xff9dbed1),
+        PlayerRole.girlfriend => const Color(0xffe5a0ad),
+        PlayerRole.lumei => const Color(0xffefab97),
+      }, .36)!,
       _gold = switch (role) {
-        PlayerRole.boyfriend => const Color(0xff63f2ff),
-        PlayerRole.girlfriend => const Color(0xffce93ff),
-        PlayerRole.lumei => const Color(0xffffc134),
+        PlayerRole.boyfriend => const Color(0xffdbf2fb),
+        PlayerRole.girlfriend => const Color(0xfff8d3cf),
+        PlayerRole.lumei => const Color(0xffffdda1),
       };
 
   final Color _rose;
   final Color _gold;
   static const _ivory = Color(0xfffff8da);
-  static const _life = .68;
+  static const _life = .48;
   final samples = <_Knot>[];
   final _body = Path();
   final _seam = Path();
@@ -201,23 +217,20 @@ class _Silk {
     if (samples.length < 3) return;
     final fade = (1 - (now - samples.last.born) / _life).clamp(0.0, 1.0);
     final alpha = fade * math.min(1.0, samples.length / 6);
-    for (final side in const [-1.0, 1.0]) {
-      _ribbon(now, side, charge);
-      final tint = side < 0 ? _rose : _gold;
-      _line
-        ..strokeWidth = (side < 0 ? 22 : 14) * (1 + charge * .35)
-        ..color = tint.withValues(alpha: alpha * .2);
-      c.drawPath(_seam, _line);
-      c.drawPath(_body, _paint..color = tint.withValues(alpha: alpha * .86));
-      _line
-        ..strokeWidth = side < 0 ? 2.1 : 1.3
-        ..color = _ivory.withValues(alpha: alpha * (.74 + charge * .26));
-      c.drawPath(_seam, _line);
-    }
-    _dust(c, now, alpha, charge);
+    _ribbon(now, charge);
+    _line
+      ..strokeWidth = 7 + charge * 3
+      ..color = _rose.withValues(alpha: alpha * .15);
+    c.drawPath(_seam, _line);
+    c.drawPath(_body, _paint..color = _rose.withValues(alpha: alpha * .48));
+    _line
+      ..strokeWidth = 1.25
+      ..color = _ivory.withValues(alpha: alpha * (.58 + charge * .26));
+    c.drawPath(_seam, _line);
+    if (charge > 0) _dust(c, now, alpha, charge);
   }
 
-  void _ribbon(double now, double side, double charge) {
+  void _ribbon(double now, double charge) {
     _body.reset();
     _seam.reset();
     _edge.clear();
@@ -228,10 +241,10 @@ class _Silk {
       final d = b - a;
       final normal = Offset(-d.dy, d.dx) / math.max(1, d.distance);
       final age = (now - sample.born) / _life;
-      final wave = math.sin(10 * age + now * 5);
-      final sway = wave * (15 + 8 * charge) * side * math.min(1, age * 6);
+      final wave = math.sin(5 * age + now * 2.7);
+      final sway = wave * (5 + 5 * charge) * math.min(1, age * 6);
       final mid = sample.at + normal * sway;
-      final width = (side < 0 ? 8.4 : 5.2) * (1 - age) * (1 + charge * .46);
+      final width = (2.6 + 1.9 * charge) * math.sin(math.pi * age);
       final outer = mid + normal * width;
       if (i == 0) {
         _body.moveTo(outer.dx, outer.dy);
@@ -249,14 +262,15 @@ class _Silk {
   }
 
   void _dust(Canvas c, double now, double alpha, double charge) {
-    for (final knot in samples) {
+    for (var i = 0; i < samples.length; i += 4) {
+      final knot = samples[i];
       final age = (now - knot.born) / _life;
       final seed = knot.born * 161;
       final shine = math.sin(math.pi * age);
-      final glow = alpha * shine;
+      final glow = alpha * shine * charge;
       final point = knot.at.translate(
         12 * age * math.sin(seed * .6),
-        (13 + age * 26) * math.cos(seed) - age * 18,
+        (7 + age * 10) * math.cos(seed) - age * 18,
       );
       final r = (2 + charge + 2 * math.sin(seed * .4)) * shine;
       c.drawCircle(

@@ -26,17 +26,18 @@ enum AudioCue {
   postcardMi(null, pitchHz: 329.63),
   postcardSol(null, pitchHz: 392),
   postcardLa(null, pitchHz: 440),
+  // 语音未就绪时当拍只奏钢琴，不延迟补播独白。
   girlfriendVoice(
-    _quietNote,
+    SynthWav.blossom,
     spoken: true,
     asset: 'audio/longing_girlfriend.wav',
   ),
   boyfriendVoice(
-    _quietNote,
+    SynthWav.blossom,
     spoken: true,
     asset: 'audio/longing_boyfriend.wav',
   ),
-  lumeiVoice(_quietNote, spoken: true, asset: 'audio/longing_lumei.wav'),
+  lumeiVoice(SynthWav.blossom, spoken: true, asset: 'audio/longing_lumei.wav'),
   march(SynthWav.marchLoop, asset: 'audio/meme_li_march.mp4', loop: true),
   gum(SynthWav.gumLoop, asset: 'audio/meme_orchid.mp4', loop: true),
   mamba(
@@ -62,9 +63,6 @@ enum AudioCue {
     this.length,
     this.pitchHz,
   });
-
-  /// 首次加载慢或音频不支持时，仅在当前拍响一声低音，不延迟补播独白。
-  static Uint8List _quietNote() => SynthWav.postcardNote(220);
 
   // 老录音留在资源库。手机和浏览器都只预热本轮会播放的声音。
   static final gameplay = values

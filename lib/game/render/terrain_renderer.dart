@@ -32,6 +32,7 @@ import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/level_scenes.dart';
 import 'package:macaron_girlfriend_run/data/lyric_world.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
+import 'package:macaron_girlfriend_run/game/render/song_landing.dart';
 import 'package:macaron_girlfriend_run/game/render/song_walkway.dart';
 import 'package:macaron_girlfriend_run/game/render/reflection_fountain_art.dart';
 import 'package:macaron_girlfriend_run/game/render/mist_rail_art.dart';
@@ -672,12 +673,13 @@ class TerrainRenderer extends PositionComponent {
       ..strokeCap = StrokeCap.round;
     final amber = Paint()..color = const Color(0x67f9cead);
 
-    // 信落在长椅中央，灯光只照亮椅背，玩家从前面自由经过。
+    // 灯光只照亮椅背，玩家从前面自由经过。
     canvas.save();
     canvas.translate(8.6 * tile, floor);
     _drawBench(canvas);
     _drawLamp(canvas);
-    _drawEnvelope(canvas);
+    _drawWreath(canvas);
+    _drawChristmasTree(canvas);
     canvas.restore();
 
     // 淡灰紫雨线留在背景里，地面缺口、檐台和实体仍保持高对比。
@@ -782,6 +784,97 @@ class TerrainRenderer extends PositionComponent {
     );
   }
 
+  // 椅子左边是带陶盆的小冷杉，树尖与车窗回忆里的星星呼应。
+  void _drawChristmasTree(Canvas canvas) {
+    canvas.save();
+    canvas.translate(-109, -2);
+    _timber(canvas, const Rect.fromLTWH(-13, -18, 26, 18), const Color(0xff884640), 3);
+    _timber(canvas, const Rect.fromLTWH(-15, -19, 30, 5), const Color(0xffca7960), 2);
+    final branch = Path()
+      ..moveTo(0, -39)
+      ..quadraticBezierTo(-13, -13, -30, -3)
+      ..quadraticBezierTo(-27, -1, -18, -2)
+      ..lineTo(-20, 2)
+      ..quadraticBezierTo(-10, 2, -5, -1)
+      ..lineTo(0, 3)
+      ..lineTo(5, -1)
+      ..quadraticBezierTo(10, 2, 20, 2)
+      ..lineTo(18, -2)
+      ..quadraticBezierTo(27, -1, 30, -3)
+      ..quadraticBezierTo(13, -13, 0, -39);
+    final ink = Paint();
+    const greens = [0xff133e37, 0xff195044, 0xff285e4b, 0xff34715b];
+    for (var i = 0; i < greens.length; i++) {
+      canvas.save();
+      canvas.translate(0, -17 - 13.0 * i);
+      canvas.scale(1 - i * .17, 1 - i * .08);
+      canvas.drawPath(branch, ink..color = Color(greens[i]));
+      for (var j = -2; j <= 2; j++) {
+        final point = Offset(8.0 * j, -5 - .88 * j * j + (i.isEven ? j : -j));
+        final red = (j + i) % 3 == 0;
+        ink.color = red ? const Color(0xffc5413d) : const Color(0x62ffc356);
+        canvas.drawCircle(point, red ? 2.9 : 4.6, ink);
+        if (!red) canvas.drawCircle(point, 2.2, ink..color = const Color(0xffffefbd));
+      }
+      canvas.restore();
+    }
+    const tip = Offset(0, -84);
+    final star = Path()..addPolygon([
+      for (var i = 0; i < 10; i++)
+        tip + Offset.fromDirection(math.pi * (i / 5 - .5), i.isEven ? 9 : 4.2),
+    ], true);
+    canvas.drawCircle(tip, 11, ink..color = const Color(0x45ffe295));
+    canvas.drawPath(star, ink..color = const Color(0xffffdc88));
+    canvas.restore();
+  }
+
+  // 花环只固定在长椅旁的那盏灯上，随街景一同录进静态画面。
+  void _drawWreath(Canvas canvas) {
+    canvas.save();
+    canvas.translate(75, -90);
+    final ink = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 10
+      ..color = const Color(0xff163f39);
+    canvas.drawCircle(Offset.zero, 15, ink);
+    ink.style = PaintingStyle.fill;
+    for (var i = 0; i < 18; i++) {
+      canvas.rotate(math.pi / 9);
+      for (final side in [-1, 1]) {
+        canvas.save();
+        canvas.translate(0, -15);
+        canvas.rotate(side * .67);
+        ink.color = side == 1
+            ? const Color(0xff286253)
+            : const Color(0xff52795e);
+        canvas.drawOval(const Rect.fromLTWH(-2, -2.5, 12, 5), ink);
+        canvas.restore();
+      }
+      if (i % 3 == 1) {
+        ink.color = const Color(0xffb5333f);
+        canvas.drawCircle(const Offset(0, -16), 3, ink);
+      }
+      ink.color = const Color(0xffffdf92);
+      canvas.drawCircle(const Offset(-1, -14), i.isEven ? 1.45 : .7, ink);
+    }
+    final ribbon = Path()
+      ..moveTo(0, 13)
+      ..cubicTo(12, 3, 14, 21, 3, 16)
+      ..lineTo(9, 24)
+      ..lineTo(5, 23)
+      ..lineTo(4, 26)
+      ..lineTo(0, 15)
+      ..close();
+    for (final side in [-1.0, 1.0]) {
+      canvas.save();
+      canvas.scale(side, 1);
+      canvas.drawPath(ribbon, ink..color = const Color(0xffb72740));
+      canvas.restore();
+    }
+    canvas.drawCircle(const Offset(0, 14), 2.6, ink..color = const Color(0xffffc676));
+    canvas.restore();
+  }
+
   void _drawLamp(Canvas canvas) {
     final iron = Paint()..color = const Color(0xff3d3444);
     final pin = Paint()..color = const Color(0xffffda98);
@@ -832,37 +925,10 @@ class TerrainRenderer extends PositionComponent {
     _timber(canvas, const Rect.fromLTWH(57, -156, 36, 3.5), iron.color, 1.5);
   }
 
-  void _drawEnvelope(Canvas canvas) {
-    canvas.save();
-    canvas.translate(20, -45);
-    canvas.rotate(-.14);
-    _timber(
-      canvas,
-      const Rect.fromLTWH(-14, -7, 28, 19),
-      const Color(0xffffead0),
-      1,
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(-14, -7)
-        ..lineTo(0, 4)
-        ..lineTo(14, -7)
-        ..close(),
-      Paint()..color = const Color(0xfffffcf3),
-    );
-    canvas.drawCircle(
-      const Offset(0, 3),
-      3,
-      Paint()..color = const Color(0xffcc4365),
-    );
-    canvas.restore();
-  }
-
   void _drawStreetSigns(Canvas canvas, double floor, Paint trim) {
     const tile = GameConstants.tileSize;
     // 路标在分岔前给动作提示，在分岔后把视线引回同一个检查点。
     for (final (column, height, title, hint) in [
-      (12, 190, '长椅上的信', '跳起来接相片，音会更高'),
       (42, 225, '雨中逛街', '上台绕过 · 下方蹲行'),
       (56, 173, '两路相接', '向右回到路面'),
       (81, 184, '舞池灯下', '可走地面，也可踩移动台'),
@@ -1432,10 +1498,35 @@ class TerrainRenderer extends PositionComponent {
   }
 
   void _drawPlatformCluster(Canvas canvas, Rect r, {bool duckCeiling = false}) {
-    if (!duckCeiling && _theme == SongWorldTheme.firstLove) {
-      _drawShopAwning(canvas, r);
+    if (_theme case final theme?) {
+      canvas.save();
+      canvas.translate(r.left, r.top);
+      final kind = duckCeiling ? Landing.passage : Landing.roof;
+      SongLanding(
+        canvas,
+        theme,
+        r.width,
+        kind,
+        drop: _pillarHeight(r),
+        variant: (r.left / GameConstants.tileSize).round(),
+      ).draw();
+      canvas.restore();
       return;
     }
+    _drawUnscoredBlock(canvas, r, duckCeiling);
+  }
+
+  double _pillarHeight(Rect roof) {
+    const tile = GameConstants.tileSize;
+    final drop = groundY - tile - roof.top;
+    if (roof.width < 3 * tile || drop < 3 * tile || drop > 5 * tile) return 0;
+    final grounded = _floorSpans.any(
+      (span) => span.left <= roof.left && span.right >= roof.right,
+    );
+    return grounded ? drop : 0;
+  }
+
+  void _drawUnscoredBlock(Canvas canvas, Rect r, bool duckCeiling) {
     final accent = _theme?.light ?? palette.ground;
     final rim = duckCeiling ? const Color(0xffd87b4f) : _base;
     final radius = Radius.circular(
@@ -1523,64 +1614,6 @@ class TerrainRenderer extends PositionComponent {
   }
 
   // 雨街的实心落脚点沿用店铺雨篷的轮廓。缝线只画在瓦片内，顶边始终连贯。
-  void _drawShopAwning(Canvas canvas, Rect r) {
-    final panel = RRect.fromRectAndRadius(r, const Radius.circular(6));
-    final paint = Paint()..color = const Color(0xff432738);
-    canvas.drawRRect(panel, paint);
-    final cloth = r.deflate(1.4);
-    final folds = math.max(2, (r.width / 29).round());
-    final width = cloth.width / folds;
-    final hem = cloth.bottom - 7;
-    final seam = Path();
-    for (var i = 0; i < folds; i++) {
-      final left = cloth.left + i * width;
-      final right = left + width;
-      final center = (left + right) / 2;
-      final patch = Path()
-        ..moveTo(left, cloth.top + 3)
-        ..lineTo(right, cloth.top + 3)
-        ..lineTo(right, hem)
-        ..quadraticBezierTo(center, hem + 13, left, hem)
-        ..close();
-      paint.color = i.isEven ? const Color(0xffce5365) : const Color(0xffffd4b6);
-      canvas.drawPath(patch, paint);
-      seam
-        ..moveTo(left + 1, hem - 2)
-        ..quadraticBezierTo(center, hem + 9, right - 1, hem - 2);
-    }
-    _awningLight(canvas, cloth, hem);
-    paint
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2
-      ..color = const Color(0xccfff0bd);
-    canvas.drawPath(seam, paint);
-    final ledge = RRect.fromRectAndRadius(
-      Rect.fromLTWH(cloth.left, cloth.top, cloth.width, 4),
-      const Radius.circular(2),
-    );
-    canvas.drawRRect(ledge, Paint()..color = const Color(0xffffefbb));
-  }
-
-  void _awningLight(Canvas canvas, Rect cloth, double hem) {
-    final shading = ui.Gradient.linear(
-      cloth.topCenter,
-      cloth.bottomCenter,
-      const [
-        Color(0x97fffbc9),
-        Color(0x17fff5d4),
-        Color(0x35331534),
-        Color(0x98ffdaae),
-        Color(0x87341930),
-      ],
-      const [0, .3, .63, .66, .8],
-    );
-    canvas.drawRect(
-      Rect.fromLTRB(cloth.left, cloth.top + 3, cloth.right, hem),
-      Paint()..shader = shading,
-    );
-    shading.dispose();
-  }
-
   void _drawScenery(Canvas canvas) {
     switch (palette.name) {
       case '奶油草地':

@@ -1109,72 +1109,23 @@ class LevelCatalog {
     if (y < 2 || width < 40) {
       return;
     }
+    if (world == 0 && level == 0) {
+      // 花店、裂开的旧玻璃和街口的吊车。台子摆到最左时仍留一格间距。
+      grid[y].fillRange(16, 21, 'U');
+      grid[y].fillRange(22, 25, 'X');
+      grid[y].fillRange(28, 31, 'O');
+      for (final x in [18, 23, 29]) {
+        _coin(grid, x, y - 1);
+      }
+      return;
+    }
     final phrase = SongProfile.of(world).platformPhrase;
-    final tutorial = world == 0 && level == 0;
     int tiles(String marker) => marker == 'O' ? 2 : 3;
 
-    bool fits(String marker, int x) {
-      final len = tiles(marker);
-      final margin = marker == 'O' ? 2 : 1;
-      if (x < 16 || x + len >= width - 16) return false;
-      for (var i = -margin; i < len + margin; i++) {
-        final c = x + i;
-        if (grid[ground + 1][c] != '#' ||
-            grid[ground + 2][c] != '#' ||
-            grid[y + 1][c] == 'D') {
-          return false;
-        }
-        // 摆渡台左右各移动两格，整段都要避开固定砖。
-        if (i < 0 || i >= len) {
-          if (!tutorial && marker == 'O' && !' C'.contains(grid[y][c])) {
-            return false;
-          }
-          continue;
-        }
-        if (grid[y][c] != ' ' && !(tutorial && grid[y][c] == '=')) {
-          return false;
-        }
-        if ('#?D'.contains(grid[y + 1][c]) ||
-            (!tutorial && grid[y + 1][c] == '=')) {
-          return false;
-        }
-      }
-      return true;
-    }
+    bool fits(String marker, int x) =>
+        _canPlaceStage(grid, y, x, tiles(marker), moving: marker == 'O');
 
-    // 先找完整的三连跳。每步跟随一拍的距离，遇到密集地形时允许缩短；
-    // 台间最多隔六列，移动台摆到最远处时也留足跳距，下面仍是安全地面。
-    final bar = SongProfile.barTiles(world);
-    final beat = bar / 4;
-    int step(int i) => phrase[i] == 'O'
-        ? 4
-        : phrase[i + 1] == 'O'
-        ? 5
-        : 3;
-    var best = double.negativeInfinity;
-    List<int>? route;
-    if (!tutorial) {
-      for (var a = 16; a < width - 16; a++) {
-        if (!fits(phrase[0], a)) continue;
-        final offset = (a - 18) % bar;
-        final downbeat = math.min(offset, bar - offset);
-        for (var b = a + step(0); b <= a + 6; b++) {
-          if (!fits(phrase[1], b)) continue;
-          final energy = SongProfile.levelEnergyAt(world, level, b / width);
-          for (var c = b + step(1); c <= b + 6; c++) {
-            if (!fits(phrase[2], c)) continue;
-            final error = (b - a - beat).abs() + (c - b - beat).abs();
-            final score = 4 * energy - 0.3 * downbeat - error;
-            if (score > best) {
-              best = score;
-              route = [a, b, c];
-            }
-          }
-        }
-      }
-    }
-
-    // 首关从第 16 列依次教学；若今后的地图挤不下完整乐句则分开放。
+    final route = _findStageRoute(world, level, width, fits);
     var cursor = 16;
     for (var i = 0; i < phrase.length; i++) {
       final marker = phrase[i];
@@ -1186,18 +1137,83 @@ class LevelCatalog {
       if (x >= width - 16) continue;
       for (var j = 0; j < len; j++) {
         grid[y][x + j] = marker;
-        if (tutorial && grid[y + 1][x + j] == '=') {
-          grid[y + 1][x + j] = ' ';
-        }
       }
       _coin(grid, x + len ~/ 2, y - 1);
       cursor = x + len + 1;
     }
 
-    if (level % 3 != 2) {
-      return;
+    if (level % 3 == 2) _placeLift(grid, ground, width);
+  }
+
+  static bool _canPlaceStage(
+    List<List<String>> grid,
+    int row,
+    int x,
+    int length, {
+    required bool moving,
+  }) {
+    final margin = moving ? 2 : 1;
+    final floor = grid.length - 2;
+    if (x < 16 || x + length >= grid.first.length - 16) return false;
+    // 摆渡台左右各移动两格，整段都要避开固定砖。
+    for (var i = -margin; i < length + margin; i++) {
+      final col = x + i;
+      final below = grid[row + 1][col];
+      if (grid[floor][col] != '#' ||
+          grid[floor + 1][col] != '#' ||
+          below == 'D') {
+        return false;
+      }
+      final cell = grid[row][col];
+      if (i < 0 || i >= length) {
+        if (moving && !' C'.contains(cell)) return false;
+      } else if (cell != ' ' || '#?='.contains(below)) {
+        return false;
+      }
     }
-    const liftMarker = 'I';
+    return true;
+  }
+
+  static List<int>? _findStageRoute(
+    int world,
+    int level,
+    int width,
+    bool Function(String, int) fits,
+  ) {
+    // 先找完整的三连跳。每步跟随一拍的距离，遇到密集地形时允许缩短；
+    // 台间最多隔六列，移动台摆到最远处时也留足跳距，下面仍是安全地面。
+    final phrase = SongProfile.of(world).platformPhrase;
+    final bar = SongProfile.barTiles(world);
+    final beat = bar / 4;
+    int step(int i) => phrase[i] == 'O'
+        ? 4
+        : phrase[i + 1] == 'O'
+        ? 5
+        : 3;
+    var best = double.negativeInfinity;
+    List<int>? route;
+    for (var a = 16; a < width - 16; a++) {
+      if (!fits(phrase[0], a)) continue;
+      final offset = (a - 18) % bar;
+      final downbeat = math.min(offset, bar - offset);
+      for (var b = a + step(0); b <= a + 6; b++) {
+        if (!fits(phrase[1], b)) continue;
+        final energy = SongProfile.levelEnergyAt(world, level, b / width);
+        for (var c = b + step(1); c <= b + 6; c++) {
+          if (!fits(phrase[2], c)) continue;
+          final error = (b - a - beat).abs() + (c - b - beat).abs();
+          final score = 4 * energy - 0.3 * downbeat - error;
+          if (score > best) {
+            best = score;
+            route = [a, b, c];
+          }
+        }
+      }
+    }
+    return route;
+  }
+
+  static void _placeLift(List<List<String>> grid, int ground, int width) {
     const liftTiles = 3;
     final liftY = ground - 4;
 
@@ -1227,29 +1243,16 @@ class LevelCatalog {
       return true;
     }
 
-    var liftPlaced = false;
-    final preferredStart = width * 2 ~/ 3;
-    for (var x = preferredStart; x < width - 16 - liftTiles; x++) {
-      if (!fitsLift(x)) {
-        continue;
+    final preferred = width * 2 ~/ 3;
+    for (final (start, limit) in [
+      (preferred, width - 16 - liftTiles),
+      (16, preferred),
+    ]) {
+      for (var x = start; x < limit; x++) {
+        if (!fitsLift(x)) continue;
+        grid[liftY].fillRange(x, x + liftTiles, 'I');
+        return;
       }
-      for (var i = 0; i < liftTiles; i++) {
-        grid[liftY][x + i] = liftMarker;
-      }
-      liftPlaced = true;
-      break;
-    }
-    if (liftPlaced) {
-      return;
-    }
-    for (var x = 16; x < preferredStart && !liftPlaced; x++) {
-      if (!fitsLift(x)) {
-        continue;
-      }
-      for (var i = 0; i < liftTiles; i++) {
-        grid[liftY][x + i] = liftMarker;
-      }
-      liftPlaced = true;
     }
   }
 
@@ -2374,36 +2377,12 @@ class LevelCatalog {
   /// 继续沿用关卡坐标、奖励、敌人巡逻与跳跃规则。
   static void _buildFirstLoveOpening(List<List<String>> grid) {
     final g = grid.length - 3;
-    for (final x in [
-      7,
-      10,
-      13,
-      31,
-      34,
-      39,
-      47,
-      49,
-      56,
-      61,
-      64,
-      75,
-      77,
-      106,
-      109,
-      114,
-      120,
-      125,
-      128,
-      131,
-      134,
-    ]) {
-      _coin(grid, x, g);
-    }
+    _streetPhotos(grid, g);
     for (final x in [29, 58, 80, 104, 122]) {
       grid[g][x] = 'K';
     }
 
-    // 安静的旧街：先走到开阔的三连台练手，两个入口都没有敌人。
+    // 旧街的橱窗外，沿街走或从屋顶绕过去都安全。
     _gap(grid, 37, 1);
     _coin(grid, 37, g - 2);
 
@@ -2435,6 +2414,35 @@ class LevelCatalog {
     _gap(grid, 117, 2);
     _coin(grid, 117, g - 2);
     _coin(grid, 118, g - 2);
+  }
+
+  // 长椅前后留空。走过第一段街道，再用三张相片引向屋檐。
+  static void _streetPhotos(List<List<String>> grid, int g) {
+    for (final x in [
+      16,
+      19,
+      22,
+      31,
+      34,
+      39,
+      47,
+      49,
+      56,
+      61,
+      64,
+      75,
+      77,
+      106,
+      109,
+      114,
+      120,
+      125,
+      128,
+      131,
+      134,
+    ]) {
+      _coin(grid, x, g);
+    }
   }
 
   static void _worldCreamMeadow(List<List<String>> g, int level) {
@@ -2745,7 +2753,7 @@ class LevelCatalog {
     }
 
     // 风沙关：地面整串马蹄踪准备闪冲；跳上驿台可以另取伙伴。
-    grid[g - 2].fillRange(7, 12, 'U');
+    grid[g - 2].fillRange(7, 14, 'U');
     grid[g - 3][9] = 'N';
     for (final start in [5, 40]) {
       for (var i = 0; i < SongWorldTheme.rewardInterval; i++) {
@@ -2829,12 +2837,19 @@ class LevelCatalog {
       grid[g][x] = 'K';
     }
 
+    _mirrorPlatforms(grid, g);
+    _mirrorPassage(grid, g);
+  }
+
+  static void _mirrorPlatforms(List<List<String>> grid, int g) {
     // 你的眼中：贴水短跳跨两道裂隙，在轴心开盾；或借摆渡台跳上
     // 会碎的镜面，收下小芽作伴。按住跳也能在途中改走上层。
     for (final side in [-1, 1]) {
       final shore = mirrorAxis + side * 16;
       final ferry = mirrorAxis + side * 9;
-      grid[g - 2].fillRange(shore - 2, shore + 3, 'U');
+      // 两岸向车站外延伸，临水一端留给原来的渡台行程。
+      final start = shore - (side < 0 ? 4 : 2);
+      grid[g - 2].fillRange(start, start + 7, 'U');
       grid[g - 4].fillRange(ferry - 2, ferry + 3, 'O');
       _gap(grid, ferry + (side < 0 ? -1 : 0), 2);
       _coin(grid, shore, g - 3);
@@ -2847,7 +2862,9 @@ class LevelCatalog {
     grid[g - 4].fillRange(mirrorAxis - 3, mirrorAxis + 4, 'X');
     grid[g - 5][mirrorAxis] = 'N';
     grid[g][mirrorAxis] = 'L';
+  }
 
+  static void _mirrorPassage(List<List<String>> grid, int g) {
     // 两人的距离：从镜廊另一端能提前看见震波怪。高线可隔岸
     // 让小芽帮忙，低线要越过贴着水面扩散的震波。
     grid[g - 2].fillRange(60, 66, 'D');
@@ -3196,7 +3213,8 @@ class LevelCatalog {
       grid[g][x] = kind;
     }
 
-    // 第一串恰好触发花瓣相伴。第二串悬在普通磁吸范围外，慢走或起跳才能采到。
+    // 走岸边能穿过桥洞。单跳上桥，花灯就悬在头顶。
+    grid[g - 2].fillRange(quietFlowerStart - 1, quietFlowerStart + 9, 'U');
     for (var i = 0; i < SongWorldTheme.rewardInterval; i++) {
       _coin(grid, 4 + 2 * i, g);
       _coin(grid, quietFlowerStart + i, g - 4);
@@ -3214,6 +3232,11 @@ class LevelCatalog {
       _coin(grid, x, g - 4);
     }
 
+    _quietPonds(grid, g);
+    _quietGardenFlowers(grid, g);
+  }
+
+  static void _quietPonds(List<List<String>> grid, int g) {
     // 露水苔：弹簧托在低叶上，恰好能接住跑跳下落的脚。
     // 若再上抬一格，30/60 Hz 下会先落到平台、错过弹射。
     grid[g - 2].fillRange(81, 86, 'D');
@@ -3248,7 +3271,9 @@ class LevelCatalog {
     ]) {
       _coin(grid, x, g - rise);
     }
+  }
 
+  static void _quietGardenFlowers(List<List<String>> grid, int g) {
     for (final section in const [
       [32, 38, 41, 43, 47, 51, 55, 59, 63, 68],
       [75, 79, 81, 83, 85, 87, 93, 96, 104, 107],

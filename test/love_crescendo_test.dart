@@ -11,7 +11,7 @@ import 'package:macaron_girlfriend_run/game/render/love_power.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   for (final size in const [Size(640, 360), Size(520, 390), Size(434, 200)]) {
-    test('恋语花散在 $size 的移动镜头里形成大心，保留题字空间', () => _framing(size));
+    test('花开有信在 $size 的移动镜头里形成大心，保留题字空间', () => _framing(size));
   }
   test('先描边再铺满两翼花雨，结束、非法时间和空镜头不留残影', _timing);
   test('清屏时刻心形收拢，题字、角色和落点保留空间，三位角色各有光色', _bloom);
@@ -108,8 +108,8 @@ Future<void> _flight() async {
     final fx = LoveAura(power);
     addTearDown(fx.dispose);
     Future<Uint8List> draw(LoveStage stage, double t) {
-      power.stage = stage;
-      power.age = t;
+      power.motion = stage;
+      power.motionAge = t;
       return _record(
         size,
         (c, view) => fx.paint(c, view.bottomCenter.translate(0, -42)),

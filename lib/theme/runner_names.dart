@@ -10,3 +10,10 @@ extension RunnerName on PlayerRole {
     PlayerRole.lumei => loopy,
   };
 }
+
+/// 四个字依次亮起，最后一个字与清屏同拍。
+abstract final class LoveNames {
+  static const dance = '心跳同频';
+  static const lastBeat = '信';
+  static const bloom = '花开有$lastBeat';
+}

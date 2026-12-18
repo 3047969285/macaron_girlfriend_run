@@ -318,7 +318,7 @@ class _WorldMapPageState extends State<WorldMapPage> {
           '$name\n'
           '${SongWorldTheme.forWorld(selectedWorld).signatureSkill.shortLabel} · ${SongWorldTheme.forWorld(selectedWorld).skillTip}\n'
           '$starLine\n'
-          '${isBoss ? '跳踩首领，或在它入镜时释放「恋语花散」。\n' : ''}'
+          '${isBoss ? '跳踩首领，或在它入镜时释放「${LoveNames.bloom}」。\n' : ''}'
           '${LyricWorld.memories[selectedWorld].clue}',
       actions: [
         MacaronDialogAction(label: '再逛逛', onPressed: (ctx) => Navigator.pop(ctx)),
@@ -850,10 +850,10 @@ class HowToPlayPage extends StatelessWidget {
 
   Widget _powerTip(PlayerRole role) => _TipCard(
     icon: Icons.favorite_outline,
-    title: '爱的力量 · ${role.moveName}',
+    title: '${LoveNames.dance} · ${role.moveName}',
     body:
-        '跑动中连收三件纪念物，每次相隔不到五秒，或连续跑七秒。落地后保持方向，松开跳和蹲，就会自动起舞。冲刺、下楼或有路线提示时贴地展翼，仍能跳。\n'
-        '${role.flightHint}。左右控制方向，按下提前落地。收翼落地，等「散」字亮起，屏幕里的怪物和首领就会一起消失。从展翼开始，冷却二十秒。\n'
+        '点「${LoveNames.bloom}」或按 K，等「${LoveNames.lastBeat}」字亮起，清除屏幕内的怪物和首领。开局可用，冷却 ${LovePower.cooldownSeconds} 秒。\n'
+        '跑动时点「跳舞」或按 H 起舞展翼。保持方向，松开跳和蹲。${role.flightHint}。按下提前落地，冲刺和精确跳跃路段会贴地展翼。\n'
         '${role.routeHint}每组收齐三件信物，另加 ${3 * GameConstants.coinScore} 分。',
   );
 
@@ -892,7 +892,7 @@ class HowToPlayPage extends StatelessWidget {
           icon: Icons.mail_outline,
           title: '纸鸟与倒影',
           body:
-              '跳起接住跑道上的合照、黄伞等信物，读到对方的悄悄话。错过仍能前进。\n走进回忆后，点亮物件或按空格调查，逐张读完。遇到选择时点选回答，或按数字 1、2。\n点「纸鸟」或按 E，画线接住两半心。按空格或点「翻面」切换水面和倒影。',
+              '读过回忆再走一段，停下或回头，看看谁会追上来。\n走进回忆后，点亮物件或按空格调查，逐张读完。遇到选择时点选回答，或按数字 1、2。\n点「纸鸟」或按 E，画线接住两半心。按空格或点「翻面」切换水面和倒影。',
         ),
         SizedBox(height: 10),
         _TipCard(

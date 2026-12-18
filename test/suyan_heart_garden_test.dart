@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:macaron_girlfriend_run/ui/dance_button.dart';
 import 'package:macaron_girlfriend_run/data/enemy_kind.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
@@ -330,7 +331,7 @@ class _Fingers extends BossTouch {
 void main() {
   for (final blossom in [false, true]) {
     testWidgets(
-      '素颜之心越过首领后可回战，${blossom ? '恋语花散' : '跳踩'}击败后回旗',
+      '素颜之心越过首领后可回战，${blossom ? '花开有信' : '跳踩'}击败后回旗',
       (tester) => _recover(tester, blossom),
     );
   }
@@ -417,9 +418,10 @@ Future<void> _blossom(_Fingers input) async {
   final coins = game.totalCoins;
   final lives = game.lives;
   final kills = game.kills;
-  // 靠摇杆在屋檐下往返蓄力。始终与首领相隔至少一格，不跳也不开枪。
+  // 按下清屏键后保持移动，不跳也不开枪。
+  await input.tester.tap(find.byKey(bloomButtonKey).hitTestable());
   var axis = 60.0;
-  for (var i = 0; i < 35 * input.hz && !boss.dead; i++) {
+  for (var i = 0; i < 2 * input.hz && !boss.dead; i++) {
     final col = game.player.x / GameConstants.tileSize;
     if (col >= 155.5) axis = -60;
     if (col <= 152.5) axis = 60;

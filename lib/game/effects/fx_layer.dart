@@ -141,8 +141,8 @@ class FxLayer extends PositionComponent {
   void jumpDust(Vector2 at, {Color? tint}) {
     _spawn(
       at + Vector2(0, 4),
-      count: 10,
-      speed: 140,
+      count: 4,
+      speed: 96,
       spread: math.pi,
       baseDir: -math.pi / 2,
       colors: [
@@ -150,68 +150,44 @@ class FxLayer extends PositionComponent {
         MacaronColors.cream,
         Colors.white.withValues(alpha: 0.8),
       ],
-      sizeMin: 3,
-      sizeMax: 7,
-      life: 0.45,
+      sizeMin: 1,
+      sizeMax: 3,
+      life: 0.27,
       gravity: 680,
     );
   }
 
-  /// 吃金币闪光
+  /// 拾取纪念物时只在原处留一点余光
   void coinSparkle(Vector2 at) {
     _spawn(
       at,
-      count: 14,
-      speed: 200,
+      count: 3,
+      speed: 76,
       spread: math.pi * 2,
       colors: [MacaronColors.lemon, MacaronColors.blush, Colors.white],
-      sizeMin: 2,
-      sizeMax: 6,
-      life: 0.55,
+      sizeMin: 1,
+      sizeMax: 2.6,
+      life: 0.28,
     );
   }
 
-  /// 踩怪击杀：粒子 + 冲击波 + KO 字
+  /// 由原位的花朵标记踩中，不再叠加飘字。
   void stompKill(Vector2 at) {
     _spawn(
       at,
-      count: 28,
-      speed: 320,
+      count: 6,
+      speed: 165,
       spread: math.pi * 1.6,
       baseDir: -math.pi / 2,
       colors: [
-        MacaronColors.mint,
         MacaronColors.rose,
         MacaronColors.lemon,
         Colors.white,
       ],
-      sizeMin: 4,
-      sizeMax: 12,
-      life: 0.75,
+      sizeMin: 1.5,
+      sizeMax: 4,
+      life: 0.4,
       gravity: 620,
-    );
-    _addBounded(
-      _rings,
-      _makeRing(center: at.clone(), life: 0.38, maxRadius: 56),
-    );
-    _addBounded(
-      _labels,
-      _makeLabel(
-        text: 'KO!',
-        position: at + Vector2(-18, -36),
-        life: 0.85,
-        color: MacaronColors.rose,
-      ),
-    );
-    _addBounded(
-      _labels,
-      _makeLabel(
-        text: '★',
-        position: at + Vector2(12, -48),
-        life: 0.7,
-        color: MacaronColors.lemon,
-        size: 22,
-      ),
     );
   }
 
@@ -240,13 +216,13 @@ class FxLayer extends PositionComponent {
   void powerUp(Vector2 at) {
     _spawn(
       at,
-      count: 22,
-      speed: 180,
+      count: 7,
+      speed: 123,
       spread: math.pi * 2,
       colors: [MacaronColors.lilac, MacaronColors.rose, Colors.white],
-      sizeMin: 3,
-      sizeMax: 10,
-      life: 0.75,
+      sizeMin: 1.5,
+      sizeMax: 4,
+      life: 0.42,
     );
   }
 
@@ -254,7 +230,7 @@ class FxLayer extends PositionComponent {
   void skillDash(Vector2 at, {required bool facingRight}) {
     _spawn(
       at + Vector2(facingRight ? -16 : 16, -12),
-      count: 18,
+      count: 5,
       speed: 190,
       spread: math.pi * 0.9,
       baseDir: facingRight ? math.pi : 0,
@@ -264,9 +240,9 @@ class FxLayer extends PositionComponent {
         MacaronColors.lilac,
         Colors.white,
       ],
-      sizeMin: 3,
-      sizeMax: 8,
-      life: 0.5,
+      sizeMin: 1,
+      sizeMax: 3.5,
+      life: 0.28,
       gravity: 80,
     );
     _addBounded(
@@ -278,7 +254,7 @@ class FxLayer extends PositionComponent {
       _makeLabel(
         text: '咻～',
         position: at + Vector2(-18, -42),
-        life: 0.55,
+        life: 0.285,
         color: MacaronColors.rose,
         size: 20,
       ),
@@ -579,7 +555,9 @@ class FxLayer extends PositionComponent {
         _particlePaint,
       );
     }
-    for (final l in _labels) {
+    // 快速连收道具时，以最新一条提示为准，避免文字相互盖住。
+    if (_labels.isNotEmpty) {
+      final l = _labels.last;
       final alpha = (l.life * 1.8).clamp(0.0, 1.0);
       l.paint(canvas, alpha);
     }

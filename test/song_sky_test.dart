@@ -11,6 +11,9 @@ void main() {
   test('相同时间重绘结果一致，时间推进后天幕改变', _clock);
   test('镜头平移和窄屏不越界，画布变换和裁切会还原', _cameras);
   test('无效输入及重复释放不残留图像，强度仅接受零到一', _limits);
+  test('引路纸鸟锚定落点，后鸟随路线错开，地面保持清晰', _routeBirds);
+  test('纸鸟跟随游戏时钟拍翅，无效输入和释放后不再绘制', _birdClock);
+  test('晨钟和星灯下有纸鸟经过，窄屏也保留天幕空档', _passingBirds);
 }
 
 const _screen = Rect.fromLTWH(0, 0, 844, 390);
@@ -85,13 +88,15 @@ Future<Uint8List> _draw(
   Rect view = _screen,
   double time = .35,
   double energy = 1,
-}) async {
+}) => _frame((canvas) => sky.paint(canvas, view, time, energy));
+
+Future<Uint8List> _frame(void Function(Canvas) paint) async {
   final recorder = PictureRecorder();
   final canvas = Canvas(recorder);
   final count = canvas.getSaveCount();
   final transform = canvas.getTransform();
   final bounds = canvas.getLocalClipBounds();
-  sky.paint(canvas, view, time, energy);
+  paint(canvas);
   expect(canvas.getSaveCount(), count);
   expect(canvas.getTransform(), orderedEquals(transform));
   expect(canvas.getLocalClipBounds(), bounds);
@@ -104,6 +109,76 @@ Future<Uint8List> _draw(
   image.dispose();
   picture.dispose();
   return Uint8List.sublistView(data!);
+}
+
+Future<void> _routeBirds() async {
+  final birds = PaperDuet();
+  addTearDown(birds.dispose);
+  const at = Offset(412, 200);
+  final single = await _frame((c) => birds.paint(c, at, .2, paired: false));
+  final pair = await _frame((c) => birds.paint(c, at, .2));
+  final uphill = await _frame((c) => birds.paint(c, at, .2, rising: true));
+  for (final image in [single, pair, uphill]) {
+    expect(
+      _inkIn(image, const Rect.fromLTWH(404, 190, 16, 16)),
+      greaterThan(100),
+    );
+    expect(_inkIn(image, const Rect.fromLTWH(0, 290, 844, 100)), 0);
+  }
+  const back = Rect.fromLTWH(310, 150, 50, 35);
+  expect(_inkIn(single, back), 0);
+  expect(_inkIn(pair, back), greaterThan(100));
+  expect(_inkIn(uphill, back), 0);
+  expect(
+    _inkIn(uphill, const Rect.fromLTWH(320, 220, 50, 45)),
+    greaterThan(100),
+  );
+}
+
+Future<void> _birdClock() async {
+  final birds = PaperDuet();
+  const at = Offset(412, 200);
+  Future<Uint8List> wing(double time) =>
+      _frame((c) => birds.paint(c, at, time, paired: false));
+  final initial = Object.hashAll(await wing(0));
+  expect(Object.hashAll(await wing(.78)), isNot(initial));
+  expect(Object.hashAll(await wing(0)), initial);
+  final invalid = await _frame((c) {
+    birds.paint(c, at, double.nan);
+    birds.paint(c, Offset.infinite, 1);
+    birds.paint(c, at, 1, scale: 0);
+    birds.paint(c, at, 1, scale: double.infinity);
+  });
+  expect(_area(invalid), 0);
+  birds.dispose();
+  birds.dispose();
+  expect(_area(await wing(0)), 0);
+}
+
+Future<void> _passingBirds() async {
+  const view = Rect.fromLTWH(30, 0, 380, 390);
+  // 只取静态钟面与星灯都触不到的区域，避免把光晕的脉动算成纸鸟。
+  const lowerSky = Rect.fromLTWH(30, 147, 380, 45);
+  for (final world in [4, 5]) {
+    final sky = SongSky(world);
+    addTearDown(sky.dispose);
+    final crossing = await _draw(sky, view: view, time: 4.2, energy: 0);
+    final quiet = await _draw(sky, view: view, time: 12, energy: 0);
+    _checkBounds(crossing, view);
+    expect(_inkIn(crossing, lowerSky), greaterThan(50));
+    expect(_inkIn(quiet, lowerSky), 0);
+  }
+}
+
+int _inkIn(Uint8List data, Rect rect) {
+  var ink = 0;
+  final width = _screen.width.toInt();
+  for (var y = rect.top.toInt(); y < rect.bottom; y++) {
+    for (var x = rect.left.toInt(); x < rect.right; x++) {
+      if (data[(y * width + x) * 4 + 3] > 64) ink++;
+    }
+  }
+  return ink;
 }
 
 int _area(Uint8List data) {

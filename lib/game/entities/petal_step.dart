@@ -3,7 +3,7 @@ import 'dart:ui';
 
 import 'package:flame/components.dart';
 
-/// 花散接替原地的悬空踏点。花心上沿固定在原接触高度，侧面与下方可穿过。
+/// 花开有信接替原地的悬空踏点。花心上沿固定在原接触高度，侧面与下方可穿过。
 class PetalStep extends PositionComponent {
   PetalStep(this.hitbox)
     : super(position: Vector2(hitbox.center.dx, hitbox.top), priority: 41);

@@ -267,3 +267,38 @@ class _Embrace extends CustomPainter {
       masked != old.masked ||
       effects != old.effects;
 }
+
+/// 用通关时真实的拥抱姿势洗出合照。加载失败仍可看到两人的合影。
+class LoopyPrint extends StatelessWidget {
+  const LoopyPrint({super.key});
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.contain,
+    alignment: Alignment.bottomCenter,
+    child: ClipRect(
+      child: Align(
+        alignment: Alignment.bottomRight,
+        widthFactor: 1 / 3,
+        heightFactor: .5,
+        child: Image.asset(
+          'assets/character/loopy_hug.webp',
+          width: 1344, height: 896,
+          excludeFromSemantics: true,
+          errorBuilder: (_, _, _) => Align(
+            alignment: Alignment.bottomRight,
+            child: _together(),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _together() => SizedBox.square(
+    dimension: 448,
+    child: Row(children: [
+      for (final asset in [LumeiArt.asset, Partner.otter.asset(false)])
+        Expanded(child: Image.asset(asset, errorBuilder: (_, _, _) => const SizedBox.shrink())),
+    ]),
+  );
+}

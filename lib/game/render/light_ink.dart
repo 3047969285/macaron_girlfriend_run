@@ -15,22 +15,22 @@ class LightInk {
   }
 
   final PlayerRole role;
+  static const amber = Color(0xffefc187);
   static const ivory = Color(0xfffffce4);
-  static const amber = Color(0xffffbd4f);
   late final color = switch (role) {
-    PlayerRole.boyfriend => const Color(0xff228deb),
-    PlayerRole.girlfriend => const Color(0xfff12c72),
-    PlayerRole.lumei => const Color(0xffff6340),
+    PlayerRole.boyfriend => const Color(0xff82afbe),
+    PlayerRole.girlfriend => const Color(0xffd48392),
+    PlayerRole.lumei => const Color(0xffd58282),
   };
   late final bright = switch (role) {
-    PlayerRole.boyfriend => const Color(0xff7df5ff),
-    PlayerRole.girlfriend => const Color(0xffffa8d7),
-    PlayerRole.lumei => const Color(0xffffd24c),
+    PlayerRole.boyfriend => const Color(0xffd5ecec),
+    PlayerRole.girlfriend => const Color(0xffffd8d9),
+    PlayerRole.lumei => const Color(0xffffdfa9),
   };
   late final second = switch (role) {
-    PlayerRole.boyfriend => const Color(0xff8668e6),
-    PlayerRole.girlfriend => const Color(0xffae61e0),
-    PlayerRole.lumei => const Color(0xffff4383),
+    PlayerRole.boyfriend => const Color(0xff7993ab),
+    PlayerRole.girlfriend => const Color(0xffac758a),
+    PlayerRole.lumei => const Color(0xffe7a38e),
   };
   final _fill = Paint();
   final _halo = Paint();

@@ -9,7 +9,8 @@ import 'package:macaron_girlfriend_run/game/render/love_power.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _BloomRun extends MacaronGame {
-  _BloomRun(PlayerRole runner) : super(worldIndex: 0, levelIndex: 0, role: runner);
+  _BloomRun(PlayerRole runner)
+    : super(worldIndex: 0, levelIndex: 0, role: runner);
 
   int blooms = 0;
 
@@ -49,6 +50,13 @@ Future<void> _run(WidgetTester tester, PlayerRole role) async {
   double height = 0;
   g.rightPressed = true;
   for (var i = 0; i < 500; i++) {
+    if (g.collected >= 3 && !visited.contains(LoveStage.dance)) dance.tap();
+    if (visited.contains(LoveStage.landing) &&
+        dance.power.stage == LoveStage.running) {
+      expect(g.blooms, 0);
+      expect(dance.castBloom(), isTrue);
+      break;
+    }
     g.update(1 / 60);
     final stage = dance.power.stage;
     if (visited.add(stage) && stage == LoveStage.airborne) {
@@ -64,8 +72,9 @@ Future<void> _run(WidgetTester tester, PlayerRole role) async {
       if (floor - g.player.y > height) height = floor - g.player.y;
       if (height > 70) g.rightPressed = false;
     }
-    if (stage == LoveStage.longing) break;
+    expect(stage, isNot(LoveStage.longing));
   }
+  visited.add(dance.power.stage);
   expect(visited, containsAllInOrder(LoveStage.values));
   expect(g.collected, greaterThanOrEqualTo(3));
   expect(height, greaterThan(70));
@@ -80,7 +89,8 @@ Future<void> _run(WidgetTester tester, PlayerRole role) async {
 void _expectOneBloom(_BloomRun game, HeartDance dance) {
   final step = 1 / [30, 60, 120][game.role.index];
   final power = dance.power;
-  while (power.age + step < LovePower.bloomTime && power.stage == LoveStage.longing) {
+  while (power.age + step < LovePower.bloomTime &&
+      power.stage == LoveStage.longing) {
     game.update(step);
   }
   expect(power.stage, LoveStage.longing);

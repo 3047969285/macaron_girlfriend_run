@@ -10,7 +10,7 @@ import 'package:macaron_girlfriend_run/ui/reunion_photo.dart';
 import 'package:macaron_girlfriend_run/ui/run_card.dart';
 import 'package:macaron_girlfriend_run/ui/story_vignette.dart';
 
-/// 首张要亲手查看的物件和跑道上的是同一件。翻开后画面让给实景和回忆。
+/// 每段回忆从亲手查看一件旧物开始。翻开后画面让给实景和回忆。
 class MemoryArt extends StatelessWidget {
   const MemoryArt({
     super.key,
@@ -30,10 +30,19 @@ class MemoryArt extends StatelessWidget {
     final still = MediaQuery.disableAnimationsOf(context);
     final world = sequence.world;
     final illustration = card.illustration;
+    if (card.image case final image?) {
+      final inspect = card.inspect;
+      final prints = StreetPrints(
+        runner: sequence.runner,
+        image: image,
+        onInspect: inspect == null ? null : onInspect,
+      );
+      return inspect == null ? prints : Semantics(button: true, label: inspect, child: prints);
+    }
     if (world == 0 &&
         sequence.level == 0 &&
         sequence.kind == MemoryKind.encounter) {
-      final photo = AnniversaryPrint(page: index);
+      final photo = AnniversaryPrint(page: index, runner: sequence.runner);
       final inspect = card.inspect;
       return inspect == null ? photo : _target(photo, inspect);
     }
@@ -127,7 +136,7 @@ class _Light extends CustomPainter {
     final waiting = card.inspect != null;
     if (waiting) {
       relic.paint(canvas, width: 292, seconds: time, reveal: time * .68);
-    } else if (card.speaker == '你' || card.speaker == '纸鸟捎来的话') {
+    } else if (card.speaker == '你') {
       fx.reunion(canvas, Offset.zero, time * .76);
     } else if (card.speaker == '我') {
       fx.letter(canvas, Offset.zero, time * .72);

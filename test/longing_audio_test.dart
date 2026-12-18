@@ -79,23 +79,29 @@ void main() {
     expect(bank.stops, 2);
   });
 
-  test('同局再次收翼与关闭独白仅有琴声，重开仍保留偏好', () async {
-    final save = SaveService.instance;
-    const runner = PlayerRole.lumei;
-    expect(audio.longing(runner), isTrue);
-    expect(audio.longing(runner, reprise: true), isFalse);
-    await save.setLoveVoiceEnabled(false);
-    await save.init();
-    expect(audio.longing(runner), isFalse);
-    expect(bank.played, [AudioCue.lumeiVoice, AudioCue.blossom, AudioCue.blossom]);
-    expect(AudioCue.blossom.isFinale, isTrue);
-    await save.setSoundEnabled(false);
-    audio.previewFinale(runner);
-    expect(bank.played, hasLength(3));
-    expect(save.musicEnabled, isTrue);
-  });
+  test('同局再次施放与关闭独白仅有琴声，重开仍保留偏好', () => _checkReprise(audio, bank));
 
   test('角色独白都随包分发，PCM 有效、内容不同且保留余量', _checkClips);
+}
+
+Future<void> _checkReprise(AudioService audio, _VoiceBank bank) async {
+  final save = SaveService.instance;
+  const runner = PlayerRole.lumei;
+  expect(audio.longing(runner), isTrue);
+  expect(audio.longing(runner, reprise: true), isFalse);
+  await save.setLoveVoiceEnabled(false);
+  await save.init();
+  expect(audio.longing(runner), isFalse);
+  expect(bank.played, [
+    AudioCue.lumeiVoice,
+    AudioCue.blossom,
+    AudioCue.blossom,
+  ]);
+  expect(AudioCue.blossom.isFinale, isTrue);
+  await save.setSoundEnabled(false);
+  audio.previewFinale(runner);
+  expect(bank.played, hasLength(3));
+  expect(save.musicEnabled, isTrue);
 }
 
 Future<void> _checkClips() async {
@@ -104,7 +110,7 @@ Future<void> _checkClips() async {
   final distinct = <int>{};
   for (final clip in clips) {
     expect(clip.loop, isFalse);
-    expect(clip.synthesize!().length, greaterThan(44));
+    expect(clip.synthesize!(), orderedEquals(AudioCue.blossom.synthesize!()));
     final wave = await rootBundle.load('assets/${clip.asset}');
     expect(wave.getUint32(0), 0x52494646);
     expect(wave.getUint32(8), 0x57415645);

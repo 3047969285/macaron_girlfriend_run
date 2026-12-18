@@ -23,7 +23,7 @@ void main() {
 }
 
 List<RunCard> _read(RunStory story) =>
-    story.take(won: false, caught: false)!.cards;
+    story.take(won: false)!.cards;
 
 void _memories() {
   final seen = <String>{};
@@ -43,7 +43,7 @@ void _memories() {
       }
     }
     expect(memories.first, contains(_motifs[role]!.$1));
-    expect(memories.join(), contains('恋语花散'));
+    expect(memories.join(), contains('花开有信'));
     expect(memories.last, contains(_motifs[role]!.$2));
   }
   expect(seen, hasLength(SongProfile.storyLevels * PlayerRole.values.length));
@@ -118,7 +118,7 @@ void _endings() {
           recognized: true,
         );
         _read(story);
-        final mail = story.take(won: true, caught: false)!.cards;
+        final mail = story.take(won: true)!.cards;
         if (first != null) {
           expect(mail.first.text, contains(first ? '闹钟' : '原照'));
           promises.add(mail.first.text);
@@ -158,7 +158,7 @@ void _chapters() {
         recognized: true,
       );
       _read(last);
-      final letter = last.take(won: true, caught: false)!.cards;
+      final letter = last.take(won: true)!.cards;
       final reply = letter.where((c) => c.speaker == '你的回信');
       expect(reply.map((c) => c.text).join(), chapter.reply);
       expect(chapter.replyPages, hasLength(2));
@@ -184,7 +184,7 @@ void _callbacks() {
     }
     final last = RunStory(5, 10, role: role, recognized: true);
     _read(last);
-    final c = last.take(won: true, caught: false)!.cards.last;
+    final c = last.take(won: true)!.cards.last;
     expect(c.speaker, '一周后');
     expect(c.text.runes.length, lessThanOrEqualTo(55));
     expect(after.add(c.text), isTrue);

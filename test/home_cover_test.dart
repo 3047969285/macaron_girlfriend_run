@@ -83,7 +83,8 @@ Future<void> _instructions(WidgetTester t) async {
   final instruction = find.textContaining(
     '点「纸鸟」或按 E，画线接住两半心。按空格或点「翻面」切换水面和倒影。',
   );
-  expect(find.textContaining('跳起接住跑道上的合照'), findsOneWidget);
+  expect(find.textContaining('跳起接住跑道上的合照'), findsNothing);
+  expect(find.textContaining('走进回忆后'), findsOneWidget);
   await t.scrollUntilVisible(instruction, 100);
   expect(instruction, findsOneWidget);
   expect(t.takeException(), isNull);

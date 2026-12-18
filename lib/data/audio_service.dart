@@ -284,7 +284,7 @@ class AudioService {
     _syncInterlude();
   }
 
-  /// 一局只在首次收翼时轻声念出暗号，后续用相同节奏的琴声回应。
+  /// 一局只在首次施放时轻声念出暗号，后续用相同节奏的琴声回应。
   bool longing(PlayerRole role, {bool reprise = false}) {
     final speak = !reprise && SaveService.instance.loveVoiceEnabled;
     return _playFx(speak ? AudioCue.voiceOf(role) : AudioCue.blossom) && speak;
@@ -384,6 +384,9 @@ class AudioService {
     _playFx(AudioCue.jump);
     if (hapticOn) await HapticFeedback.selectionClick();
   }
+
+  // 与主动拾取分开，纸鸟回应时只落下一个琴音，不震动，也不抢音频焦点。
+  void companionNote() => _playFx(AudioCue.postcardMi);
 
   Future<void> coin() => collectNote(AudioCue.coin);
 

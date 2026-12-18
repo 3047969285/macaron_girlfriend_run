@@ -1,11 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
+import 'package:macaron_girlfriend_run/data/lyric_world.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/ui/letter_story.dart';
 import 'package:macaron_girlfriend_run/ui/story_echo.dart';
 
 void main() {
-  test('每关的信物只带一句悄悄话，不重复任何一关的正篇', () {
+  test('每关对应独立的回忆，不重复任何一关的正篇', () {
     final echoes = <String>{};
     final narration = <String>{};
     for (var world = 0; world < SongProfile.songs.length; world++) {
@@ -34,7 +35,15 @@ void main() {
     expect(last, contains('合照'));
   });
 
-  test('越界、旧世界和歌曲深处没有信物对白', () {
+  test('白马线上的平安夜与第二张照片相互补全', () {
+    const world = 1;
+    const level = 4;
+    final photo = LyricWorld.snapshotIndex(world, level);
+    expect(LyricWorld.snapshots[photo], contains('车窗上画了棵树'));
+    expect(StoryEcho.forStage(world, level), contains('补了颗星'));
+  });
+
+  test('越界、旧世界和歌曲深处没有额外回忆', () {
     for (var world = 0; world < GameConstants.worldCount; world++) {
       expect(StoryEcho.forStage(world, -1), isNull);
       expect(StoryEcho.forStage(world, GameConstants.depthLevelIndex), isNull);

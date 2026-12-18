@@ -5,6 +5,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
+import 'package:macaron_girlfriend_run/data/lyric_world.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/game/render/heart_dance.dart';
@@ -12,6 +13,7 @@ import 'package:macaron_girlfriend_run/game/render/love_motion.dart';
 import 'package:macaron_girlfriend_run/game/render/love_power.dart';
 import 'package:macaron_girlfriend_run/game/render/run_lights.dart';
 import 'package:macaron_girlfriend_run/ui/controls.dart';
+import 'package:macaron_girlfriend_run/ui/dance_button.dart';
 import 'package:macaron_girlfriend_run/ui/play_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -31,14 +33,16 @@ void main() {
   });
 
   for (final hz in [30, 60, 120]) {
-    testWidgets('实跑触发脚步、三糖烟火、起舞与收翼，暂停及重绘不改落点 $hz Hz', (t) => _play(t, hz));
+    testWidgets('实跑触发脚步、三次拾取的微光、起舞与收翼，暂停及重绘不改落点 $hz Hz', (t) => _play(t, hz));
   }
-  testWidgets('手机实际起跑时补发礼花，跑跳和拾糖都能看到光效', _phoneFull);
+  testWidgets('相片题字在收翼后出现，暂停不计时，读完不会重播', _caption);
+  testWidgets('同帧连续命中只绘制最新的光点', _latestImpact);
+  testWidgets('手机实际起跑时亮起微光，跑跳和拾取都能看到光效', _phoneFull);
   testWidgets('手机开启减少动画也完整展翼，爱心与题字持续推进', _phoneFlight);
   testWidgets('手机拾取与三拍、伴飞、花雨持续变化', _movingRewards);
-  testWidgets('恋语花散中切到手机近景，首字不会被主角挡住', _closeTitle);
-  testWidgets('八颗糖、存档旗和技能触发后衰减，连发有上限', _events);
-  testWidgets('拾取不会重复触发，传送、死亡、重新进入清除旧烟火', _clear);
+  testWidgets('花开有信中切到手机近景，首字不会被主角挡住', _closeTitle);
+  testWidgets('八次拾取、存档旗和技能触发后衰减，连发有上限', _events);
+  testWidgets('拾取不会重复触发，传送、死亡、重新进入清除旧光点', _clear);
   testWidgets('起跳和落地分别只触发一次，在地面回弹的帧也能触发', _jump);
   testWidgets('飞行中获得护盾仍然收翼，字幕已出现时下蹲和暂停不截断题字', _shield);
 }
@@ -85,6 +89,74 @@ Future<void> _close(WidgetTester t) async {
   await t.pump(const Duration(seconds: 4));
 }
 
+Future<void> _caption(WidgetTester t) async {
+  final lights = await _open(t, phone: true);
+  final g = lights.game;
+  final power = lights.finale.power;
+  expect(lights.photoLine, isNull);
+  g.rightPressed = true;
+  for (var i = 0; i < 480 && g.collected < 3; i++) {
+    g.update(1 / 60);
+  }
+  await t.tap(find.byType(DanceButton));
+  for (var i = 0; i < 300 && power.stage != LoveStage.airborne; i++) {
+    g.update(1 / 60);
+  }
+  g.rightPressed = false;
+  expect(g.photoDeveloped, isTrue);
+  expect(power.stage, LoveStage.airborne);
+  for (var i = 0; i < 520 && power.stage != LoveStage.running; i++) {
+    expect(lights.photoLine, isNull);
+    g.update(1 / 60);
+  }
+  for (var i = 0; i < 30; i++) {
+    g.update(1 / 60);
+  }
+  final note = LyricWorld.snapshots.first;
+  expect(lights.photoLine, note);
+  await t.pump();
+  expect(find.text(note), findsOneWidget);
+  g.userPaused = true;
+  for (var i = 0; i < 300; i++) {
+    g.update(1 / 60);
+  }
+  expect(lights.photoLine, note);
+  g.userPaused = false;
+  for (var i = 0; i < 300; i++) {
+    g.update(1 / 60);
+  }
+  await t.pump();
+  expect(lights.photoLine, isNull);
+  expect(find.text(note), findsNothing);
+  g.collected++;
+  g.update(1 / 60);
+  expect(lights.photoLine, isNull);
+  await _close(t);
+}
+
+Future<void> _latestImpact(WidgetTester t) async {
+  final lights = await _open(t);
+  final center = lights.game.player.position.toOffset().translate(0, -66);
+  Future<({int count, int hash})?> frame(List<Offset> hits) async {
+    final trial = RunLights(lights.game, lights.finale.power)..update(.016);
+    for (final hit in hits) {
+      trial.impact(hit);
+    }
+    trial.update(.025);
+    final image = await t.runAsync(() => _pixels(trial, trial.render));
+    trial.onRemove();
+    trial.finale.onRemove();
+    return image;
+  }
+
+  final left = center.translate(-84, 0);
+  final last = await frame([center]);
+  expect(last!.count, greaterThan(0));
+  expect(await frame([left]), isNot(last));
+  expect(await frame([left, center]), last);
+  await _close(t);
+}
+
 Future<void> _play(WidgetTester t, int hz) async {
   final lights = await _open(t);
   final g = lights.game;
@@ -92,6 +164,11 @@ Future<void> _play(WidgetTester t, int hz) async {
   expect(lights.salutes, 1);
   g.rightPressed = true;
   var steps = false, fireworks = false;
+  for (var i = 0; i < hz * 5 && g.collected < 3; i++) {
+    g.update(1 / hz);
+    steps |= lights.footsteps > 0;
+  }
+  await t.tap(find.byType(DanceButton));
   for (var i = 0; i < hz * 5; i++) {
     g.update(1 / hz);
     steps |= lights.footsteps > 0;
@@ -102,6 +179,12 @@ Future<void> _play(WidgetTester t, int hz) async {
   expect(fireworks, isTrue);
   expect(power.stage, LoveStage.airborne);
   g.rightPressed = false;
+  final skill = g.world.children.whereType<HeartDance>().single.power;
+  for (var i = 0; i < 440 && skill.stage != LoveStage.running; i++) {
+    g.update(1 / hz);
+  }
+  expect(skill.stage, LoveStage.running);
+  await t.tap(find.byKey(bloomButtonKey).hitTestable());
   for (var i = 0; i < hz * 4 && !lights.finale.active; i++) {
     g.update(1 / hz);
   }
@@ -171,14 +254,21 @@ Future<void> _phoneFull(WidgetTester t) async {
   final wheel = await t.startGesture(t.getCenter(find.byKey(moveWheelKey)));
   await wheel.moveBy(const Offset(18, 0));
   var steps = false;
-  for (var i = 0; i < 90 && g.collected == 0; i++) {
+  // 先等脚步和出发光亮出现，长椅旁留白，见到首张相片时光亮已淡出。
+  for (var i = 0; i < 38; i++) {
     g.update(1 / 60);
     steps |= fx.footsteps > 0;
   }
-  expect(g.collected, greaterThan(0));
+  expect(fx.salutes, 1);
+  expect(g.collected, 0);
+  for (var i = 0; i < 140 && g.collected == 0; i++) {
+    g.update(1 / 60);
+    steps |= fx.footsteps > 0;
+  }
+  expect(g.collected, 1);
   g.update(1 / 60);
   expect(fx.energy, greaterThan(0));
-  expect(fx.salutes, 1);
+  expect(fx.salutes, 0);
   expect(steps, isTrue);
   await wheel.up();
   await _close(t);
@@ -194,6 +284,10 @@ Future<void> _phoneFlight(WidgetTester t) async {
   expect(await t.runAsync(() => _pixels(fx, fx.render)), isNot(idle));
   final wheel = await t.startGesture(t.getCenter(find.byKey(moveWheelKey)));
   await wheel.moveBy(const Offset(18, 0));
+  for (var i = 0; i < 480 && g.collected < 3; i++) {
+    g.update(1 / 60);
+  }
+  await t.tap(find.byType(DanceButton));
   for (var i = 0; i < 300 && dance.power.stage != LoveStage.airborne; i++) {
     g.update(1 / 60);
   }
@@ -201,6 +295,12 @@ Future<void> _phoneFlight(WidgetTester t) async {
   expect(g.collected, greaterThanOrEqualTo(3));
   expect(fx.activeCount, lessThanOrEqualTo(RunLights.capacity));
   await wheel.up();
+  final skill = g.world.children.whereType<HeartDance>().single.power;
+  for (var i = 0; i < 440 && skill.stage != LoveStage.running; i++) {
+    g.update(1 / 60);
+  }
+  expect(skill.stage, LoveStage.running);
+  await t.tap(find.byKey(bloomButtonKey).hitTestable());
   for (var i = 0; i < 240 && !fx.finale.active; i++) {
     g.update(1 / 60);
   }
@@ -230,10 +330,20 @@ Future<void> _closeTitle(WidgetTester t) async {
   final fx = await _open(t, phone: true, reduced: true);
   final g = fx.game;
   g.rightPressed = true;
+  for (var i = 0; i < 480 && g.collected < 3; i++) {
+    g.update(1 / 60);
+  }
+  await t.tap(find.byType(DanceButton));
   for (var i = 0; i < 300 && fx.finale.power.stage != LoveStage.airborne; i++) {
     g.update(1 / 60);
   }
   g.rightPressed = false;
+  final skill = g.world.children.whereType<HeartDance>().single.power;
+  for (var i = 0; i < 440 && skill.stage != LoveStage.running; i++) {
+    g.update(1 / 60);
+  }
+  expect(skill.stage, LoveStage.running);
+  await t.tap(find.byKey(bloomButtonKey).hitTestable());
   for (var i = 0; i < 240 && !fx.finale.active; i++) {
     g.update(1 / 60);
   }
@@ -397,6 +507,10 @@ Future<void> _shield(WidgetTester t) async {
   final g = fx.game;
   final s = fx.finale.power;
   g.rightPressed = true;
+  for (var i = 0; i < 480 && g.collected < 3; i++) {
+    g.update(1 / 60);
+  }
+  await t.tap(find.byType(DanceButton));
   for (var i = 0; i < 260 && s.stage != LoveStage.airborne; i++) {
     g.update(1 / 60);
   }
@@ -405,6 +519,12 @@ Future<void> _shield(WidgetTester t) async {
   g.activateSkill(HeroSkill.shield);
   g.update(1 / 60);
   expect(s.stage, LoveStage.landing);
+  final skill = g.world.children.whereType<HeartDance>().single.power;
+  for (var i = 0; i < 440 && skill.stage != LoveStage.running; i++) {
+    g.update(1 / 60);
+  }
+  expect(skill.stage, LoveStage.running);
+  await t.tap(find.byKey(bloomButtonKey).hitTestable());
   for (var i = 0; i < 100 && !fx.finale.active; i++) {
     g.update(1 / 60);
   }

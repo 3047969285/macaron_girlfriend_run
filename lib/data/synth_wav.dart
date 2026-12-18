@@ -196,27 +196,28 @@ class SynthWav {
     ]),
   );
 
-  /// 跳：向上的轻“啵”。
+  /// 离地时给一个上扬的短音，留出下一跳的空间。
   static Uint8List jump() => build(
     mix([
-      _bell(660, 0.12, vol: 0.16, decay: 20, glide: 0.5),
-      _air(0.1, vol: 0.03),
+      _bell(587.33, 0.15, vol: 0.16, decay: 18, glide: 0.16),
+      _air(0.1, vol: 0.022),
     ]),
   );
 
-  /// 糖果：清脆的两个上行音。
+  /// 拾起相片时，两声短音相隔五度。
   static Uint8List coin() => build(
     mix([
-      _bell(1319, 0.22, vol: 0.2, decay: 14),
-      _at(0.06, _bell(1760, 0.28, vol: 0.17, decay: 12)),
+      _bell(880, 0.19, vol: 0.16, decay: 16),
+      _at(0.055, _bell(1318.51, 0.23, vol: 0.087, decay: 14)),
     ]),
   );
 
-  /// 踩扁：软软的一声闷响，带一点高音泡泡。
+  /// 踩中先有一声短促的落点，花瓣打开时响起一对轻铃。
   static Uint8List stomp() => build(
     mix([
-      _thud(0.12, vol: 0.3),
-      _at(0.015, _bell(880, 0.12, vol: 0.09, decay: 26)),
+      _thud(0.105, vol: 0.25),
+      _at(.028, _bell(659.25, .2, vol: .135, decay: 14)),
+      _at(.084, _bell(987.77, .28, vol: .068, decay: 11)),
     ]),
   );
 
@@ -228,20 +229,20 @@ class SynthWav {
     ]),
   );
 
-  /// 拾取强化：三个上行的铃音（大三和弦）。
+  /// 起舞的三个上行音，尾音留给铃声。
   static Uint8List powerUp() => build(
     mix([
-      _bell(784, 0.3, vol: 0.17, decay: 10),
-      _at(0.07, _bell(988, 0.3, vol: 0.16, decay: 10)),
-      _at(0.14, _bell(1319, 0.42, vol: 0.15, decay: 8)),
+      _piano(392, 0.39, vol: 0.105),
+      _at(0.09, _piano(493.88, 0.39, vol: 0.09)),
+      _at(0.18, _bell(587.33, 0.48, vol: 0.12, decay: 7)),
     ]),
   );
 
   /// 撞击 / 冲刺：一阵气流加一个上滑的圆音。
   static Uint8List skillDash() => build(
     mix([
-      _air(0.22, vol: 0.08, cutoff: 0.18),
-      _bell(440, 0.2, vol: 0.14, decay: 12, glide: 1.2),
+      _air(0.22, vol: 0.052, cutoff: 0.14),
+      _bell(440, 0.2, vol: 0.13, decay: 12, glide: 0.34),
     ]),
   );
 
@@ -309,14 +310,15 @@ class SynthWav {
   static Uint8List postcardNote(double pitch) =>
       build(_bell(pitch, 0.36, vol: 0.23, decay: 8));
 
-  /// 两声问答，尾音在花瓣落下时散开。与相册里的五声音阶相通。
+  /// 独白与纯乐共用这段钢琴。第 1.35 秒的小铃落在「信」字亮起时。
   static Uint8List blossom() => build(
     mix([
-      _bell(392, 1.34, vol: .115, decay: 3.6),
-      _at(.21, _bell(587.33, 1.28, vol: .08, decay: 3.7)),
-      _at(.55, _bell(659.25, 1.38, vol: .072, decay: 3.2)),
-      _at(.9, _bell(440, 1.55, vol: .083, decay: 3.1)),
-      _at(1.38, _bell(784, 1.15, vol: .039, decay: 4.1)),
+      _piano(392, 1.15, vol: .092),
+      _at(.21, _piano(587.33, 1.18, vol: .055)),
+      _at(.55, _piano(659.25, 1.26, vol: .046)),
+      _at(.9, _piano(440, 1.4, vol: .051)),
+      _at(1.35, _piano(293.66, 1.18, vol: .058)),
+      _at(1.35, _bell(784, 1.15, vol: .053, decay: 4.1)),
     ]),
   );
 

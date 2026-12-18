@@ -15,6 +15,7 @@ import 'package:macaron_girlfriend_run/ui/partner.dart';
 import 'package:macaron_girlfriend_run/ui/play_page.dart';
 import 'package:macaron_girlfriend_run/ui/side_story.dart';
 import 'package:macaron_girlfriend_run/ui/story_chapter.dart';
+import 'package:macaron_girlfriend_run/ui/story_echo.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/memory_run.dart';
@@ -131,7 +132,7 @@ Future<void> _intro(WidgetTester t) async {
   await t.pump(const Duration(seconds: 12));
   expect((game.player.x, game.player.y, game.timeLeft), frozen);
   final first = await readMemories(t);
-  expect(first, _first[0].pages);
+  expect(first, [..._first[0].pages, StoryEcho.forStage(0, 0)]);
   expect(game.userPaused, isFalse);
   await _reach(t, .05);
   await _reach(t, .4);
@@ -265,7 +266,7 @@ Future<void> _shutter(WidgetTester t, bool other) async {
   expect(find.text('按下快门'), findsOneWidget);
   expect(_save.starsOf(65), 0);
   final end = await readMemories(t);
-  expect(end[1], contains('我们都没看镜头'));
+  expect(end[1], contains('照片右边终于是你'));
   expect(end[end.length - 2], contains('笑得一模一样'));
   expect(end.last, allOf(contains('小蓝打来电话'), contains('晚点下')));
   await _awards(t);

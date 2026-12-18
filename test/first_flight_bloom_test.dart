@@ -22,13 +22,13 @@ void main() {
   for (final role in PlayerRole.values) {
     for (final sprint in [false, true]) {
       testWidgets(
-        '首关 ${role.name} ${sprint ? "冲刺" : "慢跑"} 初次花散命中飞鸟',
+        '首关 ${role.name} ${sprint ? "冲刺" : "慢跑"} 手动花开有信命中飞鸟',
         (tester) => _firstFlight(tester, role, sprint),
       );
     }
   }
-  testWidgets('持续向前跑过第一段水洼，花散仍能击中飞鸟', _keepMoving);
-  testWidgets('收翼后中断，飞鸟离场且不计击杀', _interrupted);
+  testWidgets('持续向前跑过第一段水洼，手动清屏仍能击中飞鸟', _keepMoving);
+  testWidgets('施放后中断，飞鸟离场且不计击杀', _interrupted);
 }
 
 Future<void> _keepMoving(WidgetTester tester) async {
@@ -38,6 +38,8 @@ Future<void> _keepMoving(WidgetTester tester) async {
   final guards = [...game.enemies];
   // 演出会等旧街的回忆结束，先让页面完成真实的阅读和恢复。
   await run.advance(34.5);
+  expect(game.kills, 0);
+  await run.bloom();
   await run.steerUntil(
     input: () {
       final col = game.player.x / GameConstants.tileSize;
@@ -60,11 +62,8 @@ Future<void> _interrupted(WidgetTester tester) async {
   final game = run.game;
   final power = game.world.children.whereType<HeartDance>().single.power;
   final guards = [...game.enemies];
-  await run.steerUntil(
-    input: () => (power.stage == LoveStage.airborne ? 0 : 16, false),
-    done: () => power.stage == LoveStage.longing,
-    limit: 9,
-  );
+  await run.bloom();
+  expect(power.stage, LoveStage.longing);
   await run.coast(.8);
   final bird = game.enemies.singleWhere((e) => !guards.contains(e));
   game.player.dead = true;
@@ -90,16 +89,14 @@ Future<void> _firstFlight(
   final guards = [...game.enemies];
   final power = game.world.children.whereType<HeartDance>().single.power;
   await run.steerUntil(
-    input: () {
-      if (power.stage == LoveStage.airborne ||
-          power.stage == LoveStage.landing) {
-        return (0, false);
-      }
-      return (sprint ? 60 : 16, false);
-    },
-    done: () => power.stage == LoveStage.longing,
+    input: () => (sprint ? 60 : 16, false),
+    done: () => game.collected >= 3,
     limit: 9,
   );
+  expect(game.collected, greaterThanOrEqualTo(3));
+  expect(power.stage, LoveStage.running);
+  expect(game.enemies, guards);
+  await run.bloom();
   expect(power.stage, LoveStage.longing);
   final bird = game.enemies.singleWhere((e) => !guards.contains(e));
   expect(bird.kind, EnemyKind.swooper);

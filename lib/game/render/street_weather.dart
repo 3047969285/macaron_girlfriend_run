@@ -55,6 +55,7 @@ class StreetWeather {
         _ripples(canvas, width, pan);
       case SongWorldTheme.whiteHorse:
         _wind(canvas, width, pan);
+        _snow(canvas, width, pan);
       case SongWorldTheme.reflection:
         _rain(canvas, width, pan, 38);
         _drops(canvas, width, pan);
@@ -143,8 +144,31 @@ class StreetWeather {
     }
   }
 
+  // 留出下方的台沿和落点。雪只出现在白马线，深浅随远近变化。
+  void _snow(Canvas canvas, double width, double pan) {
+    final count = (width / 48).round().clamp(10, 32);
+    for (var i = 0; i < count; i++) {
+      final depth = .45 + (i * 7 % 11) * .055;
+      final y = (i * 97 + _time * 43 * depth) % 369 - 6;
+      final drift = math.sin(_time * .82 + i) * 17;
+      final x = (i * 269 + (_time * 14 - pan) * depth + drift) % width;
+      final center = Offset(x, y);
+      final fade = ((357 - y) / 80).clamp(0.0, 1.0);
+      final tint = _white.withValues(alpha: .86 * depth * fade);
+      canvas.drawCircle(center, 1.85 * depth, _ink..color = tint);
+      if (i % 9 != 0) continue;
+      _line
+        ..color = tint
+        ..strokeWidth = 1.2;
+      for (var arm = 0; arm < 3; arm++) {
+        final ray = Offset.fromDirection(arm * math.pi / 3 + _time * .4, 4);
+        canvas.drawLine(center - ray, center + ray, _line);
+      }
+    }
+  }
+
   void _wind(Canvas c, double width, double pan) {
-    for (var i = 0; i < 52; i++) {
+    for (var i = 0; i < 24; i++) {
       final d = .29 + i % 8 * .08;
       final x = (i * 181 + _time * 179 * d - pan * d) % (width + 80) - 40;
       final y = 298 + (i * 47 % 115) + math.sin(i + _time * 1.7) * 11;

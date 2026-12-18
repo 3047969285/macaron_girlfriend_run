@@ -99,6 +99,10 @@ Future<void> _crossDocks(PhoneRun run, bool sky) async {
     expect(game.hearts.single.collected, isTrue);
     expect(game.player.position.y, closeTo(floor - 7 * _tile, 3));
   }
+  if (!sky) {
+    await run.advance(37.7);
+    await run.bloom();
+  }
   await run.advance(48.55, settle: .38);
   expect(game.spawnPoint.x, 48.5 * _tile);
   expect(game.hearts.single.collected, sky);
@@ -108,7 +112,7 @@ Future<void> _passOtter(PhoneRun run, SoftEnemy water, bool sky) async {
   final game = run.game;
   final hz = run.hz;
   await run.advance(50.2, settle: .12);
-  expect(water.dead, !sky, reason: '贴岸时水獭在花散范围内，空中路线的水獭仍在远处');
+  expect(water.dead, !sky, reason: '贴岸时水獭在花开有信范围内，空中路线的水獭仍在远处');
   CandyShockwave? wave;
   for (var i = 0; i < hz * 7 && wave == null; i++) {
     game.update(1 / hz);

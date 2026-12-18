@@ -11,7 +11,7 @@ class LoveFinale extends Component {
   LoveFinale(this.power) : super(priority: 98);
 
   final LovePower power;
-  static const _words = '恋语花散';
+  static const _words = LoveNames.bloom;
   // 三段配音都在钢琴前奏后开口，第二个字和第三个字之间有短暂停顿。
   static const _beats = [.23, .58, 1.04, LovePower.bloomTime];
   final _letters = <TextPainter>[];
@@ -59,7 +59,7 @@ class LoveFinale extends Component {
     if (power.age < .62) _summon(c, view);
   }
 
-  // 收翼时的两缕余光从角色出发，落在爱心交叉处，只在钢琴前奏中出现。
+  // 施放时的两缕余光从角色出发，落在爱心交叉处，只在钢琴前奏中出现。
   void _summon(Canvas c, Rect view) {
     final p = power.game.player;
     final start = p.position.toOffset().translate(0, -p.hitHeight * .56);

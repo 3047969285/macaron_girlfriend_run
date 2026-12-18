@@ -25,7 +25,7 @@ enum _Clue {
   reunion,
 }
 
-/// 关卡的线索对应跑道上的实物。额外挑战没有这条故事线。
+/// 回忆卡片里的物件对应当时的场景。额外挑战没有这条故事线。
 _Clue? _clue(int world, int level) {
   if (level < 0 || level >= GameConstants.levelsPerWorld) return null;
   return switch ((world, level)) {
@@ -61,7 +61,7 @@ const _peach = Color(0xffff928f);
 const _blue = Color(0xff315674);
 const _teal = Color(0xff379998);
 
-/// 路线组件持有本关的线索。以物件中心为原点，画幅宽高 100:90。
+/// 相册和剧情卡片共用物件的画稿。以物件中心为原点，画幅宽高 100:90。
 /// seconds 只控制环境风，reveal 可随关卡重置，不保留上一帧的粒子。
 class StoryRelic {
   StoryRelic(int world, int level)

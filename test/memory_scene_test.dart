@@ -18,9 +18,16 @@ void main() {
   ]) {
     testWidgets('素颜的照片、独白和两个选择在手机上可直接读完 $size', (t) => _read(t, size, minimum));
   }
+  for (final size in [const Size(568, 260), const Size(844, 390)]) {
+    testWidgets('翻连拍和按快门，轻微滑动不翻页，键盘也能操作 $size', (t) => _readPrints(t, size));
+  }
   testWidgets('禁止空白调查、连续按键和自动翻页，退出仍可留下', _inspect);
   testWidgets('强制选择，在转屏和放大时保留页码与键盘操作', _choice);
-  for (final size in [const Size(568, 260), const Size(390, 844), const Size(1624, 998)]) {
+  for (final size in [
+    const Size(568, 260),
+    const Size(390, 844),
+    const Size(1624, 998),
+  ]) {
     testWidgets('大字与安全区内可完整点完调查、支线和选项 $size', (t) => _touch(t, size));
   }
 }
@@ -42,9 +49,10 @@ Future<void> _show(
   await t.pumpWidget(
     MaterialApp(
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(disableAnimations: still, textScaler: TextScaler.linear(scale)),
+        data: MediaQuery.of(context).copyWith(
+          disableAnimations: still,
+          textScaler: TextScaler.linear(scale),
+        ),
         child: child!,
       ),
       home: GameViewport(
@@ -70,7 +78,7 @@ Future<void> _turn(WidgetTester t) async {
 Future<void> _read(WidgetTester t, Size size, double minimum) async {
   final story = RunStory(0, 0);
   for (final _ in [0, 1]) {
-    final sequence = story.take(won: false, caught: true)!;
+    final sequence = story.take(won: false)!;
     await _show(t, size, sequence, (_) {}, scale: 1);
     await _turn(t);
     for (final card in sequence.cards) {
@@ -82,8 +90,14 @@ Future<void> _read(WidgetTester t, Size size, double minimum) async {
       if (card.choice case final choice?) {
         for (final answer in [choice.first, choice.second]) {
           final label = find.text(answer.action);
-          expect(t.widget<Text>(label).style!.fontSize, greaterThanOrEqualTo(17));
-          expect(find.ancestor(of: label, matching: find.byType(FittedBox)), findsNothing);
+          expect(
+            t.widget<Text>(label).style!.fontSize,
+            greaterThanOrEqualTo(17),
+          );
+          expect(
+            find.ancestor(of: label, matching: find.byType(FittedBox)),
+            findsNothing,
+          );
         }
       } else {
         await t.sendKeyEvent(LogicalKeyboardKey.space);
@@ -95,7 +109,7 @@ Future<void> _read(WidgetTester t, Size size, double minimum) async {
 }
 
 Future<void> _inspect(WidgetTester t) async {
-  final first = RunStory(0, 0).take(won: false, caught: true)!;
+  final first = RunStory(0, 0).take(won: false)!;
   await _show(t, const Size(844, 390), first, (_) => fail('不应自动完成'));
   final relic = find.byKey(const ValueKey('memory.relic'));
   await t.tap(relic);
@@ -124,8 +138,8 @@ Future<void> _inspect(WidgetTester t) async {
 }
 
 Future<void> _choice(WidgetTester t) async {
-  final deck = RunStory(5, 0)..take(won: false, caught: false);
-  final seq = deck.take(won: false, caught: false)!;
+  final deck = RunStory(5, 0)..take(won: false);
+  final seq = deck.take(won: false)!;
   final answered = <bool?>[];
   await _show(t, const Size(568, 260), seq, answered.add);
   await _turn(t);
@@ -154,7 +168,7 @@ Future<void> _touch(WidgetTester t, Size size) async {
   for (final level in [0, 4, 8]) {
     final deck = RunStory(2, level);
     for (final branch in [null, false]) {
-      final seq = deck.take(won: false, caught: true)!;
+      final seq = deck.take(won: false)!;
       final answers = <bool?>[];
       final shown = ValueNotifier(true);
       t.view.devicePixelRatio = 1;
@@ -200,4 +214,31 @@ Future<void> _touch(WidgetTester t, Size size) async {
       shown.dispose();
     }
   }
+}
+
+Future<void> _readPrints(WidgetTester t, Size size) async {
+  final seq = RunStory(5, 6, recognized: true).take(won: false)!;
+  await _show(t, size, seq, (_) {}, scale: 1);
+  await _turn(t);
+  final picture = find.byKey(const ValueKey('memory.relic'));
+  final w = t.getSize(picture).width;
+  int page() => t.widget<MemoryStage>(find.byType(MemoryStage)).index;
+  await t.drag(picture, Offset(w * .28, 0));
+  await _turn(t);
+  expect(page(), 0);
+  await t.drag(picture, Offset(-w * .8, 0));
+  await _turn(t);
+  expect(page(), 1);
+  final book = RunStory(5, 10, recognized: true);
+  book.take(won: false);
+  final end = book.take(won: true)!;
+  await _show(t, size, end, (_) {}, still: true, scale: 1);
+  await _turn(t);
+  await t.sendKeyEvent(LogicalKeyboardKey.keyE);
+  await _turn(t);
+  expect(page(), 1);
+  expect(find.text(end.cards[1].text), findsOneWidget);
+  // 首次按快门时浏览器会开解码计时器。把这段虚拟时间留在本用例里。
+  await t.pumpWidget(const SizedBox.shrink());
+  await t.pump(const Duration(seconds: 4));
 }

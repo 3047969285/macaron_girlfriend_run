@@ -1,4 +1,5 @@
 import 'package:macaron_girlfriend_run/data/game_models.dart';
+import 'package:macaron_girlfriend_run/ui/last_bus.dart';
 import 'package:macaron_girlfriend_run/ui/letter_story.dart';
 import 'package:macaron_girlfriend_run/ui/memory_choice.dart';
 import 'package:macaron_girlfriend_run/ui/memory_moment.dart';
@@ -17,7 +18,7 @@ class RunStory {
     this.previous,
     this.firstChoice,
     this.lastRead,
-    PlayerRole role = PlayerRole.lumei,
+    this.role = PlayerRole.lumei,
     bool recognized = false,
   }) : _partner = PartnerStory(
          Partner.of(role),
@@ -28,6 +29,7 @@ class RunStory {
          recognized: recognized,
        );
 
+  final PlayerRole role;
   final PartnerStory _partner;
   final int world, level;
   final bool? previous, firstChoice;
@@ -49,14 +51,13 @@ class RunStory {
     return code(previous) + (affected ? 3 * code(firstChoice) : 0);
   }
 
-  late final _replay =
+  late final replaying =
       lastRead == path && (_partner.recognized || !_partner.shouldUnveil);
-  bool get shouldUnveil => !_replay && _partner.shouldUnveil;
+  bool get shouldUnveil => !replaying && _partner.shouldUnveil;
 
-  late bool _met = _replay;
+  late bool _met = replaying;
   bool _visited = false;
-  late bool _sealed = _replay;
-  bool heard = false;
+  late bool _sealed = replaying;
 
   double? get nextMark {
     if (!_met) {
@@ -69,40 +70,50 @@ class RunStory {
     return null;
   }
 
-  MemorySequence? take({required bool won, required bool caught}) {
+  MemorySequence? take({required bool won}) {
     if (!_met) {
       _met = true;
       return MemorySequence(
         world,
         level,
         MemoryKind.encounter,
-        _encounter(caught),
+        _encounter(),
+        runner: role,
       );
     }
     if (!_visited && _choice != null) {
       _visited = true;
       return MemorySequence(world, level, MemoryKind.neighbor, [
-        if (!_replay) ...SideStory.onRoad(world, level),
+        if (!replaying) ...SideStory.onRoad(world, level),
         RunCard('我', _choice.prompt, choice: _choice, portrait: _partner.face),
-      ]);
+      ], runner: role);
     }
     if (won && !_sealed && _last) {
       _sealed = true;
-      return MemorySequence(world, level, MemoryKind.letter, _letter());
+      return MemorySequence(
+        world,
+        level,
+        MemoryKind.letter,
+        _letter(),
+        runner: role,
+      );
     }
     return null;
   }
 
-  List<RunCard> _encounter(bool caught) {
+  List<RunCard> _encounter() {
     final scene = MemoryMoment.at(world, level, who: _partner.who);
     if (level == 0) {
-      // 主动跳起来接住第一张合照，才会在相纸背面读到额外的题字。
-      heard = world == 0 && caught;
+      // 首张相片的题字和已有配音一起翻出，所有玩家都能读到。
       return [
-        RunCard('我', _chapter.pages.first, inspect: scene.action),
+        RunCard(
+          world == 5 ? '今晚 · 取照片前' : '我',
+          _chapter.pages.first,
+          inspect: scene.action,
+        ),
         RunCard('那一天', _chapter.pages[1], illustration: 1),
         RunCard('记得', scene.thought, illustration: 2),
-        if (heard)
+        if (world == 0)
           RunCard('照片背后', StoryEcho.forStage(world, level)!, illustration: 2),
         if (shouldUnveil) ..._partner.meet(),
       ];
@@ -110,20 +121,34 @@ class RunStory {
     final before = MemoryChoice.at(world, level - 1, who: _partner.who);
     final trace = previous == null ? null : before?.pick(previous!).trace;
     final conversation = _partner.meet();
-    // 收到的纸条只占一个空拍。已有对白时让它留在关底的明信片上。
-    heard = caught && conversation.isEmpty;
     return [
       RunCard(
         '我',
         '${_story.opening}${_story.discovery}',
         inspect: scene.action,
+        image: switch ((world, level)) {
+          (5, 1) => MemoryPrint.umbrella,
+          (5, 3) => MemoryPrint.fold,
+          (5, 5) => MemoryPrint.firstFrame,
+          (5, 6) => MemoryPrint.burst,
+          (5, 7) => MemoryPrint.departure,
+          _ => null,
+        },
       ),
       if (trace != null) RunCard('后来', trace),
-      RunCard('记得', scene.thought),
-      ...conversation,
-      if (heard) RunCard('纸鸟捎来的话', StoryEcho.forStage(world, level)!),
+      if (_finale && shouldUnveil) ...conversation,
+      if (_finale) ...LastBus.unfold(_partner.who),
+      RunCard('记得', scene.thought, image: _afterInspection),
+      if (!_finale || !shouldUnveil) ...conversation,
     ];
   }
+
+  MemoryPrint? get _afterInspection => switch ((world, level)) {
+    (5, 3) => MemoryPrint.openTicket,
+    (5, 5 || 6) => MemoryPrint.firstFrame,
+    (5, 7) => MemoryPrint.umbrella,
+    _ => null,
+  };
 
   List<RunCard> _letter() => [
     if (_finale && firstChoice != null) _partner.anniversary(firstChoice!),
@@ -136,8 +161,15 @@ class RunStory {
           otter: '你还在找垫脚的小凳子。我往下蹲了蹲。快过来，这样就一样高了。',
         )),
         inspect: '按下快门',
+        image: MemoryPrint.stepCloser,
       ),
-    RunCard('我', _story.ending, illustration: 0),
+    RunCard(
+      '我',
+      _story.ending,
+      illustration: 0,
+      image: _finale ? MemoryPrint.portrait : null,
+    ),
+    if (!_finale) LastBus.clue(world, _partner.who),
     if (_finale) _partner.epilogue,
     for (final (i, page) in _chapter.replyPages.indexed)
       RunCard('你的回信', page, illustration: i + 1),
@@ -146,8 +178,8 @@ class RunStory {
 
   // 又一次改约。把上周没说出口的话，落在这一周具体做的事上。
   String get _nextFriday => _partner.who.line((
-    lady: '她发来两件衬衣的照片。这次我回，“白的。上次你穿白的，我都没好意思多看。”',
-    man: '排练又拖堂了。五点四十，我先给他打了电话。他说，“那正好，教我上回没学会的那一步。”',
+    lady: '五点半，她先说会晚一点，又问穿哪件。我回，“白的。我等你到了，再叫他们做第二杯。”',
+    man: '五点四十，他说得晚半小时。排练室里，我把早就收好的舞鞋又穿上了。还够跳两遍。',
     otter: '六点不到，小蓝打来电话。“今天得晚半小时。你先吃。”我说，“行。你那碗，我让老板晚点下。”',
   ));
 }

@@ -7,7 +7,7 @@ import 'package:macaron_girlfriend_run/game/render/love_silk.dart';
 
 typedef _Stitch = ({Offset p, Offset normal});
 
-/// 起舞时的丝带沿螺旋上升，收翼时在镜头内会合成心。
+/// 起舞时的丝带沿螺旋上升，施放时在镜头内会合成心。
 class LoveCrescendo {
   LoveCrescendo(PlayerRole role) : silk = LoveSilk(role);
 
@@ -35,9 +35,9 @@ class LoveCrescendo {
     c.save();
     c.translate(0, -10);
     c.scale(.43 + .57 * open);
-    silk.halo(c, Offset.zero, 187, .86, aspect: .18);
+    silk.halo(c, Offset.zero, 140, .64, aspect: .16);
     _arc.reset();
-    _arc.addOval(const Rect.fromLTRB(-140, -18, 140, 18));
+    _arc.addOval(const Rect.fromLTRB(-103, -13, 103, 13));
     _stroke.color = silk.color.withValues(alpha: .33 + .17 * pulse);
     c.drawPath(_arc, _stroke..strokeWidth = 8);
     _stroke.color = _cream;
@@ -57,19 +57,19 @@ class LoveCrescendo {
     for (var i = 0; i <= 38; i++) {
       final t = i / 38;
       final angle = spin + t * 5;
-      final x = math.sin(angle) * (142 - 51 * t);
+      final x = math.sin(angle) * (105 - 44 * t);
       final y = 15 * math.cos(angle) - 98 * t;
       if (i == 0) {
         _arc.moveTo(x, y);
       } else {
         _arc.lineTo(x, y);
       }
-      if (i % 9 == 0) {
-        silk.glint(c, Offset(x, y), 6 + 8 * t, .93);
+      if (i == 38) {
+        silk.glint(c, Offset(x, y), 5 + 5 * t, .85);
       }
       final drift = (phase * .91 + i * .37) % 1;
       final at = Offset(x + 14 * math.cos(i * 7), y - 32 * drift);
-      if (i % 7 == 0) {
+      if (i % 16 == 0) {
         silk.petal(c, at, 9, angle, math.sin(i + phase), .95);
       } else {
         c.drawCircle(
@@ -227,13 +227,13 @@ class LoveCrescendo {
 
   void _dust(Canvas c, List<_Stitch> line, double t, double side, double head) {
     final fade = _ease((2.46 - t) * 2.1);
-    for (var i = 0; i < 92; i++) {
+    for (var i = 0; i < 44; i++) {
       final u = (i * .618 + .26 * side) % 1;
       if (u > head) continue;
       final seed = i * 3.976 + side * 3.3;
       final pulse = .5 + .5 * math.sin(t * 5 + seed);
       final release = math.max(0.0, t - LovePower.bloomTime - u * .42);
-      final across = 7 + 33 * math.pow(math.sin(seed), 6);
+      final across = 6 + 20 * math.pow(math.sin(seed), 6);
       final anchor = line[(u * _steps).floor()];
       final point =
           anchor.p +
@@ -262,7 +262,7 @@ class LoveCrescendo {
     Size frame,
   ) {
     final fade = _ease((2.55 - t) * 2.1);
-    for (var i = 0; i < 22; i++) {
+    for (var i = 0; i < 14; i++) {
       final u = (.113 + i * .382 + side * .047) % 1;
       final born = .22 + .83 * u - .04 * side;
       if (t <= born) continue;

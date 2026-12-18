@@ -8,7 +8,6 @@ import 'package:macaron_girlfriend_run/game/entities/entities.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/game/render/role_route.dart';
 import 'package:macaron_girlfriend_run/game/render/role_route_plan.dart';
-import 'package:macaron_girlfriend_run/game/render/story_trail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _tile = GameConstants.tileSize;
@@ -23,13 +22,13 @@ void main() {
     });
     await SaveService.instance.init();
   });
-  test('所有地图的三条支路都有落点，不占接信位、顶砖、关底和下落口', _layouts);
+  test('所有地图的三条支路都有落点，不占顶砖、关底和下落口', _layouts);
   testWidgets('从支路中段经过时不拦住主路，踏上第一处才开启同组落点', _entrance);
   testWidgets('踏上纸翼后平台载人前行，暂停、下穿和离场都保留原路', _sail);
   testWidgets('花瓣依次开放，反复踩和倒着走都不会重复计分', _flower);
   for (final hz in [30, 60, 120]) {
-    testWidgets('噜妹慢跑连踩糖星停在第三颗上 $hz Hz', (t) => _hop(t, hz, false));
-    testWidgets('噜妹快跑连踩糖星停在第三颗上 $hz Hz', (t) => _hop(t, hz, true));
+    testWidgets('噜妹慢跑连踩星光停在第三颗上 $hz Hz', (t) => _hop(t, hz, false));
+    testWidgets('噜妹快跑连踩星光停在第三颗上 $hz Hz', (t) => _hop(t, hz, true));
   }
   testWidgets('纵向关沿已有台阶找信物，收齐一次不改糖果目标', _depth);
 }
@@ -38,7 +37,6 @@ void _layouts() {
   for (var w = 0; w < GameConstants.worldCount; w++) {
     for (var l = 0; l <= GameConstants.depthLevelIndex; l++) {
       final data = LevelCatalog.load(w, l);
-      final sites = StorySites.forLevel(data);
       final signatures = <String>{};
       for (final role in PlayerRole.values) {
         final plan = RoleRoutePlan(data, role);
@@ -59,7 +57,7 @@ void _layouts() {
         }
         signatures.add(routes.toString());
         for (final path in routes) {
-          _safe(data, path, sites);
+          _safe(data, path);
         }
       }
       expect(signatures.length, 3, reason: '$w/$l');
@@ -67,7 +65,7 @@ void _layouts() {
   }
 }
 
-void _safe(LevelData data, List<Offset> path, List<Offset> letters) {
+void _safe(LevelData data, List<Offset> path) {
   expect(path, hasLength(3));
   final start = (path.first.dx / _tile).round();
   final end = (path.last.dx / _tile).round() + 2;
@@ -75,9 +73,6 @@ void _safe(LevelData data, List<Offset> path, List<Offset> letters) {
   expect(end, lessThan(data.width - 12));
   if (data.levelIndex == GameConstants.levelsPerWorld - 1) {
     expect(end, lessThan(data.width ~/ 2));
-  }
-  for (final site in letters) {
-    expect(site.dx / _tile, isNot(inInclusiveRange(start - 2, end + 2)));
   }
   for (final site in path) {
     final left = (site.dx / _tile).round();

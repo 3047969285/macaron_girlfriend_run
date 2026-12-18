@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 
+part 'paper_duet.dart';
 part 'song_sky_art.dart';
 
 /// 整片天空跟随镜头，飞行轨迹只由游戏时钟决定。沿用街景天气的 540 高度坐标。
@@ -11,6 +12,7 @@ class SongSky {
 
   final SongWorldTheme _theme;
   late final _art = _SkyArt(_theme);
+  PaperDuet? _birds;
   final _ribbon = Path();
   final _ink = Paint();
   final _line = Paint()
@@ -50,7 +52,7 @@ class SongSky {
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
         ..shader = Gradient.linear(
-          const Offset(-337, 0),
+          const Offset(-179, 0),
           const Offset(-11, 0),
           [color.withValues(alpha: 0), color, color],
           const [0, .39, 1],
@@ -89,14 +91,16 @@ class SongSky {
     canvas.clipRect(Rect.fromLTWH(0, 70, width, 196));
     final pan = math.sin(view.left * .0015);
     final x = width * (.61 + .16 * math.sin(_time * .38) - .04 * pan);
-    canvas.translate(x, 163 + 9 * math.sin(_time * .86));
+    canvas.translate(x, 131 + 7 * math.sin(_time * .61));
     final fit = math.min(1.0, width / 530);
     canvas.scale(fit);
     switch (_theme) {
       case SongWorldTheme.dawn:
         _sunrise(canvas);
+        _passingBirds(canvas, together: true);
       case SongWorldTheme.lost:
         _constellation(canvas);
+        _passingBirds(canvas, together: false);
       default:
         _duet(canvas);
     }
@@ -114,6 +118,26 @@ class SongSky {
       }
     }
     _art.dispose();
+    _birds?.dispose();
+  }
+
+  // 晨钟下双鸟结伴出发，夜里只留一只寻灯。每次飞越后给原来的天幕留一段空白。
+  void _passingBirds(Canvas c, {required bool together}) {
+    final progress = (_time % (together ? 18 : 21)) / 9;
+    if (progress <= 0 || progress >= 1) return;
+    final size = math.min(1.0, 6 * math.min(progress, 1 - progress));
+    final x = together ? -280 + 473 * progress : -298 + 285 * progress;
+    final y = together
+        ? 92 - 8 * math.sin(progress * math.pi)
+        : 105 - 61 * progress * progress;
+    (_birds ??= PaperDuet()).paint(
+      c,
+      Offset(x, y),
+      _time,
+      scale: size * (.76 + .06 * _energy),
+      paired: together,
+      rising: !together,
+    );
   }
 
   void _halo(Canvas c, Offset at, double size, double opacity) {
@@ -149,7 +173,7 @@ class SongSky {
     final mirrored = _theme == SongWorldTheme.reflection;
     final lantern = _theme == SongWorldTheme.whiteHorse;
     for (final side in const [-1.0, 1.0]) {
-      final phase = _time * 1.54 + side * 1.3;
+      final phase = _time * 1.12 + side * 1.3;
       final drift = 11 * math.cos(phase * .72);
       final x = side * (55 + drift);
       final y = side * (lantern ? 15 : 10) + 15 * math.sin(phase);
@@ -160,7 +184,7 @@ class SongSky {
       if (mirrored) _ripples(c, phase);
 
       _wind(c, phase, side);
-      _halo(c, Offset.zero, 36 + _energy * 22, .42 + .28 * _energy);
+      _halo(c, Offset.zero, 29 + _energy * 14, .33 + .17 * _energy);
       c.scale(1.2);
       _art.emblem(c, _time + side, side < 0);
       c.restore();
@@ -187,8 +211,8 @@ class SongSky {
     final wave = math.sin(phase + 7 * u);
     final rise = _theme == SongWorldTheme.whiteHorse ? 11 * u : 0;
     return Offset(
-      -11 - 326 * u,
-      rise + u * (26 * wave + 12 * side * math.cos(phase - 4 * u)),
+      -11 - 168 * u,
+      rise + u * (13 * wave + 6 * side * math.cos(phase - 4 * u)),
     );
   }
 
@@ -202,7 +226,7 @@ class SongSky {
     }
     final lantern = _theme == SongWorldTheme.whiteHorse;
     final tint = _streamers[lantern || side < 0 ? 1 : 0];
-    final strength = .9 + _energy * .44;
+    final strength = .72 + _energy * .27;
     c.save();
     c.scale(.77 + _energy * .23, 1);
     c.drawPath(
@@ -215,7 +239,7 @@ class SongSky {
       _ribbon,
       tint
         ..strokeWidth = (lantern ? 6 : 3.2) * strength
-        ..color = const Color(0xd6ffffff),
+        ..color = const Color(0x83ffffff),
     );
     c.drawPath(_ribbon, _streamers.last..strokeWidth = 1.26 * strength);
     _dust(c, phase, side);
@@ -223,16 +247,16 @@ class SongSky {
   }
 
   void _dust(Canvas c, double phase, double side) {
-    for (var i = 0; i < 15; i++) {
-      final u = (i / 15 + _time * .37) % 1;
+    for (var i = 0; i < 6; i++) {
+      final u = (i / 6 + _time * .24) % 1;
       final p = _wake(u, phase, side);
       final spin = phase * 2 + i * 7.43;
       final drift = math.sin(math.pi * u);
       final center = p.translate(0, math.cos(spin) * drift * 16);
-      final size = drift * (1 + _energy * .54);
+      final size = drift * (.86 + _energy * .35);
       if (size < .01) continue;
       if (i % 5 == 0) {
-        _glint(c, center, 4.6 * size);
+        _glint(c, center, 3.4 * size);
       } else if (_theme == SongWorldTheme.firstLove && i.isOdd) {
         _sakura(c, center, spin, size);
       } else {
@@ -241,19 +265,24 @@ class SongSky {
     }
   }
 
-  void _sakura(Canvas c, Offset at, double spin, double size) {
+  static final _petalPink = Paint()..color = const Color(0xffff9db1);
+  static final _petalEdge = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round
+    ..strokeWidth = .8;
+
+  static void _sakura(Canvas c, Offset at, double spin, double size) {
     c.save();
     c.translate(at.dx, at.dy);
     c.rotate(spin);
     c.scale(size, size * (.75 + .25 * math.cos(spin)));
-    c.drawPath(_petal, _ink..color = const Color(0xffff9db1));
-    c.drawPath(
-      _petal,
-      _line
-        ..color = _rose
-        ..strokeWidth = .8,
+    c.drawPath(_petal, _petalPink);
+    c.drawPath(_petal, _petalEdge..color = _rose);
+    c.drawLine(
+      const Offset(-5, 0),
+      const Offset(3, -1),
+      _petalEdge..color = _ivory,
     );
-    c.drawLine(const Offset(-5, 0), const Offset(3, -1), _line..color = _ivory);
     c.restore();
   }
 

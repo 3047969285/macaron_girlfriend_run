@@ -11,7 +11,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   for (final role in PlayerRole.values) {
     for (final hz in [30, 60, 120]) {
-      test('${role.name} 在 $hz 帧下自动起舞，沿独立轨迹飞行再收翼', () {
+      test('${role.name} 在 $hz 帧下手动起舞，沿独立轨迹飞行再收翼', () {
         final path = _flight(role, hz);
         final boosted = _flight(role, hz, boost: true);
         final peaks = [
@@ -27,10 +27,11 @@ void main() {
       });
     }
   }
-  test('暂停、死亡、手动三拍和传送不会积攒心情或留下光轨', _reset);
+  test('暂停、死亡和传送不会误放清屏技能', _reset);
   test('停止、按跳、按下和低顶能让出操作，载具与原飞行时间不受影响', _cancel);
   test('冲刺从起舞到收翼保留落点，降速或按跳不会被飞行接管', _precision);
-  test('跑者要在五秒内接上下一颗，持续跑动也能攒满心情', _charge);
+  test('跑动和收集不触发技能，清屏冷却十二秒，停在原地也能用', _charge);
+  test('飞行途中手动清屏，轨迹与正常飞行相同', _midFlight);
   test('三条线的飞行、收翼和落地字幕都能绘制', _render);
 }
 
@@ -47,16 +48,16 @@ LovePower _start([PlayerRole role = PlayerRole.boyfriend]) {
   return LovePower(g);
 }
 
-void _tick(LovePower skill, {int n = 1, int candy = 0, int hz = 60}) {
+void _tick(LovePower skill, {int n = 1, int hz = 60}) {
   for (var i = 0; i < n; i++) {
-    skill.update(1 / hz, candy: i == 0 ? candy : 0, manual: false);
+    skill.update(1 / hz);
   }
 }
 
 List<double> _flight(PlayerRole role, int hz, {bool boost = false}) {
   final skill = _start(role);
   final p = skill.game.player;
-  _tick(skill, candy: 3, hz: hz);
+  expect(skill.startFlight(), isTrue);
   expect(skill.stage, LoveStage.dance);
   for (var i = 0; i < 2 * hz && skill.stage == LoveStage.dance; i++) {
     _tick(skill, hz: hz);
@@ -79,34 +80,38 @@ List<double> _flight(PlayerRole role, int hz, {bool boost = false}) {
   expect(p.velocity.x, 250);
   p.onGround = true;
   _tick(skill);
+  expect(skill.stage, LoveStage.running);
+  expect(skill.castBloom(), isTrue);
   expect(skill.stage, LoveStage.longing);
   _tick(skill, n: 190);
-  _tick(skill, candy: 5);
+  expect(skill.castBloom(), isFalse);
   expect(skill.stage, LoveStage.running);
-  expect(skill.hearts, 0);
+  expect(skill.cooldown, greaterThan(0));
   return samples;
 }
 
 void _reset() {
   final skill = _start();
   final game = skill.game;
-  _tick(skill, candy: 2);
   game.userPaused = true;
-  _tick(skill, n: 400, candy: 3);
-  expect(skill.hearts, 2);
+  expect(skill.castBloom(), isFalse);
+  expect(skill.startFlight(), isFalse);
   game.userPaused = false;
-  _tick(skill, candy: 1);
-  expect(skill.stage, LoveStage.dance);
+  expect(skill.castBloom(), isTrue);
+  _tick(skill, n: 5);
+  game.userPaused = true;
+  final before = (skill.cooldown, skill.age);
+  _tick(skill, n: 400);
+  expect((skill.cooldown, skill.age), before);
+  game.userPaused = false;
   game.player.x += 240;
   _tick(skill);
-  expect(skill.hearts, 0);
-  skill.update(.01, candy: 4, manual: true);
   expect(skill.stage, LoveStage.running);
-  _tick(skill, candy: 3);
   game.player.dead = true;
-  _tick(skill);
-  expect(skill.hearts, 0);
-  expect(skill.stage, LoveStage.running);
+  _tick(skill, n: 740);
+  expect(skill.cooldown, 0);
+  expect(skill.castBloom(), isFalse);
+  expect(skill.startFlight(), isFalse);
 }
 
 void _cancel() {
@@ -126,7 +131,7 @@ void _cancel() {
     ),
   ]) {
     final s = _start();
-    _tick(s, candy: 3);
+    expect(s.startFlight(), isTrue);
     stop(s.game);
     _tick(s, n: 124);
     expect(s.game.player.velocity.y, 0);
@@ -134,11 +139,12 @@ void _cancel() {
   }
   final s = _start();
   s.game.planeTimer = 7;
-  _tick(s, n: 450, candy: 3);
+  expect(s.startFlight(), isFalse);
+  _tick(s, n: 450);
   expect(s.game.planeTimer, 7);
   expect(s.stage, LoveStage.running);
   s.game.planeTimer = 0;
-  _tick(s, candy: 3);
+  expect(s.startFlight(), isTrue);
   _tick(s, n: 58);
   expect(s.stage, LoveStage.airborne);
   s.game.downPressed = true;
@@ -152,7 +158,7 @@ void _precision() {
       final s = _start(role);
       final g = s.game;
       g.runPressed = sprintAtStart;
-      _tick(s, candy: 3);
+      expect(s.startFlight(), isTrue);
       expect(s.stage, LoveStage.dance);
       g.runPressed = !sprintAtStart;
       _tick(s, n: 72);
@@ -169,12 +175,48 @@ void _precision() {
 }
 
 void _charge() {
-  final s = _start();
-  _tick(s, candy: 2, n: 305);
-  _tick(s, candy: 1);
-  expect(s.hearts, 1);
-  _tick(s, n: 120);
-  expect(s.stage, LoveStage.dance);
+  for (final hz in [30, 60, 120]) {
+    final s = _start();
+    s.game.collected = 30;
+    _tick(s, n: 18 * hz, hz: hz);
+    expect(s.stage, LoveStage.running);
+    expect(s.cooldown, 0);
+    s.game.rightPressed = false;
+    expect(s.castBloom(), isTrue);
+    expect(s.cooldown, 12);
+    _tick(s, n: 12 * hz - 1, hz: hz);
+    expect(s.castBloom(), isFalse);
+    _tick(s, hz: hz);
+    expect(s.castBloom(), isTrue);
+  }
+}
+
+void _midFlight() {
+  for (final role in PlayerRole.values) {
+    final normal = _start(role);
+    final casting = _start(role);
+    for (final skill in [normal, casting]) {
+      expect(skill.startFlight(), isTrue);
+      while (skill.stage == LoveStage.dance) {
+        _tick(skill);
+      }
+      expect(skill.steeringFlight, isTrue);
+      skill.game.player.onGround = false;
+    }
+    expect(casting.castBloom(), isTrue);
+    expect(casting.stage, LoveStage.longing);
+    for (var i = 0; i < 120; i++) {
+      for (final skill in [normal, casting]) {
+        final p = skill.game.player;
+        p.velocity.y += GameConstants.gravity / 60;
+        p.y += p.velocity.y / 60;
+        _tick(skill);
+      }
+      expect(casting.game.player.position, normal.game.player.position);
+      expect(casting.steeringFlight, normal.steeringFlight);
+    }
+    expect(casting.motion, LoveStage.landing);
+  }
 }
 
 void _render() {
@@ -185,9 +227,8 @@ void _render() {
     final canvas = Canvas(recorder);
     for (final stage in LoveStage.values) {
       s
-        ..stage = stage
-        ..hearts = 2
-        ..age = .6;
+        ..motion = stage
+        ..motionAge = .6;
       for (var i = 0; i < 24; i++) {
         s.game.player.x += 4;
         aura.update(1 / 30);

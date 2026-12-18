@@ -5,6 +5,7 @@ import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/game/entities/entities.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/ui/controls.dart';
+import 'package:macaron_girlfriend_run/ui/dance_button.dart';
 import 'package:macaron_girlfriend_run/ui/play_page.dart';
 
 import 'memory_run.dart';
@@ -61,6 +62,8 @@ class PhoneRun {
     final wheel = await tester.startGesture(origin);
     return PhoneRun._(tester, game, hz, wheel, origin, right);
   }
+
+  Future<void> bloom() => tester.tap(find.byKey(bloomButtonKey).hitTestable());
 
   Future<void> advance(
     double column, {

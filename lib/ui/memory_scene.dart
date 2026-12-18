@@ -138,6 +138,9 @@ class _MemorySceneState extends State<MemoryScene>
     if (AudioService.instance.musicNeedsTap) {
       AudioService.instance.unlockAudio();
     }
+    if (_current.image == MemoryPrint.stepCloser) {
+      unawaited(AudioService.instance.checkpoint());
+    }
     if (_last) {
       _finished = true;
       _voice.stop();

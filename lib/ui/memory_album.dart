@@ -262,14 +262,17 @@ class _Snapshot extends StatelessWidget {
             SizedBox(height: 136, width: double.infinity, child: _image()),
             const SizedBox(height: 8),
             SizedBox(
-              height: 22,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
+              height: 40,
+              child: Center(
                 child: Text(
                   caption,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
                   style: TextStyle(
                     color: theme.dark,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    height: 1.28,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),

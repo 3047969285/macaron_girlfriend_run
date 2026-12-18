@@ -293,6 +293,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   bool get photoDeveloped =>
       levelIndex < GameConstants.depthLevelIndex && collected >= photoTarget;
   late final _backdrop = world.children.whereType<WorldBackdrop>().first;
+  late final letterBird = LetterBird(this);
   late final phrase = MemoryPhrase(
     reply: songTheme == SongWorldTheme.lost
         ? SaveService.instance.firstPhrase
@@ -396,9 +397,12 @@ class MacaronGame extends FlameGame with VisualFramePacing {
       enemyCount: level.rows.join().split(RegExp('[AEGRTLYJ]')).length - 1,
     );
     _buildLevel();
+    for (final platform in stagePlatforms) {
+      platform.placeInStreet(songTheme, level);
+    }
     fx.playerCenter = () => _playerHitbox().center;
     if (levelIndex < GameConstants.depthLevelIndex) {
-      world.add(LetterBird(player, phrase, songTheme));
+      world.add(letterBird);
     }
     timeLeft = GameConstants.timeLimitFor(
       level.difficulty,
@@ -3895,13 +3899,8 @@ class MacaronGame extends FlameGame with VisualFramePacing {
           _backdrop.develop(collected / photoTarget);
         }
         if (collected == photoTarget && photoDeveloped) {
-          final photo = LyricWorld.snapshotIndex(worldIndex, levelIndex);
           fx.stars.burst(SparkEvent.phrase, box.center, songTheme.light);
           if (note == null) AudioService.instance.surprise();
-          fx.heroCallout(
-            LyricWorld.snapshots[photo],
-            player.position + Vector2(-28, -player.hitHeight - 24),
-          );
         } else if (note != null && phrase.pattern != null) {
           fx.stars.burst(SparkEvent.phrase, box.center, songTheme.light);
         }
@@ -4198,7 +4197,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
   }
 
   /// 旧街的第一只飞鸟从画面右侧飞入。按镜头宽度计算航程，松开摇杆和
-  /// 继续向前跑都能目睹花散，原有地面教学与两条岔路均不增加碰撞。
+  /// 继续向前跑都能看清花开有信，原有地面教学与两条岔路均不增加碰撞。
   void greetFirstFlight(double bloomTime) {
     if (_welcomedFirstFlight || worldIndex != 0 || levelIndex != 0 ||
         !levelReady || !camera.isMounted || player.dead || bloomTime <= 0 ||
@@ -4233,7 +4232,7 @@ class MacaronGame extends FlameGame with VisualFramePacing {
     if (bird != null && enemies.remove(bird)) bird.removeFromParent();
   }
 
-  /// 恋语花散只命中这一刻镜头里的怪物。保留场地机关和镜头外的敌人。
+  /// 花开有信只命中这一刻镜头里的怪物。保留场地机关和镜头外的敌人。
   int clearVisibleEnemiesForLove() {
     if (!levelReady || !camera.isMounted || userPaused || _finished ||
         player.dead || player.reachedGoal) {

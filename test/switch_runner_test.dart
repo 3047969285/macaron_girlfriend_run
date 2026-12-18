@@ -74,7 +74,7 @@ Future<void> _select(WidgetTester t) async {
   for (final role in order) {
     expect(SaveService.instance.playerRole, role);
     if (role == PlayerRole.lumei) {
-      expect(find.text('loopy · 糖星三连跳'), findsOneWidget);
+      expect(find.text('loopy · 星光三连跳'), findsOneWidget);
     }
     final button = find.textContaining(role.moveName).hitTestable();
     expect(button, findsOneWidget);
@@ -129,17 +129,7 @@ Future<void> _play(
   }
   expect(g.world.children.whereType<RoleRoute>().length, 1);
   final power = g.world.children.whereType<HeartDance>().single.power;
-  final wheel = touch ? await _moveWheel(t) : null;
-  if (!touch) await t.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
-  for (var i = 0; i < 240 && power.stage != LoveStage.airborne; i++) {
-    g.update(1 / 60);
-  }
-  expect(power.stage, LoveStage.airborne);
-  if (touch) {
-    await wheel!.up();
-  } else {
-    await t.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
-  }
+  await _takeOff(t, g, power, touch);
   for (var i = 0; i < 22; i++) {
     g.update(1 / 60);
   }
@@ -159,4 +149,31 @@ Future<void> _play(
   expect(power.liftHeld, isFalse);
   await t.pumpWidget(const SizedBox.shrink());
   await t.pump(const Duration(seconds: 4));
+}
+
+Future<void> _takeOff(
+  WidgetTester t,
+  MacaronGame g,
+  LovePower power,
+  bool touch,
+) async {
+  final wheel = touch ? await _moveWheel(t) : null;
+  if (!touch) await t.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+  for (var i = 0; i < 20; i++) {
+    g.update(1 / 60);
+  }
+  if (touch) {
+    await t.tap(find.text('跳舞').hitTestable());
+  } else {
+    await t.sendKeyEvent(LogicalKeyboardKey.keyH);
+  }
+  for (var i = 0; i < 240 && power.stage != LoveStage.airborne; i++) {
+    g.update(1 / 60);
+  }
+  expect(power.stage, LoveStage.airborne);
+  if (touch) {
+    await wheel!.up();
+  } else {
+    await t.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+  }
 }

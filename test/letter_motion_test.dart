@@ -60,9 +60,13 @@ Future<void> _running(WidgetTester t, int hz) async {
   final game = motion.game;
   game.rightPressed = game.runPressed = true;
   _advance(game, .85, hz: hz);
+  // 长椅前是空街，先确认没有拾取也会留光，再跑到花店验证拾取后的轨迹。
+  expect(game.collected, 0);
+  expect(motion.trailLength, inInclusiveRange(12, 24));
+  _advance(game, 1.9, hz: hz);
+  expect(game.collected, greaterThan(0));
   final samples = motion.trailLength;
   expect(samples, inInclusiveRange(12, 24));
-  expect(game.collected, greaterThan(0));
   final feet = game.player.position.toOffset();
   final size = game.player.size.clone();
   final behind = feet.translate(-116, -35);

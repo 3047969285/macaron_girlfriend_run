@@ -150,8 +150,9 @@ Future<void> _walkShore(PhoneRun run, SoftEnemy foal) async {
   await run.advance(66.5);
   expect(game.routeCue, '沿下面的石滩走');
   expect(hero.y, closeTo(floor, 4));
+  await run.bloom();
   await run.advance(87.5);
-  expect(foal.dead, isTrue, reason: '石滩上自动收翼，悬空马在画面中被花散消除');
+  expect(foal.dead, isTrue, reason: '石滩上点花开有信，悬空马在画面内消散');
   expect(game.kills, before + 1);
   expect(heart.collected, isFalse);
 }

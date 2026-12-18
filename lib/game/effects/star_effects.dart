@@ -147,7 +147,7 @@ class StarEffects {
     );
     // 光带跟随真实位移，收尾从起点回卷。
     final tail = distance * t * t;
-    for (var n = -1; n <= 1; n++) {
+    for (var n = -1; n <= 1; n += 2) {
       final h = n * (21 + 12 * spread);
       _trail
         ..reset()
@@ -160,9 +160,9 @@ class StarEffects {
           distance,
           0,
         );
-      _glowingLine(canvas, _trail, e.tint, alpha, n == 0 ? 3.3 : 1.5);
+      _glowingLine(canvas, _trail, e.tint, alpha, 1.25);
     }
-    for (var i = 0; i < 9; i++) {
+    for (var i = 0; i < 4; i++) {
       final p = (i * .17 + t * .68) % 1;
       _spark(
         canvas,
@@ -185,8 +185,8 @@ class StarEffects {
     for (final side in [-1.0, 1.0]) {
       canvas.save();
       canvas.scale(side, 1);
-      for (var i = 0; i < 5; i++) {
-        final reach = (97 - i * 11) * spread, rise = (98 - i * 20) * spread;
+      for (var i = 0; i < 2; i++) {
+        final reach = (45 - i * 9) * spread, rise = (32 - i * 14) * spread;
         _trail
           ..reset()
           ..moveTo(6, 15)
@@ -247,7 +247,7 @@ class StarEffects {
     final shield = e.kind == SparkEvent.shield;
     final finale = e.kind == SparkEvent.finale;
     // 环带只有边缘发亮，中央保持透明，留出玩家和怪物的轮廓。
-    for (var row = 0; row < (finale ? 3 : 2); row++) {
+    for (var row = 0; row < (finale ? 2 : 1); row++) {
       c.save();
       c.rotate((row == 0 ? -.38 : .54) + t * .19);
       final ring = Rect.fromCenter(
@@ -299,22 +299,22 @@ class StarEffects {
     final finale = e.kind == SparkEvent.finale;
     final radius = switch (e.kind) {
       SparkEvent.shield => 43 + 12 * spread,
-      SparkEvent.phrase => 28 + 62 * spread,
+      SparkEvent.phrase => 17 + 25 * spread,
       SparkEvent.finale => 32 + 134 * spread,
-      SparkEvent.bloom => 18 + 85 * spread,
+      SparkEvent.bloom => 18 + 57 * spread,
       _ => 8 + 55 * spread,
     };
     final phase = t * math.pi * 1.62;
     if (bloom) c.translate(e.side * spread * 78, -8);
     if (music || finale) c.translate(0, -spread * 32);
-    _rings(c, e, radius, phase, alpha, t);
+    if (!music) _rings(c, e, radius, phase, alpha, t);
     final count = finale
-        ? 22
+        ? 16
         : shield
         ? 6
         : music
-        ? 9
-        : 11;
+        ? 3
+        : 6;
     for (var i = 0; i < count; i++) {
       final angle = phase + i * math.pi * 2 / count;
       final direction = Offset.fromDirection(angle);
@@ -322,6 +322,10 @@ class StarEffects {
           direction *
           (radius * (shield ? 1 : .89 + .24 * math.sin(i * 4 + t * 6)));
       final color = i.isEven ? const Color(0xffffc469) : e.tint;
+      if (finale && i.isEven) {
+        _ornament(c, p, true, angle, t, 1.35, alpha);
+        continue;
+      }
       if (finale || e.kind == SparkEvent.combo) {
         final start = p * .58;
         c.drawLine(
