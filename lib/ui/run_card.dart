@@ -5,6 +5,16 @@ import 'package:macaron_girlfriend_run/ui/story_chapter.dart';
 
 enum MemoryKind { encounter, neighbor, letter }
 
+/// 用原文的 UTF-16 码元定位预录音轨，翻页、重玩和分支不会改变文件名。
+String lineRecording(String folder, String speaker, String line) {
+  var id = 0;
+  for (final unit in line.codeUnits) {
+    id = (id * 65599 + unit) & 0x7fffffff;
+  }
+  final key = id.toRadixString(16).padLeft(8, '0');
+  return 'audio/$folder/${speaker}_$key.mp3';
+}
+
 enum MemoryPrint {
   fold,
   map,
@@ -73,14 +83,7 @@ class MemorySequence {
     if (world != 0 || level != 0) {
       final line = reply ? card.choice!.pick(answer!).answer : card.text;
       final shared = kind == MemoryKind.neighbor && card.choice == null;
-      // 路人的故事三条线共用。按原文的 UTF-16 码元生成固定文件名，
-      // 不依赖平台 hashCode 或页码，资源测试校验每条台词和文件一一对应。
-      var id = 0;
-      for (final unit in line.codeUnits) {
-        id = (id * 65599 + unit) & 0x7fffffff;
-      }
-      final key = id.toRadixString(16).padLeft(8, '0');
-      return 'audio/story/${shared ? 'side' : role.name}_$key.mp3';
+      return lineRecording('story', shared ? 'side' : role.name, line);
     }
     // 保留《素颜》第一关原有的分角色录音。
     const encounter = ['bag', 'print', 'wait', 'echo'];

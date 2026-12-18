@@ -5,13 +5,15 @@ import 'dart:async';
 import 'dart:js_interop';
 import 'dart:typed_data';
 
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show AssetManifest, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:macaron_girlfriend_run/data/audio_cues.dart';
 import 'package:macaron_girlfriend_run/data/audio_cues_web.dart';
+import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/data/story_voice.dart';
 import 'package:macaron_girlfriend_run/data/synth_wav.dart';
 import 'package:macaron_girlfriend_run/ui/run_story.dart';
+import 'package:macaron_girlfriend_run/ui/road_talk.dart';
 import 'package:web/web.dart' as web;
 
 import 'support/detail_assets.dart';
@@ -27,6 +29,81 @@ void main() {
   test('伴奏独立于音效，缓冲超过四分之一秒后发声并跨小节循环，交接后淡出', _interlude);
   test('主动静音会取消尚未发声的伴奏', _silence);
   test('两张车票在浏览器解码并读完，翻页即停，重听沿用玩家音量', _tickets);
+  test(
+    '浏览器逐条解码所有随跑录音，核对换人和收尾位置',
+    _checkRoadAudio,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+  for (final role in PlayerRole.values) {
+    test('雨停后每句字幕在浏览器都能听见对应的人声 $role', () => _rain(role));
+  }
+}
+
+Future<void> _checkRoadAudio() async {
+  final ends = <String, List<int>>{};
+  for (final role in PlayerRole.values) {
+    for (var world = 0; world < GameConstants.worldCount; world++) {
+      for (var level = 0; level < GameConstants.levelsPerWorld; level++) {
+        final talk = RoadTalk.forStage(world, level, role);
+        if (talk != null) ends['assets/${talk.asset(role)}'] = talk.ends;
+      }
+    }
+  }
+  final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+  final files = manifest
+      .listAssets()
+      .where((s) => s.startsWith('assets/audio/road/'))
+      .toList();
+  expect(files, hasLength(654));
+  final context = web.OfflineAudioContext(1.toJS, 1, 24000);
+  Future<void> decode(String file) async {
+    final data = await rootBundle.load(file);
+    final bytes = Uint8List.fromList(Uint8List.sublistView(data));
+    final buffer = await context.decodeAudioData(bytes.buffer.toJS).toDart;
+    final samples = buffer.getChannelData(0).toDart;
+    final marks = ends[file] ?? [samples.length ~/ 24];
+    expect(samples.length, closeTo(marks.last * 24, 48), reason: file);
+    var start = 0;
+    for (final mark in marks) {
+      final until = (mark * 24).clamp(0, samples.length);
+      final audio = samples.sublist(start, until);
+      expect(audio.any((s) => s.abs() > .05), isTrue, reason: file);
+      start = until;
+    }
+  }
+
+  for (var i = 0; i < files.length; i += 6) {
+    await Future.wait(files.skip(i).take(6).map(decode));
+  }
+}
+
+Future<void> _rain(PlayerRole role) async {
+  final talk = RoadTalk.forStage(0, 5, role)!;
+  final mix = <bool>[];
+  final context = web.OfflineAudioContext(1.toJS, 9 * hz, hz);
+  final bank = createOfflineCueBank(
+    context,
+    cues: const [],
+    loadAsset: rootBundle.load,
+  )..setVolumes(.5, 1);
+  final voice = StoryVoice(mix.add, browser: bank as StoryCueBank);
+  addTearDown(voice.dispose);
+  await voice.play(talk.asset(role), .5);
+  expect(voice.value, isTrue);
+  final buffer = await context.startRendering().toDart;
+  final samples = buffer.getChannelData(0).toDart;
+  var from = 0;
+  for (final (i, end) in talk.ends.indexed) {
+    final until = end * hz ~/ 1000;
+    expect(
+      samples.sublist(from, until).any((s) => s.abs() > .05),
+      isTrue,
+      reason: talk.lines[i],
+    );
+    from = until;
+  }
+  expect(samples.skip(from + 500).every((s) => s.abs() < .001), isTrue);
+  expect(mix, [true, false]);
 }
 
 Future<void> _tickets() async {

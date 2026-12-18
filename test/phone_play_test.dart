@@ -19,6 +19,8 @@ import 'package:macaron_girlfriend_run/ui/macaron_dialogs.dart';
 import 'package:macaron_girlfriend_run/ui/play_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/memory_run.dart';
+
 void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({
@@ -40,6 +42,7 @@ void main() {
     testWidgets('${role.name} 跟随亮心完成三拍，舞步和伴飞不改变实际跳跃', (t) => _dance(t, role));
   }
   testWidgets('手机二段跳越过触发点，落地后才开启回忆', _clearJump);
+  testWidgets('雨停后跑动中听两人说话，字幕随之切换，照常起跳', _rainTalk);
   testWidgets('起舞中暂停、重按、移动和超时', _interruptDance);
   testWidgets('手机点花开有信和键盘 K 共用冷却，暂停冻结，连按只结算一次', _manualBloom);
   testWidgets('双蝶伴飞从第三拍开始计时，实际跑过三颗糖开花，超时可重新起舞', _flowerChase);
@@ -103,6 +106,32 @@ void _ticks(MacaronGame game, int frames, {int hz = 60}) {
   for (var i = 0; i < frames; i++) {
     game.update(1 / hz);
   }
+}
+
+Future<void> _rainTalk(WidgetTester t) async {
+  await SaveService.instance.setPlayerRole(PlayerRole.girlfriend);
+  final game = await _play(t, level: 5);
+  final width = game.level.width * GameConstants.tileSize;
+  game.player.x = width * .51;
+  game.player.onGround = true;
+  game.onHudChanged!();
+  await t.pump();
+  await readMemories(t);
+  await t.pump(const Duration(seconds: 2));
+  game.player.x = width * .57;
+  game.player.velocity.x = 140;
+  game.onHudChanged!();
+  await t.pump();
+  expect(find.text('雨好像停了。'), findsOneWidget);
+  expect(game.userPaused, isFalse);
+  game.setJumpHeld(true);
+  _ticks(game, 2);
+  expect(game.player.velocity.y, isNegative);
+  await t.pump(const Duration(milliseconds: 1700));
+  game.onHudChanged!();
+  await t.pump();
+  expect(find.text('嗯。'), findsOneWidget);
+  await t.pumpWidget(const SizedBox.shrink());
 }
 
 Future<void> _clearJump(WidgetTester t) async {

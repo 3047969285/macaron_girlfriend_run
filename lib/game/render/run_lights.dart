@@ -46,11 +46,12 @@ class RunLights extends Component {
   double _nextBurst = 0;
   int _collected = 0;
   double _captionLeft = 0;
+  bool holdPhoto = false;
   static const _readingTime = 4.2;
 
   // 让起舞、飞行和收翼先演完。照片题字在固定字幕栏停留，不跟角色飘走。
   String? get photoLine {
-    if (_captionLeft <= 0 || _captionLeft > _readingTime) return null;
+    if (holdPhoto || _captionLeft <= 0 || _captionLeft > _readingTime) return null;
     if (finale.power.stage != LoveStage.running) return null;
     final index = LyricWorld.snapshotIndex(game.worldIndex, game.levelIndex);
     return LyricWorld.snapshots[index];
@@ -144,7 +145,7 @@ class RunLights extends Component {
     _energy = math.max(0, _energy - step * .67);
     _pulses.removeWhere((item) => _clock - item.born >= item.cue.duration);
     _steps(feet, (feet.dx - previous.dx).abs());
-    if (_captionLeft > 0 && finale.power.stage == LoveStage.running) {
+    if (!holdPhoto && _captionLeft > 0 && finale.power.stage == LoveStage.running) {
       _captionLeft -= step;
     }
     _collect(feet);

@@ -22,8 +22,15 @@ class StoryVoice extends ValueNotifier<bool> {
   StreamSubscription<void>? _end;
   Timer? _guard;
   bool _speaking = false;
+  static const defaultWait = Duration(seconds: 5);
 
-  Future<void> play(String asset, double volume) async {
+  bool get loading => value && !_speaking;
+
+  Future<void> play(
+    String asset,
+    double volume, {
+    Duration loadTimeout = defaultWait,
+  }) async {
     stop();
     if (volume <= 0) return;
     final request = _request = Object();
@@ -32,7 +39,7 @@ class StoryVoice extends ValueNotifier<bool> {
       if (_request == request) stop();
     }
 
-    _guard = Timer(const Duration(seconds: 5), finish);
+    _guard = Timer(loadTimeout, finish);
     try {
       if (browser case final bank?) {
         final start = await bank.prepareRecording(asset);

@@ -56,6 +56,7 @@ class RunStory {
   bool get shouldUnveil => !replaying && _partner.shouldUnveil;
 
   late bool _met = replaying;
+  bool get canConverse => _met;
   bool _visited = false;
   late bool _sealed = replaying;
 

@@ -46,8 +46,9 @@ enum FlightResult {
 }
 
 class PaperFlight extends StatefulWidget {
-  const PaperFlight({super.key, required this.world, required this.level});
+  const PaperFlight({super.key, required this.world, required this.level, this.onReply});
   final int world, level;
+  final ValueChanged<String>? onReply;
 
   @override
   State<PaperFlight> createState() => _PaperFlightState();
@@ -108,6 +109,7 @@ class _PaperFlightState extends State<PaperFlight>
     if (_route.finished) {
       _ticker.stop();
       if (_route.paired) AudioService.instance.surprise();
+      widget.onReply?.call(_result!.answer(widget.world));
       setState(() {});
     } else if (before != (_route.hearts, _route.stars, _route.hurt)) {
       final note = _route.hurt

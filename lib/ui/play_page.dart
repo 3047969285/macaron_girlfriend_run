@@ -31,6 +31,8 @@ import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/keepsake.dart';
 import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 import 'package:macaron_girlfriend_run/ui/run_card.dart';
+import 'package:macaron_girlfriend_run/ui/road_speech.dart';
+import 'package:macaron_girlfriend_run/ui/road_talk.dart';
 import 'package:macaron_girlfriend_run/ui/controls.dart';
 import 'package:macaron_girlfriend_run/ui/download_settings.dart'
     if (dart.library.js_interop) 'package:macaron_girlfriend_run/ui/download_settings_web.dart';
@@ -99,6 +101,15 @@ class _PlayPageState extends State<PlayPage>
     onLand: _lights.land,
   );
   late final _deck = _makeStory();
+  int get _frameMs => WidgetsBinding.instance.currentSystemFrameTimeStamp.inMilliseconds;
+  late final _road = RoadSpeech(
+    AudioService.instance.createStoryVoice(),
+    game.role,
+    RoadTalk.forStage(widget.worldIndex, widget.levelIndex, game.role),
+  );
+  double get _voiceLevel => AudioService.instance.soundOn
+      ? SaveService.instance.soundVolume
+      : 0;
   MemorySequence? _scene;
   LevelResult? _pendingWin;
   AnimationController? _embrace;
@@ -171,7 +182,40 @@ class _PlayPageState extends State<PlayPage>
 
   String? get _streetLine {
     if (!game.levelReady || _letter == null) return null;
-    return _lights.photoLine ?? game.letterBird.line;
+    return _road.caption ?? _lights.photoLine ?? game.letterBird.line;
+  }
+
+  void _updateSpeech() {
+    if (!game.levelReady || _letter == null || _busy ||
+        game.userPaused || _showTutorial || _scene != null || _flying) {
+      return;
+    }
+    final p = game.player;
+    final now = _frameMs;
+    final danger = _lights.finale.active || p.dead || p.reachedGoal ||
+        game.timeLeft < 30 || game.bossCue != null || game.bossShortcut != null;
+    final occupied = danger || _routeCue != null || game.weaponVisible || game.poweredUpVisible;
+    // 照片和纸鸟都用同一行字幕。让未出场的题字保留完整的展示时间。
+    _lights.holdPhoto = occupied || _road.talking;
+    game.letterBird.obscured = _lights.holdPhoto || _lights.photoLine != null;
+    if (danger) {
+      _road.interrupt(now);
+      return;
+    }
+    final progress = p.x / (game.level.width * GameConstants.tileSize);
+    final mark = _deck?.nextMark ?? 1.0;
+    // 初读先走完相遇。留出下一张卡前的空隙，重跑也不在起点抢唱。
+    final ready = _deck?.canConverse == true && !occupied &&
+        p.visuallyGrounded && p.velocity.x > 40 && !p.ducking &&
+        !p.flying && !p.bridgeHanging && progress >= .15 && progress < mark - .085;
+    _road.update(
+      now,
+      _voiceLevel,
+      photo: _lights.photoLine,
+      reply: game.letterBird.line,
+      ready: ready && (progress > .55 ||
+          SongProfile.levelEnergyAt(widget.worldIndex, widget.levelIndex, progress) < .8),
+    );
   }
 
   RunStory? _makeStory() {
@@ -201,7 +245,7 @@ class _PlayPageState extends State<PlayPage>
     if (!game.levelReady || game.userPaused || _busy || _scene != null) {
       return false;
     }
-    if (_lights.finale.active) return false;
+    if (_lights.finale.active || _road.talking) return false;
     final mark = _deck?.nextMark;
     if (mark == null) return false;
     final p = game.player;
@@ -237,6 +281,7 @@ class _PlayPageState extends State<PlayPage>
       }
       return;
     }
+    _road.interrupt(_frameMs);
     game.setPaused(true);
     setState(() {
       _touchGeneration++;
@@ -253,6 +298,7 @@ class _PlayPageState extends State<PlayPage>
       return;
     }
     game.setPaused(false);
+    _road.interrupt(_frameMs);
     _love.answer();
     _rememberWalk();
     _focus.requestFocus();
@@ -285,12 +331,8 @@ class _PlayPageState extends State<PlayPage>
   void _refreshHud() {
     if (!mounted) return;
     _mountWorldEffects();
+    _updateSpeech();
     _checkScene();
-    if (game.levelReady && _letter != null) {
-      game.letterBird.obscured = _lights.finale.active ||
-          _lights.photoLine != null || _routeCue != null ||
-          game.weaponVisible || game.poweredUpVisible || game.timeLeft < 30;
-    }
     _syncControls();
     final audio = AudioService.instance;
     _syncLyrics(audio);
@@ -396,6 +438,7 @@ class _PlayPageState extends State<PlayPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _road.voice.dispose();
     // ignore: unawaited_futures
     AudioService.instance.stopBgm(owner: this);
     _achievementTimer?.cancel();
@@ -419,6 +462,7 @@ class _PlayPageState extends State<PlayPage>
     final background =
         state == AppLifecycleState.paused || state == AppLifecycleState.hidden;
     if (background) {
+      _road.interrupt(_frameMs);
       // 一律停 BGM，避免教程/结算时切后台还响
       // ignore: unawaited_futures
       AudioService.instance.pauseBgm();
@@ -542,6 +586,7 @@ class _PlayPageState extends State<PlayPage>
       return;
     }
     _releaseInput();
+    _road.interrupt(_frameMs);
     setState(() {
       _flying = true;
       game.setPaused(true);
@@ -550,10 +595,16 @@ class _PlayPageState extends State<PlayPage>
       context: context,
       barrierDismissible: false,
       transitionDuration: const Duration(milliseconds: 250),
-      pageBuilder: (_, _, _) =>
-          PaperFlight(world: widget.worldIndex, level: widget.levelIndex),
+      pageBuilder: (_, _, _) => PaperFlight(
+        world: widget.worldIndex,
+        level: widget.levelIndex,
+        onReply: (text) {
+          if (mounted) _road.read(text, _voiceLevel, reply: true);
+        },
+      ),
     );
     if (!mounted) return;
+    _road.interrupt(_frameMs);
     setState(() {
       _flying = false;
       if (result != null) _flight = result;
@@ -770,6 +821,7 @@ class _PlayPageState extends State<PlayPage>
 
   void _handleWin(LevelResult result) {
     if (_busy || !mounted) return;
+    _road.interrupt(_frameMs);
     _busy = true;
     if (_deck == null) {
       _commitWin(result);
@@ -960,6 +1012,7 @@ class _PlayPageState extends State<PlayPage>
         : game.phrase.reply == null
         ? '纸鸟带走了你的三个音。'
         : '路灯唱出了你在《素颜》留下的三个音。';
+    if (_letter case final letter?) _road.read(letter.ending, _voiceLevel);
     await showDialog<void>(
       context: context,
       useSafeArea: false,
@@ -977,6 +1030,7 @@ class _PlayPageState extends State<PlayPage>
         next: _nextAction(global, '下一关'),
       ),
     );
+    if (mounted) _road.interrupt(_frameMs);
   }
 
   MacaronDialogAction _levelSelectAction() {
@@ -1015,6 +1069,7 @@ class _PlayPageState extends State<PlayPage>
     if (_busy || !mounted) {
       return;
     }
+    _road.interrupt(_frameMs);
     _busy = true;
     await SaveService.instance.addRunStats(
       coins: game.collected,
@@ -1067,6 +1122,7 @@ class _PlayPageState extends State<PlayPage>
     }
     AudioService.instance.click();
     if (game.userPaused) return _resumePlay();
+    _road.interrupt(_frameMs);
     _releaseInput();
     setState(() => game.setPaused(true));
     AudioService.instance.pauseBgm();
