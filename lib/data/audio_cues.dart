@@ -143,6 +143,11 @@ abstract interface class StoryCueBank implements CueBank {
   Future<StartRecording> prepareRecording(String asset);
 }
 
+/// 仅浏览器需要。准备下一页时不占用当前的人声通道。
+abstract interface class RecordingWarmup {
+  void prefetch(String asset);
+}
+
 /// 网络原曲尚未出声时，由同一个音频上下文接续伴奏。与短音和道具主题分开停止。
 abstract interface class InterludeCueBank implements CueBank {
   bool get contextReady;

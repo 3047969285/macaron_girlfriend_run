@@ -22,7 +22,10 @@ extension type _Downloads(JSObject _) implements JSObject {
 
 void prioritizeWorld(int world, Size physical) {
   final song = SongProfile.songIndexOf(world);
-  _downloads?.prioritize(AudioService.songs[song].asset, useCompactLandscape(physical));
+  _downloads?.prioritize(
+    AudioService.songs[song].asset,
+    useCompactLandscape(physical),
+  );
 }
 
 Widget downloadSettings() {
@@ -61,6 +64,7 @@ class _DownloadTileState extends State<_DownloadTile> {
     final total = (data.total / 1048576).toStringAsFixed(1);
     final hint = switch (data.phase) {
       'complete' => '已下载，可离线玩',
+      'playable' => '常用资源已缓存，配音按关加载',
       'offline' => '网络恢复后继续',
       'retry' => '有资源未下载，点按重试',
       'paused' => '已暂停',
@@ -75,7 +79,7 @@ class _DownloadTileState extends State<_DownloadTile> {
   Widget build(BuildContext context) {
     final data = widget.data;
     final loading = data.phase == 'loading';
-    final canStart = const ['paused', 'retry'].contains(data.phase);
+    final canStart = const ['paused', 'retry', 'playable'].contains(data.phase);
     return ListTile(
       contentPadding: EdgeInsets.zero,
       title: const Text('游戏资源'),
@@ -99,13 +103,12 @@ class _DownloadTileState extends State<_DownloadTile> {
           if (canStart || (loading && !data.accelerated))
             TextButton(
               onPressed: () => data.resume(),
-              child: Text(
-                loading
-                    ? '加速'
-                    : data.phase == 'retry'
-                    ? '重试'
-                    : '继续下载',
-              ),
+              child: Text(switch (data.phase) {
+                'loading' => '加速',
+                'retry' => '重试',
+                'playable' => '下载全部配音',
+                _ => '继续下载',
+              }),
             ),
           if (loading)
             IconButton(

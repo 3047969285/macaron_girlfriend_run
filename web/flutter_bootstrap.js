@@ -61,6 +61,7 @@
   let running = false;
   let paused = !!navigator.connection?.saveData;
   let manual = false;
+  let includeVoices = false;
   const downloads = window.macaronDownloads = {
     phase: 'waiting', loaded: 0, total: 0,
     get accelerated() { return manual; },
@@ -73,6 +74,7 @@
       update('paused');
     },
     resume() {
+      if (downloads.phase === 'playable') includeVoices = true;
       paused = false;
       manual = true;
       if (running) update('loading');
@@ -82,10 +84,10 @@
 
   function update(phase) {
     downloads.phase = phase;
-    downloads.loaded = jobs.reduce((sum, job) => sum + (job.ready ? job.size : 0), 0);
-    downloads.total = jobs.reduce((sum, job) => sum + job.size, 0);
     window.dispatchEvent(new Event('macaron-progress'));
   }
+
+  const voiceFile = (file) => /^assets\/assets\/audio\/(road|story|suyan)\/[^/]+\.mp3$/.test(file);
 
   // 只取浏览器正在使用的引擎、歌曲格式和屏幕尺寸，避免同一内容下载两份。
   function selectFiles(plan) {
@@ -99,6 +101,9 @@
       if (file.startsWith('canvaskit/')) return file.includes('/chromium/') === slim;
       if (file.includes('/worlds/compact/')) return compact;
       if (photos.has(file)) return !compact;
+      // 已停用的四段音效不再随游戏预取。额外字库只在歌词版本变化时才有用。
+      if (file.endsWith('.mp4') || file.endsWith('/NotoSansSC-Lyrics.ttf')) return false;
+      if (voiceFile(file)) return includeVoices;
       if (file.endsWith('.mp3')) {
         if (!file.includes('/bgm_')) return false;
         if (!aac) return true;
@@ -116,6 +121,7 @@
     if (file.includes('/' + song + '.')) return 0;
     if (!file.startsWith('assets/assets/') && !file.startsWith('fonts/')) return 1;
     if (/\/(treats|song-guardians|streets-0|neighbors-0)\.webp$/.test(file)) return 2;
+    if (voiceFile(file)) return 7;
     if (file.includes('/audio/') && !file.includes('/bgm_')) return 3;
     if (file.includes('/worlds/') || file.includes('/character/')) return 4;
     if (file.includes('/bgm_')) return 5;
@@ -141,8 +147,12 @@
     if (!job.ready && attempt === 1 && job.file.endsWith('.m4a')) {
       const original = originalSong(job.file);
       const fallback = inventory.find((entry) => entry.file === original);
-      if (fallback) Object.assign(job, fallback);
+      if (fallback) {
+        downloads.total += fallback.size - job.size;
+        Object.assign(job, fallback);
+      }
     }
+    if (job.ready) downloads.loaded += job.size;
     update(paused ? 'paused' : 'loading');
   }
 
@@ -169,6 +179,8 @@
   async function cachePlan(plan) {
     inventory = plan;
     jobs = selectFiles(plan).map((job) => ({ ...job }));
+    downloads.loaded = jobs.reduce((sum, job) => sum + (job.ready ? job.size : 0), 0);
+    downloads.total = jobs.reduce((sum, job) => sum + job.size, 0);
     if (jobs.some((job) => !job.ready)) store(WARM_KEY, '');
     update('loading');
     for (let attempt = 0; attempt < 3 && jobs.some((job) => !job.ready); attempt++) {
@@ -179,7 +191,8 @@
     if (jobs.every((job) => job.ready)) {
       store(WARM_KEY, DELIVERY_REVISION);
       requestWorker(null, false, true);
-      update('complete');
+      const moreVoices = !includeVoices && plan.some((job) => !job.ready && voiceFile(job.file));
+      update(moreVoices ? 'playable' : 'complete');
     } else {
       update(paused ? 'paused' : navigator.onLine ? 'retry' : 'offline');
     }
@@ -272,6 +285,8 @@
     if (controller && navigator.onLine && DELIVERY_REVISION &&
         new URL(controller.scriptURL).searchParams.get('v') !== DELIVERY_REVISION) {
       await waitForController(2000);
+    } else if (sw && !controller && window.macaronRelay && window.macaronWorker) {
+      await waitForController(2500);
     } else if (sw && !controller && navigator.vendor === 'Apple Computer, Inc.') {
       // WebKit 首访尽量等接管，避免页面和离线服务重复下载引擎。
       await waitForController(350);

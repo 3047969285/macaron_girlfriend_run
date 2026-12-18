@@ -43,7 +43,8 @@ CueBank createOfflineCueBank(
 );
 
 /// 手机浏览器只用一个音效上下文，避免各播放器分别解锁、换源和等待 loadeddata。
-class _WebCues implements VoiceCueBank, InterludeCueBank, StoryCueBank {
+class _WebCues
+    implements VoiceCueBank, InterludeCueBank, StoryCueBank, RecordingWarmup {
   _WebCues({
     this.offlineContext,
     List<AudioCue>? cues,
@@ -141,6 +142,45 @@ class _WebCues implements VoiceCueBank, InterludeCueBank, StoryCueBank {
     return context.decodeAudioData(bytes.buffer.toJS).toDart;
   }
 
+  // 一次只留当前场景附近的原声。并发预取和重听共享解码，失败不污染下一次请求。
+  final _recordings =
+      <String, ({Stopwatch loading, Future<web.AudioBuffer> clip})>{};
+
+  Future<web.AudioBuffer> _recording(
+    web.BaseAudioContext context,
+    String asset,
+  ) {
+    final cached = _recordings.remove(asset);
+    // 只在重新请求时判断挂起的传输是否过期。预取本身不留下跨场景计时器。
+    if (cached != null &&
+        (!cached.loading.isRunning ||
+            cached.loading.elapsed < const Duration(seconds: 15))) {
+      _recordings[asset] = cached;
+      return cached.clip;
+    }
+    if (_recordings.length >= 6) _recordings.remove(_recordings.keys.first);
+    final loading = Stopwatch()..start();
+    final pending = _readBuffer(context, asset);
+    _recordings[asset] = (loading: loading, clip: pending);
+    unawaited(
+      pending.then<void>(
+        (_) => loading.stop(),
+        onError: (Object _) {
+          if (_recordings[asset]?.clip == pending) _recordings.remove(asset);
+        },
+      ),
+    );
+    return pending;
+  }
+
+  @override
+  void prefetch(String asset) {
+    if (_soundVolume <= 0) return;
+    unawaited(warm());
+    final context = _context;
+    if (context != null) unawaited(_recording(context, asset));
+  }
+
   @override
   Future<StartRecording> prepareRecording(String asset) async {
     final ready = warm();
@@ -149,7 +189,7 @@ class _WebCues implements VoiceCueBank, InterludeCueBank, StoryCueBank {
     await ready;
     final context = _context;
     if (context == null) throw StateError('浏览器音频不可用');
-    final buffer = await _readBuffer(context, asset);
+    final buffer = await _recording(context, asset);
     return (finish) {
       if (!contextReady ||
           _soundVolume <= 0 ||

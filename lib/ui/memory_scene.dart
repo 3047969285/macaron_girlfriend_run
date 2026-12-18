@@ -32,6 +32,7 @@ class MemoryScene extends StatefulWidget {
 
 class _MemorySceneState extends State<MemoryScene>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  static const _voiceWait = Duration(seconds: 15);
   late final _voice = AudioService.instance.createStoryVoice();
   final _focus = FocusNode();
   late final _turn = AnimationController(
@@ -104,15 +105,31 @@ class _MemorySceneState extends State<MemoryScene>
       valueListenable: _voice,
       builder: (_, reading, _) => IconButton(
         key: const ValueKey('memory.voice'),
-        tooltip: reading ? '停止人声' : '重听这一页',
+        tooltip: _voice.loading
+            ? '正在加载配音，点击取消'
+            : reading
+            ? '停止人声'
+            : '重听这一页',
         color: Colors.white,
         onPressed: reading
             ? _voice.stop
-            : () => _voice.play(asset, SaveService.instance.soundVolume),
-        icon: Icon(
-          reading ? Icons.volume_up_rounded : Icons.replay_rounded,
-          size: 22,
-        ),
+            : () => _voice.play(
+                asset,
+                SaveService.instance.soundVolume,
+                loadTimeout: _voiceWait,
+              ),
+        icon: _voice.loading
+            ? const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : Icon(
+                reading ? Icons.volume_up_rounded : Icons.replay_rounded,
+                size: 22,
+              ),
       ),
     );
   }
@@ -130,8 +147,18 @@ class _MemorySceneState extends State<MemoryScene>
           asset,
           SaveService.instance.soundVolume,
           automaticText: _current.text,
+          loadTimeout: _voiceWait,
         ),
       );
+      final role = widget.runner!;
+      final sequence = widget.sequence;
+      AudioService.instance.prepareLines([
+        for (var offset = 1; offset <= 2; offset++)
+          sequence.recording(role, _page + offset, null),
+        if (_current.choice != null)
+          for (final answer in [false, true])
+            sequence.recording(role, _page + 1, answer),
+      ]);
     }
   }
 

@@ -17,6 +17,34 @@ import 'package:macaron_girlfriend_run/ui/side_story.dart';
 import 'package:macaron_girlfriend_run/ui/story_echo.dart';
 
 void main() {
+  test('提前读取各角色下一幕不移动触发点，重玩和结尾仍遵循原选择', () {
+    for (final role in PlayerRole.values) {
+      for (var world = 0; world < StoryChapter.chapters.length; world++) {
+        for (var level = 0; level < GameConstants.levelsPerWorld; level++) {
+          final story = RunStory(world, level, role: role);
+          final opening = story.nextMark;
+          final first = story.upcoming!;
+          expect(first.recording(role, 0, null), isNotNull);
+          expect(story.upcoming, same(first));
+          expect(story.nextMark, opening);
+          expect(story.take(won: false), same(first));
+          final next = story.upcoming;
+          if (next?.kind == MemoryKind.letter) {
+            expect(story.take(won: false), isNull);
+          }
+          expect(story.take(won: true), same(next));
+          final replay = RunStory(
+            world,
+            level,
+            role: role,
+            lastRead: story.path,
+            recognized: true,
+          );
+          expect(replay.upcoming?.kind, isNot(MemoryKind.encounter));
+        }
+      }
+    }
+  });
   test('六首歌共有九十幕，三条支线逐章靠近，六封回信只在关底出现', _arcs);
   test('每关调查旧物，照片背面的纪念日题字只在第一关出现一次', _dialogue);
   test('车站和约会的新剧情只首读一次，其他旧进度不重新开场', _stationEdition);

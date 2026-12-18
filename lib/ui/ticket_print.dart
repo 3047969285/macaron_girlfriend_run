@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:macaron_girlfriend_run/theme/keepsake.dart';
 import 'package:macaron_girlfriend_run/ui/run_card.dart';
+import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 
 const _blue = Color(0xff305b61);
 const _pen = Color(0xff253953);
@@ -67,7 +68,8 @@ class TicketPrint extends StatelessWidget {
               child: Text(
                 '22:18',
                 style: Keepsake.serif.copyWith(
-                  fontFamily: 'NotoSansSC',
+                  fontFamily: MacaronColors.fontFamily,
+                  fontFamilyFallback: MacaronColors.fontFallback,
                   color: _pen,
                   fontSize: 43,
                   fontStyle: FontStyle.italic,
@@ -191,7 +193,8 @@ class TimeSlip extends StatelessWidget {
             Text(
               schedule ? '22:40' : '12 分钟',
               style: const TextStyle(
-                fontFamily: 'NotoSansSC',
+                fontFamily: MacaronColors.fontFamily,
+                fontFamilyFallback: MacaronColors.fontFallback,
                 fontSize: 38,
                 height: 1.25,
                 letterSpacing: 2,

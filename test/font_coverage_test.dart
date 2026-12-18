@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:macaron_girlfriend_run/data/lyric_characters.dart';
 
 const _fontFiles = [
   'assets/fonts/NotoSansSC-Regular.ttf',
@@ -210,7 +211,9 @@ class _DartStrings {
 }
 
 void main() {
-  _checkCharacters(_sources());
+  final sources = _sources();
+  _checkCharacters(sources);
+  _checkSymbolsAndLyrics(sources);
 }
 
 List<File> _sources() =>
@@ -279,5 +282,41 @@ final c = '''四''';
       );
     }
     expect(report, isEmpty, reason: '缺字 ${report.length} 个，请更新内置字体子集');
+  });
+}
+
+void _checkSymbolsAndLyrics(List<File> sources) {
+  final fonts = [
+    for (final path in _fontFiles) _TtfCmap.parse(File(path).readAsBytesSync()),
+  ];
+
+  test('所有正文、剧情符号和表情都能由本地字体显示', () {
+    final emoji = _TtfCmap.parse(
+      File('assets/fonts/NotoColorEmoji-Subset.ttf').readAsBytesSync(),
+    );
+    final symbols = {
+      for (final file in sources)
+        for (final rune in _DartStrings(file.readAsStringSync()).read().runes)
+          // FE0F 是前一字符的表情样式选择符，没有独立的字形。
+          if (rune >= 0x20 && rune != 0xfe0f && !_needsCoverage(rune)) rune,
+    };
+    for (final rune in symbols) {
+      expect(
+        emoji.covers(rune) || fonts.every((font) => font.covers(rune)),
+        isTrue,
+        reason: 'U+${rune.toRadixString(16)}',
+      );
+    }
+  });
+
+  test('六首歌的简繁歌词不依赖下载补字库', () {
+    expect(lyricCodePoints, containsAll('來們傷對帶'.runes));
+    for (final run in lyricCodePoints) {
+      expect(
+        fonts.take(2).every((font) => font.covers(run)),
+        isTrue,
+        reason: String.fromCharCode(run),
+      );
+    }
   });
 }

@@ -5,7 +5,10 @@ import 'package:http/http.dart' as http;
 import 'package:macaron_girlfriend_run/data/synced_lyrics.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/detail_assets.dart';
+
 void main() {
+  enableBrowserAssets();
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('时间标签排序、校正、空行与循环定位', () {
@@ -57,5 +60,30 @@ void main() {
     );
     expect((await offline.load(0)).single.text, '晨光');
     expect(calls, 2);
+  });
+
+  test('字幕和场景共用歌词，已知字不请求备用字体，补字失败仍可重试', () async {
+    SharedPreferences.setMockInitialValues({});
+    var requests = 0;
+    var supplements = 0;
+    final lyrics = SyncedLyrics.forTesting(
+      (_) async {
+        final sample = ++requests == 1 ? '來們傷對帶' : '晨光新路';
+        return http.Response.bytes(
+          utf8.encode(jsonEncode({'syncedLyrics': '[00:01.00]$sample'})),
+          200,
+        );
+      },
+      loadFont: () async {
+        if (++supplements == 1) throw StateError('offline');
+      },
+    );
+    expect((await lyrics.load(0)).single.text, '來們傷對帶');
+    expect(supplements, 0);
+    expect((await lyrics.load(1)).single.text, '晨光新路');
+    expect(supplements, 1);
+    await Future.wait([lyrics.load(2), lyrics.load(2), lyrics.load(3)]);
+    expect(requests, 4);
+    expect(supplements, 2);
   });
 }

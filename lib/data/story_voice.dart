@@ -73,6 +73,7 @@ class StoryVoice extends ValueNotifier<bool> {
       _guard?.cancel();
       _guard = Timer(const Duration(seconds: 25), finish);
       _speaking = true;
+      notifyListeners();
       if (automaticText != null) _heard.add(automaticText);
       _mix(true);
     } catch (_) {

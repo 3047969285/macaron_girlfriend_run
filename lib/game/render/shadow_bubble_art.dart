@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:macaron_girlfriend_run/data/enemy_kind.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
+import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 
 /// 镜面框把一组真实的脚步折到两个高度。泡壳只装饰可踩面，
 /// 粉、青两组都用颜色之外的实线与虚线区分，低层也不会被带子遮住。
@@ -121,7 +122,8 @@ abstract final class ShadowBubbleArt {
             color: Color(0xfff5fcff),
             fontSize: 17,
             fontWeight: FontWeight.w700,
-            fontFamily: 'NotoSansSC',
+            fontFamily: MacaronColors.fontFamily,
+            fontFamilyFallback: MacaronColors.fontFallback,
           ),
         ),
         textDirection: TextDirection.ltr,

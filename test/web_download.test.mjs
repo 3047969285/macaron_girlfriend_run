@@ -1,4 +1,5 @@
 // node --test
+import { createHash, webcrypto } from 'node:crypto';
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -18,7 +19,7 @@ const files = [current, original, photo, engine, 'canvaskit/canvaskit.wasm',
   'assets/assets/worlds/lost.webp', 'assets/assets/audio/morning.mp3',
   ...Array.from({ length: 9 }, (_, i) => 'assets/assets/character/' + i + '.webp')];
 
-function simulate({ saveData = false, slow = false, fail = () => false, disconnectAt, revision = 'release' } = {}) {
+function simulate({ saveData = false, slow = false, fail = () => false, disconnectAt, revision = 'release', extra = [] } = {}) {
   const window = Object.assign(new EventTarget(), { isSecureContext: true });
   const worker = new EventTarget();
   const records = { hits: [], max: 0, stored: new Set([engine]), launches: 0 };
@@ -29,7 +30,7 @@ function simulate({ saveData = false, slow = false, fail = () => false, disconne
     async postMessage({ file, complete }, [port]) {
       if (complete) return port.postMessage(true);
       if (!file) {
-        return port.postMessage(files.map((file) => ({
+        return port.postMessage([...files, ...extra].map((file) => ({
           file, ready: records.stored.has(file), size: 40,
         })));
       }
@@ -144,7 +145,10 @@ test('同名角色换图时，首帧和离线下载都请求新指纹，保留�
   const base = 'https://example.test/game/';
   const hero = 'assets/assets/character/boyfriend.webp';
   const manifest = 'assets/AssetManifest.bin.json';
-  const specs = { [hero]: [5, 'new'], [manifest]: [4, 'list'], [current]: [3, 'audio'] };
+  const font = 'assets/assets/fonts/NotoSansSC-Regular.ttf';
+  const specs = {
+    [hero]: [5, 'new'], [manifest]: [4, 'list'], [current]: [3, 'audio'], [font]: [6, 'font2'],
+  };
   const code = readFileSync(new URL('../web/offline_sw.js', import.meta.url), 'utf8')
     .replace('const DELIVERY_FILES = {}', 'const DELIVERY_FILES = ' + JSON.stringify(specs));
   const hits = [];
@@ -158,13 +162,13 @@ test('同名角色换图时，首帧和离线下载都请求新指纹，保留�
     URL, Request, AbortController, setTimeout, clearTimeout,
   };
   runInNewContext(code, scope);
-  for (const file of [hero, manifest, current]) {
+  for (const file of [hero, manifest, current, font]) {
     let saved;
     await scope.cacheFirst({ request: new Request(base + file), waitUntil(p) { saved = p; } }, file);
     await saved;
     await scope.downloadFile(file, false);
   }
-  const urls = [hero + '?v=new', manifest + '?v=list', current];
+  const urls = [hero + '?v=new', manifest + '?v=list', current, font + '?v=font2'];
   assert.deepEqual(hits, urls.flatMap((file) => [base + file, base + file]));
 });
 
@@ -185,4 +189,91 @@ test('WebKit 探测、跨块偏移和末尾范围从同一首歌中精确切片'
     assert.deepEqual(new Uint8Array(body), expected.slice(start, end + 1));
   }
   assert.equal(scope.parseRange('bytes=200-300', expected.length), null);
+});
+
+test('普通开局不抢下全部人物线，主动补齐时复用原缓存且不下载旧音效', async () => {
+  const voices = ['story/a', 'road/b', 'suyan/c'].map((id) => 'assets/assets/audio/' + id + '.mp3');
+  const { api, records } = simulate({
+    extra: [...voices, 'assets/assets/fonts/NotoSansSC-Lyrics.ttf', 'assets/assets/audio/meme_gum.mp4'],
+  });
+  await until(() => api.phase === 'playable');
+  assert.equal(records.hits.length, 11);
+  assert(!records.hits.some((file) => file.endsWith('.mp3')));
+  api.resume();
+  await until(() => api.phase === 'complete');
+  assert.deepEqual(records.hits.slice(11), voices);
+  assert.equal(api.loaded, api.total);
+});
+
+function simulateDelivery(handler, saveData = false) {
+  const base = 'https://example.test/play/';
+  const file = 'assets/assets/fonts/NotoSansSC-Regular.ttf';
+  const hash = createHash('sha256').update('font').digest('hex');
+  const inventory = { [file]: [4, hash], [current]: [5, 'audio'], [original]: [6, 'music'] };
+  const code = readFileSync(new URL('../web/offline_sw.js', import.meta.url), 'utf8')
+    .replace('const DELIVERY_FILES = {}', 'const DELIVERY_FILES = ' + JSON.stringify(inventory))
+    .replace('const PUBLIC_MIRROR = null', "const PUBLIC_MIRROR = 'https://mirror.test/game/'");
+  const hits = [];
+  const scope = {
+    self: { registration: { scope: base }, navigator: { connection: { saveData } }, addEventListener() {} },
+    URL, Request, Response, Headers, AbortController, crypto: webcrypto, clearTimeout,
+    setTimeout: (fn, ms) => setTimeout(fn, ms < 7000 ? 8 : 400),
+    fetch: async (req, options) => {
+      const url = req.url || req.href;
+      hits.push(url);
+      return handler(new URL(url), options, req);
+    },
+  };
+  runInNewContext(code, scope);
+  return { hits, get: (path = file) => scope.fetchAsset(path, new Request(base + path)) };
+}
+
+test('本站可用只请求一次，非清单及音乐流不切到其他主机', async () => {
+  const { hits, get } = simulateDelivery(() => new Response('font'));
+  assert.equal(await (await get()).text(), 'font');
+  await sleep(15);
+  assert.equal(hits.length, 1);
+  await get(current);
+  await get(original);
+  await get('outside/account.json');
+  assert.equal(hits.length, 4);
+  assert(hits.every((s) => s.startsWith('https://example.test/')));
+});
+
+test('主站字体卡住后从备线取同一文件，不带凭据和来源，取消慢请求', async () => {
+  let stopped = false;
+  const { hits, get } = simulateDelivery((url, options) => {
+    if (url.hostname === 'mirror.test') {
+      assert.equal(options.credentials, 'omit');
+      assert.equal(options.referrerPolicy, 'no-referrer');
+      return new Response('font');
+    }
+    return new Promise((_, reject) => options.signal.addEventListener('abort', () => {
+      stopped = true;
+      reject(new Error('cancelled'));
+    }));
+  });
+  assert.equal(await (await get()).text(), 'font');
+  assert.equal(hits.length, 2);
+  assert.equal(stopped, true);
+});
+
+test('备用线路返回旧字库，即使长度相同也不能交给游戏，重新向本站取', async () => {
+  const { hits, get } = simulateDelivery((url, options, req) => {
+    if (url.hostname === 'mirror.test') return new Response('fake');
+    return req.cache === 'reload' ? new Response('font') : new Response('lost', {status: 503});
+  }, true);
+  assert.equal(await (await get()).text(), 'font');
+  assert.equal(hits.length, 3);
+  const corrupt = simulateDelivery(() => new Response('fake'));
+  await assert.rejects(corrupt.get(), /版本不一致/);
+});
+
+test('开启省流量不和本站重复传输，慢请求仍可正常完成', async () => {
+  const { hits, get } = simulateDelivery(async () => {
+    await sleep(25);
+    return new Response('font');
+  }, true);
+  assert.equal(await (await get()).text(), 'font');
+  assert.equal(hits.length, 1);
 });

@@ -2,6 +2,8 @@
 const CACHE = 'macaron-offline-v2';
 const DELIVERY_REVISION = null;
 const DELIVERY_FILES = {};
+const PUBLIC_MIRROR = null;
+const FONT_MANIFEST = null;
 const BASE = self.registration.scope;
 const transfers = new Map();
 
@@ -43,15 +45,15 @@ async function matchCache(request) {
   }
 }
 
-async function digest(response) {
-  const hash = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());
+async function checksum(bytes) {
+  const hash = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-async function saveFile(file, response) {
+async function saveFile(file, response, checked = false) {
   if (response.status !== 200 || response.redirected) return false;
   const entry = DELIVERY_FILES[file];
-  if (entry && (await digest(response.clone())) !== entry[1]) return false;
+  if (entry && !checked && await checksum(await response.clone().arrayBuffer()) !== entry[1]) return false;
   await (await caches.open(CACHE)).put(fileKey(file), response);
   return true;
 }
@@ -60,8 +62,8 @@ async function saveFile(file, response) {
 function transfer(file, request) {
   const active = transfers.get(file);
   if (active) return active;
-  const response = fetch(request);
-  const saved = response.then((res) => saveFile(file, res.clone()))
+  const response = fetchAsset(file, request);
+  const saved = response.then((res) => saveFile(file, res.clone(), verified.has(res)))
     .catch(() => false)
     .finally(() => transfers.delete(file));
   const task = { response, saved };
@@ -69,15 +71,85 @@ function transfer(file, request) {
   return task;
 }
 
-// 角色换装会替换同名图和资源清单，HTTP 缓存也要与离线缓存使用同一个指纹。
-function characterResource(file) {
-  return file.startsWith('assets/assets/character/') || file === 'assets/AssetManifest.bin.json';
+// 旧版字库与新版同名，HTTP 缓存也必须区分字库和清单版本。
+function versionedResource(file) {
+  return /^(assets\/(assets\/character|assets\/fonts|fonts|packages\/cupertino_icons)\/|fonts\/)/.test(file)
+    || file === 'assets/AssetManifest.bin.json' || file === 'assets/FontManifest.json';
+}
+
+// 备用线路只读这款游戏已公开的静态文件。拿到完整数据并通过发行包摘要后才能返回，
+// 防止分支缓存还在上一版、错误页被当成字体或不匹配的脚本被执行。
+async function verifiedResponse(file, request, fallback, signal) {
+  const url = fallback ? new URL(file, PUBLIC_MIRROR) : request;
+  if (fallback) url.searchParams.set('v', DELIVERY_FILES[file][1]);
+  const options = fallback
+    ? { signal, credentials: 'omit', referrerPolicy: 'no-referrer', mode: 'cors' }
+    : { signal };
+  const result = await fetch(url, options);
+  if (result.status !== 200 || result.redirected) throw new Error('资源暂不可用');
+  const bytes = await result.arrayBuffer();
+  const [size, hash] = DELIVERY_FILES[file];
+  if (bytes.byteLength !== size || await checksum(bytes) !== hash) throw new Error('资源版本不一致');
+  const headers = new Headers(result.headers);
+  headers.delete('Content-Encoding');
+  headers.set('Content-Length', String(size));
+  if (file.endsWith('.wasm')) headers.set('Content-Type', 'application/wasm');
+  if (file.endsWith('.js')) headers.set('Content-Type', 'text/javascript');
+  const response = new Response(bytes, { headers });
+  verified.add(response);
+  return response;
+}
+
+const verified = new WeakSet();
+async function fetchAsset(file, request) {
+  if (file === 'assets/FontManifest.json' && FONT_MANIFEST) {
+    return new Response(FONT_MANIFEST, { headers: { 'Content-Type': 'application/json' } });
+  }
+  const spec = DELIVERY_FILES[file];
+  // 原曲要边下边播，仍交给下方 Range 流处理，不能强制等整首校验完。
+  if (!PUBLIC_MIRROR || !spec || file.includes('/bgm_') ||
+      !/\.(wasm|js|ttf|otf|woff2|webp|mp3|wav|json)$/.test(file)) {
+    return fetch(request);
+  }
+  const primary = new AbortController();
+  const secondary = new AbortController();
+  const timeout = setTimeout(() => primary.abort(), 30000);
+  // 正常网络只走本站。小文件更早切换。省流量模式仅在原请求失败时启用备用线路。
+  let release;
+  const start = new Promise((resolve) => { release = resolve; });
+  const delay = 1300 + Math.min(5000, spec[0] / 850);
+  const timer = self.navigator?.connection?.saveData ? null : setTimeout(release, delay);
+  const main = verifiedResponse(file, request, false, primary.signal);
+  main.catch(release);
+  let backupTimeout;
+  const backup = start.then(() => {
+    backupTimeout = setTimeout(() => secondary.abort(), 24000);
+    return verifiedResponse(file, request, true, secondary.signal);
+  });
+  try {
+    return await Promise.any([main, backup]);
+  } catch (_) {
+    // 两条线路同时失败时，绕过可能损坏的 HTTP 缓存再试一次本站。
+    const last = new AbortController();
+    const stop = setTimeout(() => last.abort(), 12000);
+    try {
+      return await verifiedResponse(file, new Request(request, { cache: 'reload' }), false, last.signal);
+    } finally {
+      clearTimeout(stop);
+    }
+  } finally {
+    clearTimeout(timer);
+    clearTimeout(timeout);
+    clearTimeout(backupTimeout);
+    primary.abort();
+    secondary.abort();
+  }
 }
 
 async function cacheFirst(event, file) {
   const cached = await matchCache(event.request);
   if (cached) return cached;
-  const request = characterResource(file) ? new Request(fileKey(file), event.request) : event.request;
+  const request = versionedResource(file) ? new Request(fileKey(file), event.request) : event.request;
   const task = transfer(file, request);
   event.waitUntil(task.saved);
   return (await task.response).clone();
@@ -127,7 +199,7 @@ async function downloadFile(file, reload) {
     if (previous && await saveFile(file, previous)) return true;
   }
   const script = file === 'main.dart.js' || file === 'flutter_bootstrap.js';
-  const url = script || reload || characterResource(file) ? fileKey(file) : new URL(file, BASE);
+  const url = script || reload || versionedResource(file) ? fileKey(file) : new URL(file, BASE);
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 110000);
   try {

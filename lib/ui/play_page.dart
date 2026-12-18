@@ -129,7 +129,6 @@ class _PlayPageState extends State<PlayPage>
   Record? _lastHeader;
   final _lyric = ValueNotifier<String?>(null);
   List<LyricLine> _lyrics = const [];
-  bool _hasLyricFont = false;
 
   bool _requestedLyrics = false;
 
@@ -151,15 +150,6 @@ class _PlayPageState extends State<PlayPage>
 
   Future<void> _prepareLyrics(int song) async {
     final lines = await SyncedLyrics.instance.load(song);
-    if (!mounted || lines.isEmpty) return;
-    final loader = FontLoader(MacaronColors.lyricFallbackFamily)
-      ..addFont(rootBundle.load('assets/fonts/NotoSansSC-Lyrics.ttf'));
-    try {
-      await loader.load();
-      _hasLyricFont = true;
-    } catch (_) {
-      // Default system fonts can still render lyrics when the subset is absent.
-    }
     if (mounted) _lyrics = lines;
   }
 
@@ -240,6 +230,17 @@ class _PlayPageState extends State<PlayPage>
     );
   }
 
+  void _prepareDialogue() {
+    if (!kIsWeb || _voiceLevel <= 0 || _deck == null) return;
+    final scene = _deck.upcoming;
+    AudioService.instance.prepareLines([
+      if (scene != null)
+        for (var page = 0; page < scene.cards.length && page < 2; page++)
+          scene.recording(game.role, page, null),
+      if (!_deck.replaying) _road.talk?.asset(game.role),
+    ]);
+  }
+
   bool get _canRead {
     if (!game.levelReady || game.userPaused || _busy || _scene != null) {
       return false;
@@ -299,6 +300,7 @@ class _PlayPageState extends State<PlayPage>
     game.setPaused(false);
     _road.interrupt(_frameMs);
     _love.answer();
+    _prepareDialogue();
     if (_deck?.replaying != true) _rememberWalk();
     _focus.requestFocus();
     _refreshHud();
@@ -417,6 +419,7 @@ class _PlayPageState extends State<PlayPage>
       onGameOver: _handleGameOver,
     );
     game.camera.viewfinder = LevelViewfinder(game);
+    _prepareDialogue();
     if (_showTutorial) {
       game.setPaused(true);
     }
@@ -1331,7 +1334,6 @@ class _PlayPageState extends State<PlayPage>
           onShortcut: _takeShortcut,
           routeCue: _routeCue,
           lyrics: game.userPaused || _showTutorial ? null : _lyric,
-          lyricFont: _hasLyricFont,
           streetLine: _streetLine,
           title: game.role == PlayerRole.lumei
               ? '${game.role.runnerName} · $levelTitle'
@@ -1592,12 +1594,10 @@ class GameLyricCaption extends StatelessWidget {
   const GameLyricCaption({
     super.key,
     required this.line,
-    this.lyricFont = false,
     this.memory = false,
   });
 
   final String line;
-  final bool lyricFont;
   final bool memory;
 
   @override
@@ -1615,7 +1615,8 @@ class GameLyricCaption extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontFamily: lyricFont ? MacaronColors.lyricFallbackFamily : null,
+            fontFamily: MacaronColors.fontFamily,
+            fontFamilyFallback: MacaronColors.fontFallback,
             color: const Color(0xfffff5ee),
             height: memory ? 1.36 : 1.2,
             fontSize: memory ? 16 : 12,
@@ -1641,7 +1642,6 @@ class _GameHudHeader extends StatelessWidget {
     required this.routeCue,
     required this.title,
     required this.lyrics,
-    required this.lyricFont,
     required this.streetLine,
     this.onMusic,
     this.onPause,
@@ -1652,7 +1652,6 @@ class _GameHudHeader extends StatelessWidget {
   final ValueChanged<BossShortcut> onShortcut;
   final String title;
   final ValueListenable<String?>? lyrics;
-  final bool lyricFont;
   final VoidCallback? onMusic;
   final VoidCallback? onPause;
   final String? routeCue;
@@ -1748,7 +1747,7 @@ class _GameHudHeader extends StatelessWidget {
       valueListenable: lyrics!,
       builder: (_, line, _) => line == null || line.trim().isEmpty
           ? const SizedBox.shrink()
-          : GameLyricCaption(line: line, lyricFont: lyricFont),
+          : GameLyricCaption(line: line),
     );
   }
 

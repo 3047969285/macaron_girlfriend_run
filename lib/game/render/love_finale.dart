@@ -5,6 +5,7 @@ import 'package:flame/components.dart';
 import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle;
 import 'package:macaron_girlfriend_run/game/render/love_power.dart';
 import 'package:macaron_girlfriend_run/game/render/love_silk.dart';
+import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 
 /// 暗场在场景上、平台下。题字在前景，始终给角色、字幕和触控键留出位置。
 class LoveFinale extends Component {
@@ -95,6 +96,7 @@ class LoveFinale extends Component {
         text: word,
         style: const TextStyle(
           fontFamily: 'LetterSerif',
+          fontFamilyFallback: MacaronColors.serifFallback,
           fontWeight: FontWeight.w800,
           fontSize: 58,
           height: 1.08,

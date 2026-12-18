@@ -12,7 +12,7 @@ abstract final class Keepsake {
   static const blush = Color(0xffffc6bd);
   static const serif = TextStyle(
     fontFamily: 'LetterSerif',
-    fontFamilyFallback: [MacaronColors.fontFamily, ...MacaronColors.fontFallback],
+    fontFamilyFallback: MacaronColors.serifFallback,
     fontWeight: FontWeight.w800,
     height: 1.24,
     color: ink,

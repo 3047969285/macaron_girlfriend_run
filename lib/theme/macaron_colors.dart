@@ -20,7 +20,14 @@ class MacaronColors {
   /// 内置的中文字体族，见 pubspec.yaml。
   static const String fontFamily = 'NotoSansSC';
   static const lyricFallbackFamily = 'NotoSansSCFull';
+  // 网页弱网时正文和题字的请求可能只成功一份，两个字体互为后备。
   static const List<String> fontFallback = [
+    'LetterSerif',
+    lyricFallbackFamily,
+    'NotoColorEmoji',
+  ];
+  static const List<String> serifFallback = [
+    fontFamily,
     lyricFallbackFamily,
     'NotoColorEmoji',
   ];

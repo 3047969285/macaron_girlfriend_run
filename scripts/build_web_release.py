@@ -130,7 +130,7 @@ def delivery_files(build: Path) -> dict:
     return result
 
 
-def stamp_startup(build: Path) -> None:
+def stamp_startup(build: Path, *, github_pages: bool = False) -> None:
     """让主程序与引擎并行下载。内嵌目录版本，不依赖额外的版本查询请求。"""
     entry = hashlib.sha256((build / "main.dart.js").read_bytes()).hexdigest()
     index = build / "index.html"
@@ -151,6 +151,17 @@ def stamp_startup(build: Path) -> None:
     files = delivery_files(build)
     manifest = json.dumps(files, separators=(",", ":"))
     sw = worker.read_text(encoding="utf-8") if worker.exists() else ""
+    if sw:
+        fonts_path = build / "assets" / "FontManifest.json"
+        if fonts_path.exists():
+            data = json.dumps(fonts_path.read_text(encoding="utf-8"), ensure_ascii=True)
+            sw = sw.replace("const FONT_MANIFEST = null", f"const FONT_MANIFEST = {data}")
+    if github_pages:
+        if 'href="/macaron_girlfriend_run/"' not in page or not sw:
+            raise RuntimeError("备用线路只用于原 GitHub Pages 游戏目录")
+        mirror = "https://fastly.jsdelivr.net/gh/3047969285/macaron_girlfriend_run@gh-pages/"
+        sw = sw.replace("const PUBLIC_MIRROR = null", f"const PUBLIC_MIRROR = '{mirror}'")
+        page = page.replace("window.macaronRelay = false", "window.macaronRelay = true")
     revision = hashlib.sha256((manifest + script + page + sw).encode()).hexdigest()
     if sw:
         page = page.replace("'offline_sw.js'", f"'offline_sw.js?v={revision}'")
@@ -220,6 +231,8 @@ def main() -> None:
         default="build/web",
         help="输出目录（相对项目根目录或绝对路径），默认 build/web",
     )
+    parser.add_argument("--github-pages", action="store_true",
+                        help="在原 GitHub Pages 使用已公开资源的免费校验备用线路")
     args = parser.parse_args()
     BUILD = Path(args.output)
     if not BUILD.is_absolute():
@@ -227,7 +240,10 @@ def main() -> None:
 
     run_flutter(find_flutter(), args.base_href, BUILD)
     removed = prune_engine(BUILD)
-    stamp_startup(BUILD)
+    if args.github_pages:
+        stamp_startup(BUILD, github_pages=True)
+    else:
+        stamp_startup(BUILD)
     build_id = write_build_id()
     count, raw_total, gz_total = compress(BUILD)
 

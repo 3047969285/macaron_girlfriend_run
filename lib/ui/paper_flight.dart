@@ -10,12 +10,14 @@ import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/ui/flight_picture.dart';
 import 'package:macaron_girlfriend_run/ui/game_viewport.dart';
 import 'package:macaron_girlfriend_run/ui/paper_route.dart';
+import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 
 const _gold = Color(0xffffdb94);
 const _ink = Color(0xff301e36);
 const _paper = Color(0xfffff8e9);
 const _script = TextStyle(
   fontFamily: 'LetterSerif',
+  fontFamilyFallback: MacaronColors.serifFallback,
   fontWeight: FontWeight.w800,
   fontSize: 23,
   color: _paper,

@@ -29,6 +29,26 @@ void main() {
   test('伴奏独立于音效，缓冲超过四分之一秒后发声并跨小节循环，交接后淡出', _interlude);
   test('主动静音会取消尚未发声的伴奏', _silence);
   test('两张车票在浏览器解码并读完，翻页即停，重听沿用玩家音量', _tickets);
+  test('配音预取失败可重试，重试与翻页共用一次请求', () async {
+    var attempts = 0;
+    const asset = 'audio/suyan/lumei_bag.mp3';
+    final bank = createOfflineCueBank(
+      graph(),
+      cues: const [],
+      loadAsset: (path) async {
+        attempts++;
+        if (attempts == 1) throw StateError('短暂断网');
+        return rootBundle.load(path);
+      },
+    );
+    final preload = bank as RecordingWarmup;
+    preload.prefetch(asset);
+    await Future<void>.delayed(Duration.zero);
+    expect(attempts, 1);
+    preload.prefetch(asset);
+    await (bank as StoryCueBank).prepareRecording(asset);
+    expect(attempts, 2);
+  });
   test(
     '浏览器逐条解码所有随跑录音，核对换人和收尾位置',
     _checkRoadAudio,
@@ -125,11 +145,14 @@ Future<void> _tickets() async {
   )..setVolumes(.5, 1);
   final voice = StoryVoice(mix.add, browser: bank as StoryCueBank);
   addTearDown(voice.dispose);
+  (bank as RecordingWarmup).prefetch(asset);
+  expect(requests, ['assets/$asset']);
+  expect(voice.value, isFalse);
   await voice.play(asset, .5);
   expect(voice.value, isTrue);
   voice.stop();
   await voice.play(asset, .5);
-  expect(requests, ['assets/$asset', 'assets/$asset']);
+  expect(requests, ['assets/$asset']);
   final rendered = await context.startRendering().toDart;
   final samples = rendered.getChannelData(0).toDart;
   expect(samples.any((s) => s.abs() > .1), isTrue);

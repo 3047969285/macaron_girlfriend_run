@@ -145,6 +145,15 @@ class AudioService {
 
   final _heard = <String>{};
 
+  void prepareLines(Iterable<String?> assets) {
+    if (!soundOn || SaveService.instance.soundVolume <= 0) return;
+    if (_effects case final RecordingWarmup bank) {
+      for (final asset in assets.whereType<String>()) {
+        bank.prefetch(asset);
+      }
+    }
+  }
+
   StoryVoice createStoryVoice() => StoryVoice(
     mixStoryVoice,
     heard: _heard,

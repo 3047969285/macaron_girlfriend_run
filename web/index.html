@@ -5,6 +5,7 @@
   <meta charset="UTF-8">
   <link rel="preload" as="script" href="flutter_bootstrap.js">
   <script>
+    window.macaronRelay = false;
     // 在入口下载的同时注册离线服务，尽早接住首访的引擎、字体和歌曲。
     if (window.isSecureContext && 'serviceWorker' in navigator) {
       window.macaronWorker = navigator.serviceWorker
@@ -16,6 +17,8 @@
   <script>
     // 与本地 Flutter 引擎的选择条件一致，只预取当前浏览器用到的一套。
     (function () {
+      // 首访走双线路时，交给首次接管的缓存服务加载引擎，避免浏览器先下另一份。
+      if (window.macaronRelay && window.macaronWorker && !navigator.serviceWorker.controller) return;
       // WebKit 首访在接管前预取脚本，接管后会再次下载同一份主程序。
       if (navigator.vendor !== 'Apple Computer, Inc.') {
         var entry = document.getElementById('entry-preload');

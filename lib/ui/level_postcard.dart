@@ -144,7 +144,7 @@ class LevelPostcard extends StatelessWidget {
   List<Widget> _letterLines(bool compact, {required bool onPhoto}) {
     final style = TextStyle(
       fontFamily: 'LetterSerif',
-      fontFamilyFallback: const [MacaronColors.fontFamily, ...MacaronColors.fontFallback],
+      fontFamilyFallback: MacaronColors.serifFallback,
       color: onPhoto ? const Color(0xfffffaef) : MacaronColors.cocoa,
       fontWeight: FontWeight.w800,
       fontSize: compact ? 13 : 16,

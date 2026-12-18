@@ -25,7 +25,6 @@ import 'dart:ui' as ui;
 
 import 'package:flame/components.dart' show CameraComponent, PositionComponent;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/data/audio_service.dart';
 import 'package:macaron_girlfriend_run/data/synced_lyrics.dart';
@@ -170,7 +169,6 @@ class TerrainRenderer extends PositionComponent {
   TextPainter? _lyricPainter;
   String? _paintedLyric;
   bool _removed = false;
-  static Future<void>? _lyricFont;
 
   @override
   Future<void> onLoad() async {
@@ -189,9 +187,6 @@ class TerrainRenderer extends PositionComponent {
     }
     if (enableSyncedLyrics && worldIndex != null) {
       _lyricAreas = _makeLyricAreas();
-      // 字体和歌词并行加载；字体没注册前不要画歌词，否则引擎会去挨个下载
-      // fonts/notosanssc 的分片，网页端会出现一串 404。
-      unawaited(_lyricFont ??= _loadLyricFont());
       unawaited(_loadLyrics());
     }
   }
@@ -201,20 +196,8 @@ class TerrainRenderer extends PositionComponent {
       SongProfile.songIndexOf(worldIndex!),
     );
     if (_removed || result.isEmpty) return;
-    await (_lyricFont ??= _loadLyricFont());
-    if (_removed) return;
     _lyrics = result;
     _paintedLyric = null;
-  }
-
-  static Future<void> _loadLyricFont() async {
-    final loader = FontLoader(MacaronColors.lyricFallbackFamily)
-      ..addFont(rootBundle.load('assets/fonts/NotoSansSC-Lyrics.ttf'));
-    try {
-      await loader.load();
-    } catch (_) {
-      _lyricFont = null;
-    }
   }
 
   List<Rect> _makeLyricAreas() {
@@ -267,12 +250,8 @@ class TerrainRenderer extends PositionComponent {
         text: TextSpan(
           text: lyric,
           style: TextStyle(
-            // 歌词直接用按需加载的完整子集，避免回退到引擎的 Noto 分片。
-            fontFamily: MacaronColors.lyricFallbackFamily,
-            fontFamilyFallback: const [
-              MacaronColors.fontFamily,
-              'NotoColorEmoji',
-            ],
+            fontFamily: MacaronColors.fontFamily,
+            fontFamilyFallback: MacaronColors.fontFallback,
             fontSize: 15,
             fontWeight: FontWeight.w700,
             color: const Color(0xFF352A32),

@@ -1,6 +1,9 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:macaron_girlfriend_run/data/lyric_characters.dart';
+import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class LyricLine {
@@ -10,10 +13,14 @@ class LyricLine {
 }
 
 class SyncedLyrics {
-  SyncedLyrics._() : _fetch = http.get;
-  SyncedLyrics.forTesting(this._fetch);
+  SyncedLyrics._() : _fetch = http.get, _loadFont = _loadFallback;
+  SyncedLyrics.forTesting(this._fetch, {Future<void> Function()? loadFont})
+    : _loadFont = loadFont ?? _loadFallback;
   static final SyncedLyrics instance = SyncedLyrics._();
   final Future<http.Response> Function(Uri) _fetch;
+
+  final Future<void> Function() _loadFont;
+  Future<void>? _supplement;
 
   // IDs match the artist and duration of the bundled recordings.
   static const _recordIds = <int, int>{
@@ -30,7 +37,22 @@ class SyncedLyrics {
   Future<List<LyricLine>> load(int song) {
     final existing = _pending[song];
     if (existing != null) return existing;
-    final pending = _load(song);
+    final pending = _load(song).then((lines) async {
+      // 顶栏和场景共用请求。已随正文打包的六首歌无需等待额外字库。
+      final extra = lines.any(
+        (line) =>
+            line.text.runes.any((rune) => !lyricCodePoints.contains(rune)),
+      );
+      if (extra) {
+        try {
+          await (_supplement ??= _loadFont());
+        } catch (_) {
+          // 补字失败时保留主字体和歌词，下一首歌可重新请求。
+          _supplement = null;
+        }
+      }
+      return lines;
+    });
     _pending[song] = pending;
     pending.then(
       (value) {
@@ -41,6 +63,12 @@ class SyncedLyrics {
       },
     );
     return pending;
+  }
+
+  static Future<void> _loadFallback() {
+    final font = FontLoader(MacaronColors.lyricFallbackFamily)
+      ..addFont(rootBundle.load('assets/fonts/NotoSansSC-Lyrics.ttf'));
+    return font.load();
   }
 
   Future<List<LyricLine>> _load(int song) async {

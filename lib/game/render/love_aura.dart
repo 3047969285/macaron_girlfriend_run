@@ -115,6 +115,7 @@ class LoveAura {
           style: const TextStyle(
             color: LoveSilk.ivory,
             fontFamily: MacaronColors.fontFamily,
+            fontFamilyFallback: MacaronColors.fontFallback,
             fontWeight: FontWeight.w700,
             fontSize: 19,
             letterSpacing: 3,

@@ -71,35 +71,47 @@ class RunStory {
     return null;
   }
 
-  MemorySequence? take({required bool won}) {
-    if (!_met) {
-      _met = true;
-      return MemorySequence(
-        world,
-        level,
-        MemoryKind.encounter,
-        _encounter(),
-        runner: role,
-      );
-    }
-    if (!_visited && _choice != null) {
-      _visited = true;
-      return MemorySequence(world, level, MemoryKind.neighbor, [
-        if (!replaying) ...SideStory.onRoad(world, level),
-        RunCard('我', _choice.prompt, choice: _choice, portrait: _partner.face),
-      ], runner: role);
-    }
-    if (won && !_sealed && _last) {
-      _sealed = true;
-      return MemorySequence(
-        world,
-        level,
-        MemoryKind.letter,
-        _letter(),
-        runner: role,
-      );
-    }
+  // 进关即可取得下一幕的准确录音路径。预取不会推进进度或提前选择答案。
+  late final _meeting = MemorySequence(
+    world,
+    level,
+    MemoryKind.encounter,
+    _encounter(),
+    runner: role,
+  );
+  late final _visit = MemorySequence(world, level, MemoryKind.neighbor, [
+    if (!replaying) ...SideStory.onRoad(world, level),
+    RunCard('我', _choice!.prompt, choice: _choice, portrait: _partner.face),
+  ], runner: role);
+  late final _closing = MemorySequence(
+    world,
+    level,
+    MemoryKind.letter,
+    _letter(),
+    runner: role,
+  );
+
+  MemorySequence? get upcoming {
+    if (!_met) return _meeting;
+    if (!_visited && _choice != null) return _visit;
+    if (!_sealed && _last) return _closing;
     return null;
+  }
+
+  MemorySequence? take({required bool won}) {
+    final sequence = upcoming;
+    switch (sequence?.kind) {
+      case MemoryKind.encounter:
+        _met = true;
+      case MemoryKind.neighbor:
+        _visited = true;
+      case MemoryKind.letter:
+        if (!won) return null;
+        _sealed = true;
+      case null:
+        return null;
+    }
+    return sequence;
   }
 
   List<RunCard> _encounter() {
