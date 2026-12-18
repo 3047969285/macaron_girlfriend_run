@@ -32,7 +32,9 @@ void main() {
   enableBrowserAssets();
   TestWidgetsFlutterBinding.ensureInitialized();
   test('六章三位跑者的途中对话、回忆、题字、回信及明信片全部打包', _packaged);
-  test('接信和照片用不同人的声音，切出后未载入的回答不再发声', _replies);
+  test('主动听相册和停步对白用不同人的声音，切出后未载入的回答不再发声', _replies);
+  test('三位角色沿途说的每一句话去掉标点也不重复', _uniqueTurns);
+  test('读过的台词跨人物和页面不自动重播，加载失败仍可重试，手动可点播', _noRepeat);
   const role = PlayerRole.girlfriend;
   final talk = RoadTalk.forStage(0, 5, role)!;
   late _Bank bank;
@@ -160,7 +162,7 @@ Future<void> _replies() async {
     final echo = StoryEcho.onFoot(0, 0)!;
     final answer = FlightResult.paired.answer(0);
     final ending = LetterStory.forStage(0, 0)!.ending;
-    road.update(20, .7, photo: photo, reply: echo, ready: true);
+    road.read(photo, .7);
     road.update(5020, .7, reply: echo, ready: true);
     road.read(answer, .7, reply: true);
     road.read(ending, .7);
@@ -177,4 +179,50 @@ Future<void> _replies() async {
     expect(mix, isEmpty);
     road.voice.dispose();
   }
+}
+
+void _uniqueTurns() {
+  final words = <String>{};
+  final punctuation = RegExp(r'[，。？！、…“”\s]');
+  for (final role in PlayerRole.values) {
+    for (var w = 0; w < StoryChapter.chapters.length; w++) {
+      for (var l = 0; l < GameConstants.levelsPerWorld; l++) {
+        final talk = RoadTalk.forStage(w, l, role)!;
+        for (final text in talk.lines) {
+          expect(
+            words.add(text.replaceAll(punctuation, '')),
+            isTrue,
+            reason: text,
+          );
+        }
+      }
+    }
+  }
+}
+
+Future<void> _noRepeat() async {
+  final heard = <String>{};
+  final mix = <bool>[];
+  final first = _Bank();
+  final next = _Bank();
+  final a = StoryVoice(mix.add, browser: first, heard: heard);
+  final b = StoryVoice(mix.add, browser: next, heard: heard);
+  addTearDown(a.dispose);
+  addTearDown(b.dispose);
+  final attempt = a.play('old.mp3', .5, automaticText: '我到了。');
+  first.loaded.completeError(StateError('离线'));
+  await attempt;
+  expect(heard, isEmpty);
+  next.loaded.complete(
+    (end) =>
+        () => throw StateError('音源已被系统释放'),
+  );
+  await b.play('new.mp3', .5, automaticText: '我到了。');
+  b.stop();
+  await a.play('other.mp3', .5, automaticText: '我到了。');
+  expect(first.requests, ['old.mp3']);
+  await b.play('new.mp3', .5);
+  b.stop();
+  expect(next.requests, ['new.mp3', 'new.mp3']);
+  expect(mix, [true, false, true, false]);
 }

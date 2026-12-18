@@ -46,6 +46,11 @@ class AudioService {
     () => _music.interrupted(),
     () => unawaited(_music.retry()),
     onBuffering: (waiting) => _syncInterlude(fade: !waiting),
+    mixer: _effects,
+    onMediaPause: () {
+      _music.mediaPaused();
+      _resumeAfterVoice = _speakers > 0 || _storyFade?.isActive == true;
+    },
   );
   late final SongMusicController _music = SongMusicController(
     player: _browserSong ?? _AudioSongPlayer(_bgm, init),
@@ -138,13 +143,18 @@ class AudioService {
     unawaited(_effects.warm().catchError((Object _) {}));
   }
 
+  final _heard = <String>{};
+
   StoryVoice createStoryVoice() => StoryVoice(
     mixStoryVoice,
+    heard: _heard,
     browser: _effects is StoryCueBank ? _effects : null,
   );
 
   Timer? _storyFade;
   double _storyGain = 1;
+  int _speakers = 0;
+  bool _resumeAfterVoice = false;
 
   double get _songLevel {
     if (!musicOn) return 0;
@@ -153,10 +163,15 @@ class AudioService {
   }
 
   void mixStoryVoice(bool speaking) {
+    if (speaking) {
+      if (++_speakers > 1) return;
+    } else if (_speakers == 0 || --_speakers > 0) {
+      return;
+    }
     _storyFade?.cancel();
     final start = _storyGain;
     final target = speaking ? .23 : 1.0;
-    if (start == target) return;
+    if (start == target && !_resumeAfterVoice) return;
     // 第一声前轻轻淡下。翻页间留出短暂停顿，避免每换一句歌声就猛地抬头。
     final delay = speaking ? 0 : 4;
     final steps = speaking ? 4 : 10;
@@ -168,6 +183,14 @@ class AudioService {
           ? target
           : start + (target - start) * step / steps;
       unawaited(applyVolumes().catchError((Object _) {}));
+      if (!speaking && step >= steps && _resumeAfterVoice) {
+        _resumeAfterVoice = false;
+        if (_wantsSong &&
+            _music.needsRetry &&
+            _browserSong?.starting == false) {
+          unawaited(_music.retry());
+        }
+      }
     });
   }
 
@@ -259,6 +282,7 @@ class AudioService {
       unawaited(stopTheme());
     }
     _owner = nextOwner;
+    _syncEffectVolumes();
     _browserSong?.setVolume(_songLevel);
     return _music.start(
       worldIndex,

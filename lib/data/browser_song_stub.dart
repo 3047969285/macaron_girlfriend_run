@@ -1,3 +1,4 @@
+import 'package:macaron_girlfriend_run/data/audio_cues.dart';
 import 'package:macaron_girlfriend_run/data/browser_song.dart';
 
 BrowserSongPlayer? createBrowserSongPlayer(
@@ -7,4 +8,6 @@ BrowserSongPlayer? createBrowserSongPlayer(
   void Function() onInterrupted,
   void Function() onRetry, {
   void Function(bool)? onBuffering,
+  CueBank? mixer,
+  void Function()? onMediaPause,
 }) => null;

@@ -125,7 +125,13 @@ class _MemorySceneState extends State<MemoryScene>
     _turn.forward(from: 0);
     _voice.stop();
     if (_recording case final asset?) {
-      unawaited(_voice.play(asset, SaveService.instance.soundVolume));
+      unawaited(
+        _voice.play(
+          asset,
+          SaveService.instance.soundVolume,
+          automaticText: _current.text,
+        ),
+      );
     }
   }
 

@@ -22,13 +22,7 @@ class RoadSpeech {
   String? get caption => _caption;
   bool get talking => _caption != null;
 
-  void update(
-    int now,
-    double volume, {
-    String? photo,
-    String? reply,
-    required bool ready,
-  }) {
+  void update(int now, double volume, {String? reply, required bool ready}) {
     if (talking) {
       if (voice.loading) return;
       // 以声音开始的时刻为起点，下载和解码的等待不算进第一句。
@@ -37,11 +31,10 @@ class RoadSpeech {
       if (!talking) _after = now + 1200;
       return;
     }
-    final memory = photo ?? reply;
-    if (memory != null) {
+    if (reply != null) {
       _after = now + 1200;
-      if (_heard.add(memory)) {
-        read(memory, volume, reply: photo == null, loadTimeout: _wait);
+      if (_heard.add(reply)) {
+        read(reply, volume, reply: true, loadTimeout: _wait);
       }
       return;
     }
@@ -50,7 +43,14 @@ class RoadSpeech {
     }
     _played = true;
     _caption = talk!.lines.first;
-    unawaited(voice.play(talk!.asset(role), volume, loadTimeout: _wait));
+    unawaited(
+      voice.play(
+        talk!.asset(role),
+        volume,
+        automaticText: talk!.lines.join('\n'),
+        loadTimeout: _wait,
+      ),
+    );
     if (!voice.loading) _start = now;
   }
 
@@ -65,6 +65,7 @@ class RoadSpeech {
       voice.play(
         lineRecording('road', speaker, text),
         volume,
+        automaticText: text,
         loadTimeout: loadTimeout,
       ),
     );

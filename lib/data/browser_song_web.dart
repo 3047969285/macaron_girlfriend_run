@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:js_interop';
 
+import 'package:macaron_girlfriend_run/data/audio_cues.dart';
+import 'package:macaron_girlfriend_run/data/audio_cues_web.dart';
 import 'package:macaron_girlfriend_run/data/browser_song.dart';
 import 'package:web/web.dart' as web;
 
@@ -11,6 +13,8 @@ BrowserSongPlayer createBrowserSongPlayer(
   void Function() onInterrupted,
   void Function() onRetry, {
   void Function(bool)? onBuffering,
+  CueBank? mixer,
+  void Function()? onMediaPause,
   web.HTMLAudioElement? element,
   Duration timeout = const Duration(seconds: 8),
 }) => _HtmlSongPlayer(
@@ -20,6 +24,8 @@ BrowserSongPlayer createBrowserSongPlayer(
   onInterrupted,
   onRetry,
   onBuffering,
+  mixer,
+  onMediaPause ?? onInterrupted,
   element ?? web.HTMLAudioElement(),
   timeout,
 );
@@ -32,6 +38,8 @@ class _HtmlSongPlayer implements BrowserSongPlayer {
     this._onInterrupted,
     this._onRetry,
     this._onBuffering,
+    this._mixer,
+    this._onMediaPause,
     this._audio,
     this._timeout,
   ) {
@@ -98,13 +106,16 @@ class _HtmlSongPlayer implements BrowserSongPlayer {
         if (!_playing || !_audio.paused || _audio.ended) return;
         _playing = false;
         _cancelTimer();
-        _onInterrupted();
+        _onMediaPause();
         _setBuffering(true);
       }).toJS,
     );
   }
 
   final List<String> assets;
+  final CueBank? _mixer;
+  final void Function() _onMediaPause;
+  web.MediaElementAudioSourceNode? _source;
   final web.HTMLAudioElement _audio;
   final Duration _timeout;
   final void Function() _onInterrupted, _onRetry;
@@ -330,9 +341,10 @@ class _HtmlSongPlayer implements BrowserSongPlayer {
   @override
   void setVolume(double volume) {
     _audio.muted = volume <= 0;
-    // 部分移动浏览器只允许硬件音量调节，仍应继续调用 play()。
+    // 一个元素只能创建一次媒体源。切歌复用它，避免音乐增益重复相乘。
+    _source ??= routeBrowserSong(_mixer, _audio);
     try {
-      _audio.volume = volume.clamp(0.0, 1.0);
+      _audio.volume = _source == null ? volume.clamp(0.0, 1.0) : 1;
     } catch (_) {}
   }
 }

@@ -158,6 +158,11 @@ class SongMusicController {
     return _enqueue(_resumeOrStart, immediateIfIdle: fromGesture);
   }
 
+  /// 系统暂停仍保留媒体、缓冲和进度。用户主动暂停由 pause 另行处理。
+  void mediaPaused() {
+    _paused = true;
+  }
+
   /// 发生媒体错误后，允许手势或网络恢复时从最近的位置重新加载。
   void interrupted() {
     _acceptPositions = false;

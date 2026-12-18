@@ -58,6 +58,19 @@ void main() {
 
   group('实时触发', _immediateCues);
   group('音乐与音量', _music);
+  testWidgets('两路人声交接只恢复一次，使用玩家刚刚调整的音乐音量', (t) async {
+    audio.mixStoryVoice(true);
+    await t.pump(const Duration(milliseconds: 150));
+    audio.mixStoryVoice(true);
+    audio.mixStoryVoice(false);
+    await t.pump(const Duration(milliseconds: 600));
+    expect(_bank.musicVolume, closeTo(.35 * .23, .0001));
+    await SaveService.instance.setMusicVolume(.52);
+    audio.mixStoryVoice(false);
+    await t.pump(const Duration(milliseconds: 500));
+    expect(_bank.musicVolume, .52);
+    expect(_bank.soundVolume, .65);
+  });
   testWidgets('人声淡入时压低歌曲，接话间隙不突响，读完回到玩家音量', (tester) async {
     audio.mixStoryVoice(true);
     await tester.pump(const Duration(milliseconds: 60));

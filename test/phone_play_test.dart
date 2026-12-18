@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
+import 'package:macaron_girlfriend_run/data/lyric_world.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/game/render/heart_dance.dart';
@@ -32,6 +33,7 @@ void main() {
     });
     await SaveService.instance.init();
   });
+  _photoTests();
   for (final level in [0, 1]) {
     testWidgets(
       '电脑大窗口第${level + 1}关地面贴底，切回手机后镜头仍跟随',
@@ -657,4 +659,20 @@ Future<void> _postcard(WidgetTester t) async {
   expect(taps, 4);
   await t.pumpWidget(const SizedBox.shrink());
   await t.pump(Duration.zero);
+}
+
+void _photoTests() {
+  for (final level in [4, 5, 6, 7]) {
+    testWidgets('素颜第${level + 1}关集齐照片不会触发重复的桥头独白', (t) async {
+      final game = await _play(t, level: level);
+      game.collected = game.photoTarget;
+      _ticks(game, 50);
+      game.onHudChanged!();
+      await t.pump();
+      expect(game.photoDeveloped, isTrue);
+      expect(find.text('灯又亮了，你还站在桥头。'), findsNothing);
+      expect(find.text(LyricWorld.snapshots[1]), findsNothing);
+      await t.pumpWidget(const SizedBox.shrink());
+    });
+  }
 }

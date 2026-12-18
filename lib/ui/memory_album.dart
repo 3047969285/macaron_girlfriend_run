@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart' show CupertinoButton;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -7,6 +9,7 @@ import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
+import 'package:macaron_girlfriend_run/ui/run_card.dart';
 
 /// 合照在每完成一首歌时显影一部分。封面按照片数量显示相册进度。
 class MemoryAlbum extends StatelessWidget {
@@ -119,14 +122,35 @@ class _AlbumViewer extends StatefulWidget {
   State<_AlbumViewer> createState() => _AlbumViewerState();
 }
 
-class _AlbumViewerState extends State<_AlbumViewer> {
+class _AlbumViewerState extends State<_AlbumViewer>
+    with WidgetsBindingObserver {
+  late final _voice = AudioService.instance.createStoryVoice();
   late int world = widget.photos.isEmpty
       ? 0
       : widget.photos.last ~/ LyricWorld.targets.length;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _voice.stop();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _voice.dispose();
+    super.dispose();
+  }
+
   void _flip(int direction) {
     final next = world + direction;
     if (next < 0 || next >= SongProfile.songs.length) return;
+    _voice.stop();
     AudioService.instance.click();
     setState(() => world = next);
   }
@@ -207,6 +231,7 @@ class _AlbumViewerState extends State<_AlbumViewer> {
 
   Widget _photographs(SongWorldTheme theme) {
     final count = LyricWorld.targets.length;
+    final save = SaveService.instance;
     return Row(
       children: [
         for (var i = 0; i < count; i++)
@@ -215,6 +240,18 @@ class _AlbumViewerState extends State<_AlbumViewer> {
               world: world,
               chapter: i,
               found: widget.photos.contains(world * count + i),
+              listen: !save.soundEnabled || save.soundVolume <= 0
+                  ? null
+                  : () {
+                      final line = LyricWorld.snapshots[world * count + i];
+                      final clip = lineRecording(
+                        'road',
+                        save.playerRole.name,
+                        line,
+                      );
+                      unawaited(AudioService.instance.unlockAudio());
+                      unawaited(_voice.play(clip, save.soundVolume));
+                    },
               theme: theme,
             ),
           ),
@@ -228,12 +265,14 @@ class _Snapshot extends StatelessWidget {
     required this.world,
     required this.chapter,
     required this.found,
+    required this.listen,
     required this.theme,
   });
 
   final int world;
   final int chapter;
   final bool found;
+  final VoidCallback? listen;
   final SongWorldTheme theme;
 
   @override
@@ -291,12 +330,42 @@ class _Snapshot extends StatelessWidget {
       );
     }
     // 每一章取同一幅全景的不同叙事焦点。
-    return Image(
+    final image = Image(
       image: ResizeImage(songLandscape(world, compact: kIsWeb), width: 960),
       fit: BoxFit.cover,
       filterQuality: FilterQuality.high,
       alignment: Alignment((chapter - 1) * .98, 0),
       errorBuilder: (_, _, _) => ColoredBox(color: theme.light),
+    );
+    if (listen == null) return image;
+    return Semantics(
+      label: '朗读相片题字',
+      button: true,
+      child: GestureDetector(
+        key: ValueKey(
+          'album.voice.${world * LyricWorld.targets.length + chapter}',
+        ),
+        onTap: listen,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            image,
+            const Positioned(
+              right: 6,
+              bottom: 6,
+              child: CircleAvatar(
+                radius: 14,
+                backgroundColor: Colors.black45,
+                child: Icon(
+                  Icons.volume_up_rounded,
+                  size: 18,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

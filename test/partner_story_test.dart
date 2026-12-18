@@ -101,7 +101,8 @@ void _paths() {
   for (var w = 0; w < 6; w++) {
     int? last;
     for (var l = 0; l < 11; l++) {
-      expect(MemoryChoice.priorFork(l), last);
+      final expected = w == 2 && l == 10 ? 4 : last;
+      expect(MemoryChoice.priorFork(l, world: w), expected);
       if (MemoryChoice.at(w, l) != null) last = l;
       for (final who in Partner.values) {
         expect(PartnerPaths.answer(who, w, l, null), isNull);

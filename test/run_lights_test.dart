@@ -36,7 +36,7 @@ void main() {
   for (final hz in [30, 60, 120]) {
     testWidgets('实跑触发脚步、三次拾取的微光、起舞与收翼，暂停及重绘不改落点 $hz Hz', (t) => _play(t, hz));
   }
-  testWidgets('相片题字在收翼后出现，暂停不计时，读完不会重播', _caption);
+  testWidgets('收翼、暂停、再拾取都保留照片进度，不插播题字', _caption);
   testWidgets('圣诞老人坐在长椅上，跑近才挥手点星，暂停、停留与折返均可重现', _benchVisit);
   testWidgets('同帧连续命中只绘制最新的光点', _latestImpact);
   testWidgets('手机实际起跑时亮起微光，跑跳和拾取都能看到光效', _phoneFull);
@@ -148,7 +148,7 @@ Future<void> _caption(WidgetTester t) async {
   final lights = await _open(t, phone: true);
   final g = lights.game;
   final power = lights.finale.power;
-  expect(lights.photoLine, isNull);
+  expect(g.photoDeveloped, isFalse);
   g.rightPressed = true;
   for (var i = 0; i < 480 && g.collected < 3; i++) {
     g.update(1 / 60);
@@ -161,31 +161,31 @@ Future<void> _caption(WidgetTester t) async {
   expect(g.photoDeveloped, isTrue);
   expect(power.stage, LoveStage.airborne);
   for (var i = 0; i < 520 && power.stage != LoveStage.running; i++) {
-    expect(lights.photoLine, isNull);
+    expect(g.photoDeveloped, isTrue);
     g.update(1 / 60);
   }
   for (var i = 0; i < 30; i++) {
     g.update(1 / 60);
   }
   final note = LyricWorld.snapshots.first;
-  expect(lights.photoLine, note);
+  expect(g.photoDeveloped, isTrue);
   await t.pump();
-  expect(find.text(note), findsOneWidget);
+  expect(find.text(note), findsNothing);
   g.userPaused = true;
   for (var i = 0; i < 300; i++) {
     g.update(1 / 60);
   }
-  expect(lights.photoLine, note);
+  expect(g.photoDeveloped, isTrue);
   g.userPaused = false;
   for (var i = 0; i < 300; i++) {
     g.update(1 / 60);
   }
   await t.pump();
-  expect(lights.photoLine, isNull);
+  expect(g.photoDeveloped, isTrue);
   expect(find.text(note), findsNothing);
   g.collected++;
   g.update(1 / 60);
-  expect(lights.photoLine, isNull);
+  expect(g.photoDeveloped, isTrue);
   await _close(t);
 }
 

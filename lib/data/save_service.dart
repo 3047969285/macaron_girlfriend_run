@@ -383,8 +383,12 @@ class SaveService {
     }
   }
 
-  // 首张相片、各章收尾和重逢篇有新镜头。其他关卡仍沿用原来的已读状态。
+  // 只在整场戏或选择变化时更新已读版本。旧记录和已选路线留在原键中。
   int _storyEdition(int global) {
+    const chapter = GameConstants.levelsPerWorld;
+    if (global ~/ chapter == 2 || global == 6 || global == 3 * chapter + 8) {
+      return 4;
+    }
     final last = (global + 1) % GameConstants.levelsPerWorld == 0;
     final reunion = global >= SongProfile.storyLevels - GameConstants.levelsPerWorld;
     return global == 0 || last || reunion ? 3 : 2;

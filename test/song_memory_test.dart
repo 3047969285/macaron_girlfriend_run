@@ -30,6 +30,24 @@ void main() {
   group('相册', _album);
   group('触控', _albumControls);
   testWidgets('横屏小窗可翻相册，关掉重进仍能看到照片', _browseAlbum);
+  testWidgets('只允许主动点播已找到的照片，静音和未解锁的照片没有播放按钮', (t) async {
+    await save.init(slot: SaveSlot.album);
+    await save.keepSnapshot(0);
+    await save.setSoundEnabled(true);
+    await t.pumpWidget(const MaterialApp(home: HomePage()));
+    await t.tap(find.bySemanticsLabel('查看合照，已找回 0 首歌'));
+    await t.pumpAndSettle();
+    final first = find.byKey(const ValueKey('album.voice.0'));
+    expect(first, findsOneWidget);
+    expect(find.byKey(const ValueKey('album.voice.1')), findsNothing);
+    await t.tap(first);
+    await t.pump();
+    await t.tap(find.byIcon(Icons.chevron_right));
+    await t.pumpAndSettle();
+    expect(first, findsNothing);
+    await t.tap(find.text('收好合照'));
+    await t.pumpAndSettle();
+  });
 }
 
 Future<void> _browseAlbum(WidgetTester t) async {
@@ -45,6 +63,7 @@ Future<void> _browseAlbum(WidgetTester t) async {
     await t.tap(find.bySemanticsLabel('查看合照，已找回 0 首歌'));
     await t.pumpAndSettle();
     expect(find.text(LyricWorld.snapshots.first), findsOneWidget);
+    expect(find.byKey(const ValueKey('album.voice.0')), findsNothing);
     expect(find.text(LyricWorld.snapshots[1]), findsNothing);
     await t.tap(find.byIcon(Icons.chevron_right));
     await t.pumpAndSettle();

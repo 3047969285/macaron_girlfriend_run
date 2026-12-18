@@ -82,6 +82,7 @@ void main() {
   });
 
   test('初始静音可手动开启，原曲接管本地配乐，暂停时开启不会偷播', _musicToggle);
+  test('人声期间音乐渐弱，浏览器意外暂停后接着播，主动暂停不抢播', _voiceMix);
   const phone = Size(844, 390);
   const desktop = Size(1624, 998);
   _playbackTest('首页直接开跑，关内读信不打断音乐，切回前台续播原曲', (t) => _runStory(t, phone));
@@ -277,6 +278,46 @@ Future<void> _touch(WidgetTester t, MacaronGame game) async {
   await t.tap(find.text('继续'));
   await _frame(t);
   expect(game.userPaused, isFalse);
+}
+
+class _DialogueBank extends _MusicBank implements StoryCueBank {
+  late VoidCallback finish;
+
+  @override
+  Future<StartRecording> prepareRecording(String asset) async {
+    return (onEnded) {
+      finish = onEnded;
+      return () {};
+    };
+  }
+}
+
+Future<void> _voiceMix() async {
+  final bank = _DialogueBank();
+  final audio = AudioService.forTesting(bank);
+  final voice = audio.createStoryVoice();
+  addTearDown(() => audio.stopBgm());
+  addTearDown(voice.dispose);
+  await SaveService.instance.setMusicVolume(.6);
+  await SaveService.instance.setSoundEnabled(true);
+  await audio.startBgm();
+  final song = _lastElement;
+  expect(_playing, isTrue);
+  await voice.play('dialogue.mp3', .8);
+  await Future<void>.delayed(const Duration(milliseconds: 200));
+  expect(song.volume, closeTo(.6 * .23, .001));
+  _playing = false;
+  song.dispatchEvent(web.Event('pause'));
+  bank.finish();
+  await Future<void>.delayed(const Duration(milliseconds: 620));
+  expect(_playing, isTrue, reason: '配音结束后无需再点一次屏幕');
+  expect(_lastElement, same(song));
+  expect(song.volume, closeTo(.6, .001));
+  await voice.play('next.mp3', .8);
+  await audio.pauseBgm();
+  bank.finish();
+  await Future<void>.delayed(const Duration(milliseconds: 620));
+  expect(_playing, isFalse);
 }
 
 class _MusicBank implements InterludeCueBank {

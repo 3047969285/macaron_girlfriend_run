@@ -172,7 +172,6 @@ class _PlayPageState extends State<PlayPage>
     game.world.add(_route);
     game.world.add(_motion);
     game.world.add(_dance);
-    if (_deck?.replaying == true) _rememberWalk();
   }
 
   void _rememberWalk() {
@@ -182,7 +181,7 @@ class _PlayPageState extends State<PlayPage>
 
   String? get _streetLine {
     if (!game.levelReady || _letter == null) return null;
-    return _road.caption ?? _lights.photoLine ?? game.letterBird.line;
+    return _road.caption ?? game.letterBird.line;
   }
 
   void _updateSpeech() {
@@ -195,9 +194,7 @@ class _PlayPageState extends State<PlayPage>
     final danger = _lights.finale.active || p.dead || p.reachedGoal ||
         game.timeLeft < 30 || game.bossCue != null || game.bossShortcut != null;
     final occupied = danger || _routeCue != null || game.weaponVisible || game.poweredUpVisible;
-    // 照片和纸鸟都用同一行字幕。让未出场的题字保留完整的展示时间。
-    _lights.holdPhoto = occupied || _road.talking;
-    game.letterBird.obscured = _lights.holdPhoto || _lights.photoLine != null;
+    game.letterBird.obscured = occupied || _road.talking;
     if (danger) {
       _road.interrupt(now);
       return;
@@ -211,7 +208,6 @@ class _PlayPageState extends State<PlayPage>
     _road.update(
       now,
       _voiceLevel,
-      photo: _lights.photoLine,
       reply: game.letterBird.line,
       ready: ready && (progress > .55 ||
           SongProfile.levelEnergyAt(widget.worldIndex, widget.levelIndex, progress) < .8),
@@ -221,7 +217,10 @@ class _PlayPageState extends State<PlayPage>
   RunStory? _makeStory() {
     if (_letter == null) return null;
     final save = SaveService.instance;
-    final fork = MemoryChoice.priorFork(widget.levelIndex);
+    final fork = MemoryChoice.priorFork(
+      widget.levelIndex,
+      world: widget.worldIndex,
+    );
     return RunStory(
       widget.worldIndex,
       widget.levelIndex,
@@ -300,7 +299,7 @@ class _PlayPageState extends State<PlayPage>
     game.setPaused(false);
     _road.interrupt(_frameMs);
     _love.answer();
-    _rememberWalk();
+    if (_deck?.replaying != true) _rememberWalk();
     _focus.requestFocus();
     _refreshHud();
   }
@@ -907,7 +906,7 @@ class _PlayPageState extends State<PlayPage>
     final newPhoto =
         game.photoDeveloped && await SaveService.instance.keepSnapshot(photo);
     final snapshot = newPhoto
-        ? '新照片 · ${LyricWorld.snapshots[photo]}\n'
+        ? '新照片已收进相册\n'
         : SaveService.instance.hasSnapshot(photo)
         ? ''
         : '单关收集 ${game.photoTarget} 个，能找回这一章的照片。\n';
@@ -1012,7 +1011,9 @@ class _PlayPageState extends State<PlayPage>
         : game.phrase.reply == null
         ? '纸鸟带走了你的三个音。'
         : '路灯唱出了你在《素颜》留下的三个音。';
-    if (_letter case final letter?) _road.read(letter.ending, _voiceLevel);
+    if (_letter case final letter? when _deck?.replaying != true) {
+      _road.read(letter.ending, _voiceLevel);
+    }
     await showDialog<void>(
       context: context,
       useSafeArea: false,
@@ -1331,7 +1332,7 @@ class _PlayPageState extends State<PlayPage>
           routeCue: _routeCue,
           lyrics: game.userPaused || _showTutorial ? null : _lyric,
           lyricFont: _hasLyricFont,
-          photoLine: _streetLine,
+          streetLine: _streetLine,
           title: game.role == PlayerRole.lumei
               ? '${game.role.runnerName} · $levelTitle'
               : levelTitle,
@@ -1641,7 +1642,7 @@ class _GameHudHeader extends StatelessWidget {
     required this.title,
     required this.lyrics,
     required this.lyricFont,
-    required this.photoLine,
+    required this.streetLine,
     this.onMusic,
     this.onPause,
   });
@@ -1655,7 +1656,7 @@ class _GameHudHeader extends StatelessWidget {
   final VoidCallback? onMusic;
   final VoidCallback? onPause;
   final String? routeCue;
-  final String? photoLine;
+  final String? streetLine;
 
   static const ink = Color(0xfffff6ef);
 
@@ -1740,7 +1741,7 @@ class _GameHudHeader extends StatelessWidget {
 
   Widget _caption() {
     if (lyrics == null) return const SizedBox.shrink();
-    if (photoLine case final note?) {
+    if (streetLine case final note?) {
       return GameLyricCaption(line: note, memory: true);
     }
     return ValueListenableBuilder<String?>(

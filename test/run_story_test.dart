@@ -1,11 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
+import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/game/player/girlfriend_player.dart';
 import 'package:macaron_girlfriend_run/game/render/love_motion.dart';
 import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/ui/memory_choice.dart';
 import 'package:macaron_girlfriend_run/ui/memory_moment.dart';
+import 'package:macaron_girlfriend_run/ui/partner.dart';
 import 'package:macaron_girlfriend_run/ui/story_chapter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:macaron_girlfriend_run/ui/road_dialogue.dart';
@@ -17,7 +19,10 @@ import 'package:macaron_girlfriend_run/ui/story_echo.dart';
 void main() {
   test('六首歌共有九十幕，三条支线逐章靠近，六封回信只在关底出现', _arcs);
   test('每关调查旧物，照片背面的纪念日题字只在第一关出现一次', _dialogue);
+  test('车站和约会的新剧情只首读一次，其他旧进度不重新开场', _stationEdition);
   test('十八次选择的两种回答，都会在下一关留下痕迹', _paths);
+  test('说出落选和先缓一会儿，两条路在通话的后半程仍有不同结果', _stationBranch);
+  test('车站两次选择相互独立，没说落选时重逢不提跳舞', _reunion);
   test('旧版已读不会跳过新版，已选分支、星级和钱包不变', _revisedEdition);
   test('最后一章回应第一次选择，兼容未做选择的旧存档', _finale);
   test('同角色同路线重玩少打断，改选、切换角色与旧进度仍能看到新故事', _replay);
@@ -93,8 +98,10 @@ void _dialogue() {
       final dedication = w == 0 && l == 0;
       expect(first.where((c) => c.text == echo), hasLength(dedication ? 1 : 0));
       if (w == 5 && l == 10) {
-        expect(first.map((c) => c.image).whereType<MemoryPrint>(),
-          [MemoryPrint.openTicket, MemoryPrint.openTicket]);
+        expect(first.map((c) => c.image).whereType<MemoryPrint>(), [
+          MemoryPrint.openTicket,
+          MemoryPrint.openTicket,
+        ]);
         expect(first, hasLength(8));
       } else {
         expect(first.length, lessThanOrEqualTo(normal.shouldUnveil ? 6 : 4));
@@ -162,6 +169,7 @@ Future<void> _replay() async {
   final saved = save.lastReadPath(1, role);
   expect(saved, original.path);
   final same = RunStory(0, 1, previous: true, lastRead: saved);
+  expect(same.canConverse, isFalse);
   expect(same.nextMark, isNull);
   expect(same.take(won: true), isNull);
   final changed = RunStory(0, 1, previous: false, lastRead: saved);
@@ -278,11 +286,84 @@ Future<void> _revisedEdition() async {
   expect(deck.nextMark, .22);
   await save.rememberReadPath(0, role, deck.path);
   await save.init(slot: SaveSlot.album);
-  final replay = RunStory(0, 0, role: role, lastRead: save.lastReadPath(0, role));
+  final replay = RunStory(
+    0,
+    0,
+    role: role,
+    lastRead: save.lastReadPath(0, role),
+  );
   expect(replay.nextMark, .68);
   expect((await SharedPreferences.getInstance()).getString(legacy), '0');
   expect((await SharedPreferences.getInstance()).getString(previous), oldBook);
   expect(save.starsOf(0), 3);
   expect(save.walletCoins, 43);
   expect(save.storyChoice(0, role: role), isTrue);
+}
+
+Future<void> _stationEdition() async {
+  final old = ''.padRight(SongProfile.storyLevels, '0');
+  const role = PlayerRole.lumei;
+  SharedPreferences.setMockInitialValues({
+    'album.v1.story.read.v2.lumei': old,
+    'album.v1.story.read.v3.lumei': old,
+  });
+  final save = SaveService.instance;
+  await save.init(slot: SaveSlot.album);
+  for (final global in [6, 22, 25, 30, 32, 41]) {
+    expect(save.lastReadPath(global, role), isNull, reason: '新场面 $global');
+  }
+  for (final global in [0, 1, 10, 21, 33, 43, 54, 55, 61, 65]) {
+    expect(save.lastReadPath(global, role), 0, reason: '原场面 $global');
+  }
+  await save.rememberReadPath(25, role, 1);
+  await save.init(slot: SaveSlot.album);
+  expect(save.lastReadPath(25, role), 1);
+  expect(save.lastReadPath(25, PlayerRole.boyfriend), isNull);
+}
+
+void _reunion() {
+  for (final quiet in [true, false]) {
+    for (final lean in [true, false]) {
+      final choices = {4: quiet, 8: lean};
+      String response(int level) {
+        final fork = MemoryChoice.priorFork(level, world: 2);
+        final story = RunStory(
+          2,
+          level,
+          previous: choices[fork],
+          role: PlayerRole.girlfriend,
+          recognized: true,
+        );
+        return story.take(won: false)!.cards.last.text;
+      }
+
+      expect(response(9).contains('靠着我'), lean);
+      expect(response(10).contains('那支舞'), !quiet);
+      expect(response(10).contains('保温杯'), quiet);
+    }
+  }
+}
+
+void _stationBranch() {
+  List<String> call(bool quiet) => [
+    MemoryChoice.at(2, 4, who: Partner.man)!.pick(quiet).answer,
+    for (var i = 5; i <= 8; i++)
+      ...RunStory(
+        2,
+        i,
+        previous: quiet,
+        recognized: true,
+        role: PlayerRole.girlfriend,
+      ).take(won: false)!.cards.map((c) => c.text),
+  ];
+  expect(
+    call(false).join(),
+    allOf(contains('彩排'), contains('教室'), contains('观众')),
+  );
+  expect(
+    call(true).join(),
+    allOf(contains('售货机'), contains('口袋'), isNot(contains('彩排'))),
+  );
+  final scene = RunStory(0, 6, role: PlayerRole.girlfriend, recognized: true);
+  expect(scene.take(won: false)!.cards.first.inspect, '点开餐厅地址');
 }

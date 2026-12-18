@@ -9,12 +9,15 @@ class StoryVoice extends ValueNotifier<bool> {
   StoryVoice(
     this._mix, {
     this.browser,
+    Set<String>? heard,
     AudioPlayer Function() open = AudioPlayer.new,
   }) : _open = open,
+       _heard = heard ?? <String>{},
        super(false);
 
   final AudioPlayer Function() _open;
   final ValueChanged<bool> _mix;
+  final Set<String> _heard;
   final StoryCueBank? browser;
   Object? _request;
   VoidCallback? _stopRecording;
@@ -29,8 +32,11 @@ class StoryVoice extends ValueNotifier<bool> {
   Future<void> play(
     String asset,
     double volume, {
+    String? automaticText,
     Duration loadTimeout = defaultWait,
   }) async {
+    // 同一句换人念也算听过。手动重听不传文本，静音或加载失败不占用机会。
+    if (automaticText != null && _heard.contains(automaticText)) return;
     stop();
     if (volume <= 0) return;
     final request = _request = Object();
@@ -44,7 +50,12 @@ class StoryVoice extends ValueNotifier<bool> {
       if (browser case final bank?) {
         final start = await bank.prepareRecording(asset);
         if (_request != request) return;
-        _stopRecording = start(finish);
+        final stopRecording = start(finish);
+        if (_request != request) {
+          stopRecording();
+          return;
+        }
+        _stopRecording = stopRecording;
       } else {
         final player = _current = _open();
         _end = player.onPlayerComplete.listen(
@@ -62,6 +73,7 @@ class StoryVoice extends ValueNotifier<bool> {
       _guard?.cancel();
       _guard = Timer(const Duration(seconds: 25), finish);
       _speaking = true;
+      if (automaticText != null) _heard.add(automaticText);
       _mix(true);
     } catch (_) {
       finish();
@@ -76,7 +88,10 @@ class StoryVoice extends ValueNotifier<bool> {
     _guard?.cancel();
     unawaited(_end?.cancel());
     _end = null;
-    _stopRecording?.call();
+    // 媒体中断时浏览器可能已释放音源。清理异常不能把音乐留在低音量。
+    try {
+      _stopRecording?.call();
+    } catch (_) {}
     _stopRecording = null;
     if (_speaking) _mix(false);
     _speaking = false;

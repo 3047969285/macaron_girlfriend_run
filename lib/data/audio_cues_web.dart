@@ -12,6 +12,22 @@ import 'package:web/web.dart' as web;
 
 CueBank createCueBank() => _WebCues();
 
+/// 手机浏览器可能忽略媒体元素的 volume。原曲和伴奏走同一个音乐增益，
+/// 旁白仍走独立的人声通道。上下文尚未唤醒时保留媒体元素直出。
+web.MediaElementAudioSourceNode? routeBrowserSong(
+  CueBank? bank,
+  web.HTMLAudioElement element,
+) {
+  if (bank is! _WebCues || bank._context == null) return null;
+  final context = bank._liveContext;
+  if (context == null || context.state != 'running') return null;
+  try {
+    return context.createMediaElementSource(element)..connect(bank._music);
+  } catch (_) {
+    return null;
+  }
+}
+
 /// 浏览器测试将同一播放图渲染成 PCM，不绕过真实页面的用户手势限制。
 @visibleForTesting
 CueBank createOfflineCueBank(
