@@ -3,16 +3,16 @@
 <head>
   <base href="/macaron_girlfriend_run/">
   <meta charset="UTF-8">
-  <link rel="preload" as="script" href="flutter_bootstrap.js?v=741abb2ba969ee5e20f8f8305b0653363c5991548f079be31a523840b4494d98">
+  <link rel="preload" as="script" href="flutter_bootstrap.js?v=f653e0ab9311cf1dba09f6435cee8b537a15800a4537ba70b07fd56bc738248e">
   <script>
     // 在入口下载的同时注册离线服务，尽早接住首访的引擎、字体和歌曲。
     if (window.isSecureContext && 'serviceWorker' in navigator) {
       window.macaronWorker = navigator.serviceWorker
-        .register('offline_sw.js?v=90b2fae349f69aaebf9378ab2dd5ebd29adf5634afdfe272a6f6611878b292b3', { scope: './', updateViaCache: 'none' })
+        .register('offline_sw.js?v=82d5e33dd76a6891378117ac778648ec1d7e22094761d5f1fb8b4937b2bbe82e', { scope: './', updateViaCache: 'none' })
         .catch(function () { return null; });
     }
   </script>
-  <template id="entry-preload"><link rel="preload" as="script" href="main.dart.js?v=bca6b3213ccbd92f8862b6744650344067b0df2b844960edb9747e109f14416e"></template>
+  <template id="entry-preload"><link rel="preload" as="script" href="main.dart.js?v=ef581527727e1885b94246bd15ba07b22ec1e652e88a54b0748d1d9500134011"></template>
   <script>
     // 与本地 Flutter 引擎的选择条件一致，只预取当前浏览器用到的一套。
     (function () {
@@ -211,7 +211,7 @@
         clearTimeout(slow);
       }, { once: true });
       var bootstrap = document.createElement('script');
-      bootstrap.src = 'flutter_bootstrap.js?v=741abb2ba969ee5e20f8f8305b0653363c5991548f079be31a523840b4494d98';
+      bootstrap.src = 'flutter_bootstrap.js?v=f653e0ab9311cf1dba09f6435cee8b537a15800a4537ba70b07fd56bc738248e';
       bootstrap.async = true;
       bootstrap.onerror = failed;
       document.body.appendChild(bootstrap);
