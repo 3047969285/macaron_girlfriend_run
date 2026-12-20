@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fcf6ee">
+<title>心跳频率1-1 · iPhone 下载</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at 90% 0%,#f6dfd9,transparent 54%),linear-gradient(155deg,#fdf8f0 45%,#f2ede6);font:16px/1.6 -apple-system,"PingFang SC",sans-serif;color:#382e35}
+main{width:min(100%,474px);padding:clamp(22px,5vh,55px) 26px;text-align:center}
+svg{display:block;margin:0 auto;width:min(82%,310px);height:auto;color:#9c5860}
+small{display:block;letter-spacing:.25em;font-weight:600;color:#8a5456}
+h1{margin:8px 0 0;font:650 clamp(34px,9vw,44px)/1.3 "Songti SC","Noto Serif CJK SC",serif;letter-spacing:.03em}
+p{margin:10px 0 0}p.build{color:#705b5c;font-variant-numeric:tabular-nums;font-size:15px}
+section{margin:28px 0 20px;text-align:left;border-top:1px solid #824e452b;padding-top:20px}
+strong{font-size:17px}section p{font-size:15px;color:#67555a;margin-top:7px}
+.action{display:block;width:100%;color:white;background:#793e4b;border:0;border-radius:13px;font-family:inherit;font-size:17px;font-weight:600;padding:15px 10px;cursor:pointer;line-height:1.5;text-decoration:none}
+.action:hover{background:#643441}.action:disabled{background:#90636a;cursor:progress}
+progress{width:100%;height:6px;display:block;accent-color:#793e4b;margin:18px auto 0;border:0;border-radius:6px;overflow:hidden}
+progress::-webkit-progress-bar{background:#e7d6d2}progress::-webkit-progress-value{background:#793e4b}
+[hidden]{display:none!important}
+#note{font-size:14px;color:#67555a;min-height:2em}
+.back{display:inline-block;padding:11px 14px;color:#793e4b;text-underline-offset:5px;font-size:15px}
+details{font-size:13px;color:#705b5c;margin:18px 0 4px}summary{cursor:pointer}code{display:block;overflow-wrap:anywhere;margin:9px auto;max-width:320px}
+@media (max-height:540px){main{padding-block:17px}svg{height:62px}section{margin:14px 0;padding-top:12px}}
+</style>
+</head>
+<body>
+<main>
+<svg aria-hidden="true" viewBox="0 0 332 104" fill="none">
+ <defs>
+  <linearGradient id="trail"><stop stop-color="#bd676d" stop-opacity="0"/><stop offset="1" stop-color="#dc955d"/></linearGradient>
+  <g id="crane" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round">
+   <path d="M-8 0 -17 -29 5 -4 22 -11 7 7 -11 7 -39 18Z" fill="#f3bc81"/>
+   <path d="M-12 6 -34 -8 7 7 -9 10 -39 18Z" fill="#fffaf1"/>
+   <path d="M-12 2 -26 -36 6 6Z" fill="#ffe6ba"/>
+   <path d="M-26 -36 -10 2 4 6Z" fill="#fffaf1"/>
+   <path d="M-12 6 20 -14 29 -9 20 -10 7 7Z" fill="#fffaf1"/>
+   <path d="M20 -14 29 -9 20 -10Z" fill="currentColor"/>
+  </g>
+ </defs>
+ <g stroke="url(#trail)"><path d="M4 20Q36 63 102 40T226 60" stroke-width="1.4"/><path d="M56 84Q101 52 175 74T285 53"/></g>
+ <g fill="#c87979"><path d="M67 41q16 -1 14 9Q75 53 67 41M230 84q12 -11 16 -6Q245 85 230 84"/></g>
+ <g fill="#cb8d44"><path d="M191 26q1 8 6 8 -5 0 -6 8 -1 -8 -6 -8 5 0 6 -8M107 64q1 6 5 6 -4 0 -5 6 -1 -6 -5 -6 4 0 5 -6"/></g>
+ <use href="#crane" transform="translate(133 36) rotate(-7) scale(.8)"/>
+ <use href="#crane" transform="translate(266 63) rotate(-12)" color="#a35c47"/>
+</svg>
+<small>SWEET TREK</small>
+<h1>心跳频率1-1</h1>
+<p class="build">iPhone · 1.5.3 (11) · 172.9 MB</p>
+<section>
+ <strong>起跳飞花，双鹤相逢</strong>
+ <p>跳起时，风带着花瓣往上走。跑到第一面存档旗，停一停，看看两只纸鹤在哪里碰头。</p>
+ <p>适用 iOS 15 及以上。此包未签名，下载后需用电脑签名安装。更新时请勿卸载原应用。</p>
+</section>
+<button type="button" class="action" id="start">下载 IPA</button>
+<a class="action" id="save" download="Sweet-Trek-1.5.3-11-unsigned.ipa" hidden>保存 IPA 到文件</a>
+<progress id="meter" aria-label="下载进度" hidden></progress>
+<p id="note" role="status">建议连接 Wi-Fi，下载期间请保持页面打开。</p>
+<noscript>请开启 JavaScript 后下载。</noscript>
+<a class="back" href="../">直接玩网页版</a>
+<details><summary>文件校验值 SHA-256</summary><code>126bf6b886a1e64d9e09c5ac0a7bb9de54953643ed0a5a2feb802bb506404291</code></details>
+</main>
+<script>
+'use strict';
+const total = 172859850;
+const chunks = [
+  "6964a0d39dc8e7ca1cae9aad1a82e0307c32f7e734e33bd5d160ec239270eb05",
+  "2fd639adeaf892c2d4df95a5f247d44651444a5d691a76802b20745b9ee9a7b0",
+  "5b4dc4fa01dc891495f936d52e42cf3c09e54c34e6110e4d2d010814e653a985",
+  "8ddcfdc826dcd2dfc5e3af50715251504379b0d90d5116b937bc699cd023d0da",
+  "1dd75b095ffeb97131695c7e2e9066c8beb143c9c0ed2c228b2fe4bf11dfc4fc",
+  "3dcdaa570338e914730875a55121aa4225e1cda43110f70addbc596f1e8ffa7e",
+  "32e13fc44032a7bf6fa28cb3fd11607a756f86b5057516a463b506644e2be80a",
+  "a9154cb18b7e7467e0ad36dab772bffee64c4242b40eb39e96c42a82d24d478d",
+  "921c0a28a5143b8c1121f0edec29a5ab26e044a104e8f89bc26876e47ab5359f",
+  "0d5a307273fcdf7638828d7b23ac33b1f4c128115c8509cd0d61aa13ef8717a8",
+  "b0c5e8f6d3d295ed1b47edcbdaafd45b99ee96415d390f19341e438264754776",
+  "49c16e66d32e54c2c70bbf900eff129a051e521aed1df2a31437f2b7ca58ffb8",
+  "2103b8fdc9fbe0745cf2ab6d906235465a038575b2873ab90729cac644af750e",
+  "054f2b5fe376e6767466d2ab5f747d679dd8b4765867dc3c721314ab6dad51aa",
+  "ce7b9aa9a63905eabe5e5fd12e26452220897deb08440850fed6f4663b39acf2",
+  "8a40aab1dde98ab0e9526b8937e710570de10dc76b361688214c47bc09aa2959",
+  "ac9dd9542fa7783bfac2b939b924db9f70e27da6eede82c3c0b04498eabad6ec",
+  "d1b02ac15207c85394c93a590ae86434ff3c746460304d28aa79811d162d4084",
+  "05dd87f84d739a6e14d50d3fcc3ebc6095160e63109418c150d4b963906bcb90",
+  "630a6cd80aa897b738132b736ac117779b2331a572a0f6ca50fd350d5557441e",
+  "daa24b071b3d2c3b1981b9279ec97667573105774505ed117429383bd109465b"
+];
+const chunkSize = 8388608;
+const start = document.querySelector('#start');
+const save = document.querySelector('#save');
+const note = document.querySelector('#note');
+const meter = document.querySelector('#meter');
+const pieces = new Array(chunks.length);
+let received = 0;
+
+async function loadChunk(i) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 90000);
+    try {
+      const res = await fetch('./1.5.3-11-126bf6b8/' + chunks[i] + '.bin', {
+        signal: abort.signal,
+        cache: attempt ? 'reload' : 'default',
+        credentials: 'omit',
+        mode: 'same-origin',
+      });
+      if (!res.ok) throw new Error('http');
+      const data = await res.arrayBuffer();
+      const length = Math.min(chunkSize, total - i * chunkSize);
+      if (data.byteLength !== length) throw new Error('length');
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
+      const hex = Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
+      if (hex !== chunks[i]) throw new Error('digest');
+      pieces[i] = new Blob([data]);
+      received += length;
+      meter.value = received;
+      start.textContent = '下载中 · ' + Math.floor(received * 100 / total) + '%';
+      return;
+    } catch (error) {
+      if (attempt === 2) throw error;
+      await new Promise(resolve => setTimeout(resolve, 750 * (attempt + 1)));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
+async function download() {
+  if (start.disabled || start.hidden) return;
+  if (!window.crypto?.subtle) {
+    note.textContent = '请用 Safari 通过 HTTPS 打开本页。';
+    return;
+  }
+  start.disabled = true;
+  meter.hidden = false;
+  meter.max = total;
+  meter.value = received;
+  note.textContent = '正在逐段校验。中途断线可在本页继续。';
+  start.textContent = '正在连接…';
+  let index = 0;
+  let failed = false;
+  async function worker() {
+    while (!failed && index < pieces.length) {
+      const i = index++;
+      if (pieces[i]) continue;
+      try {
+        await loadChunk(i);
+      } catch {
+        failed = true;
+      }
+    }
+  }
+  await Promise.all([worker(), worker(), worker()]);
+  if (!failed && received === total) {
+    try {
+      const ipa = new Blob(pieces, {type:'application/octet-stream'});
+      if (ipa.size !== total) throw new Error('size');
+      save.href = URL.createObjectURL(ipa);
+      save.hidden = false;
+      start.hidden = true;
+      meter.hidden = true;
+      pieces.length = 0;
+      note.textContent = '校验完成。请点上方按钮保存完整的 IPA 文件。';
+      return;
+    } catch {
+      note.textContent = '暂时无法合成文件，请释放一些空间再试。';
+    }
+  } else {
+    note.textContent = '连接中断或校验失败。已下载的部分会保留到离开本页。';
+  }
+  start.textContent = '继续下载';
+  start.disabled = false;
+}
+
+start.addEventListener('click', download);
+</script>
+</body>
+</html>
