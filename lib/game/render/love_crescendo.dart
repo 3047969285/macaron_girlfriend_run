@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/game/render/love_power.dart';
 import 'package:macaron_girlfriend_run/game/render/love_silk.dart';
+import 'package:macaron_girlfriend_run/game/render/winter_lights.dart';
 
 typedef _Stitch = ({Offset p, Offset normal});
 
@@ -66,6 +67,7 @@ class LoveCrescendo {
       }
       if (i == 38) {
         silk.glint(c, Offset(x, y), 5 + 5 * t, .85);
+        WinterLights.snowflake(c, Offset(x, y), 12, spin, .91);
       }
       final drift = (phase * .91 + i * .37) % 1;
       final at = Offset(x + 14 * math.cos(i * 7), y - 32 * drift);
@@ -137,6 +139,7 @@ class LoveCrescendo {
     final after = seconds - LovePower.bloomTime;
     final open = _ease((after + .4) * 2.5);
     final drift = _ease((after - .2) * 2.1);
+    if (open > 0) _crystal(c, after);
     silk.bloom(c, _left.last.p, 23, open, drift);
     if (open > 0) {
       silk.bloom(c, _left[54].p, 15, open, drift);
@@ -145,6 +148,27 @@ class LoveCrescendo {
       silk.glint(c, _left.last.p, 31 * shine, .78 * shine);
     }
     c.restore();
+  }
+
+  // 纸心缝合时结晶。花开的一拍，六束星光沿着冰晶的分枝分离。
+  void _crystal(Canvas c, double after) {
+    final form = _ease((after + .4) * 2.5);
+    final scatter = _ease(after / .81);
+    final alpha = form * (1 - scatter);
+    if (alpha < .01) return;
+    final knot = _left.last.p;
+    final r = 50 * form + 42 * scatter;
+    final angle = .52 + .48 * after;
+    WinterLights.glow(c, knot, 1.6 * r, .56 * alpha);
+    WinterLights.snowflake(c, knot, r, angle, alpha);
+    for (var i = 0; i < 6; i++) {
+      final a = angle + math.pi * i / 3;
+      final point = knot + Offset.fromDirection(a, r + 26 * scatter);
+      WinterLights.glint(c, point, 9 * form, alpha);
+      WinterLights.snowflake(c, point, 13 * scatter, a + scatter * 3, alpha);
+      final glimmer = knot + Offset.fromDirection(a + math.pi / 6, .77 * r);
+      silk.glint(c, glimmer, 5 * form, .89 * alpha);
+    }
   }
 
   /// 前两拍引出丝线，第三拍在花心会合。最后一个字响起后从尾梢开始松散。
@@ -243,7 +267,9 @@ class LoveCrescendo {
             -90 * release * math.sin(seed),
           );
       final a = (.36 + .64 * pulse) * fade;
-      if (i % 13 == 0) {
+      if (i % 11 == 1) {
+        WinterLights.snowflake(c, point, 5 + 5 * pulse, t + seed, a);
+      } else if (i % 13 == 0) {
         silk.glint(c, point, 3 + 6 * pulse, a);
       } else if (i % 8 == 0) {
         silk.halo(c, point, 11 + 19 * pulse, a * .72);

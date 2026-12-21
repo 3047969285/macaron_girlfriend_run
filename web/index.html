@@ -44,7 +44,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="心跳频率1-1">
-  <meta name="theme-color" content="#815568">
+  <meta name="theme-color" content="#102b32">
   <script>
     // 手机普遍是 3x 屏：按 3 倍像素渲染 CanvasKit 会明显掉帧。
     // 低内存设备封顶 1.5x，其余封顶 2x，画面按 CSS 尺寸放大，FPS 更稳。
@@ -74,7 +74,7 @@
       height: 100%;
       width: 100%;
       overflow: hidden;
-      background: #FFF9F5;
+      background: #102b32;
       touch-action: none;
       -webkit-user-select: none;
       user-select: none;
@@ -103,8 +103,8 @@
       align-items: center;
       justify-content: center;
       gap: 10px;
-      background: #FFF9F5;
-      color: #2E2433;
+      background: #102b32;
+      color: #fffaf1;
       font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
       z-index: 9999;
       text-align: center;
@@ -112,6 +112,7 @@
     }
     #boot .candy { width: 64px; height: 64px; }
     #boot .title { font-size: 25px; letter-spacing: 3px; font-weight: 800; }
+    #boot [lang="en"] { color: #ffcd78; letter-spacing: 2px; }
     #boot .hint { font-size: 13px; opacity: 0.7; line-height: 1.5; }
     #boot .retry {
       display: none;
@@ -147,6 +148,11 @@
   <div id="boot">
     <svg class="candy" viewBox="0 0 64 64" aria-hidden="true" fill="#815568">
       <path d="M38 39V5Q60 7 60 22Q54 15 43 15V39Z"/>
+      <g stroke="#ffcd78" stroke-width="1.7" stroke-linecap="round" fill="none">
+        <path id="snow-arm" d="M13 4v17m-3-14 3 3 3-3m-6 11 3-3 3 3"/>
+        <use href="#snow-arm" transform="rotate(60 13 12.5)"/>
+        <use href="#snow-arm" transform="rotate(-60 13 12.5)"/>
+      </g>
       <g transform="translate(24 42) rotate(-18)">
         <rect x="-22" y="-16" width="44" height="34" rx="17"/>
         <rect x="-20" y="-14" width="40" height="29" rx="14.5" fill="#ea7896"/>

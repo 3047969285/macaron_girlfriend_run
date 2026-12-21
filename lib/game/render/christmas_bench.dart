@@ -6,6 +6,7 @@ import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/game/macaron_game.dart';
 import 'package:macaron_girlfriend_run/game/render/light_ink.dart';
 import 'package:macaron_girlfriend_run/game/render/santa_art.dart';
+import 'package:macaron_girlfriend_run/game/render/winter_lights.dart';
 
 /// 与长椅共用街道坐标，坐在跑者身后。树顶的星只在打招呼时亮一次。
 class ChristmasBench extends Component {
@@ -20,7 +21,7 @@ class ChristmasBench extends Component {
   final _santa = SantaArt();
   late final _light = LightInk(game.role);
   late final _floor = (game.level.height - 2) * GameConstants.tileSize;
-  late final _bounds = Rect.fromLTWH(centerX - 160, _floor - 165, 250, 170);
+  late final _bounds = Rect.fromLTWH(centerX - 160, _floor - 233, 286, 238);
   double _clock = 0;
   double? _arrival;
 
@@ -44,6 +45,7 @@ class ChristmasBench extends Component {
     final age = _clock - (_arrival ?? _clock);
     canvas.save();
     canvas.translate(centerX, _floor);
+    if (age > .2 && age < 2.1) _passLight(canvas, (age - .2) / 1.9);
     _santa.paint(canvas, _clock, age / _duration);
     if (age > 0 && age < .76) {
       final t = age / .76;
@@ -58,6 +60,33 @@ class ChristmasBench extends Component {
       }
     }
     canvas.restore();
+  }
+
+  // 老人挥手时树上的星光沿弧线落进街灯，灯的暖色留到他放下手。
+  void _passLight(Canvas c, double t) {
+    const lamp = Offset(75, -143);
+    final tip = treeBase + treeTip;
+    final head = t * 1.68;
+    for (var i = 0; i < 14; i++) {
+      final k = head - i * .02;
+      if (k < 0 || k > 1) continue;
+      final p = WinterLights.cable(tip, lamp, -77, k);
+      final a = 1 - i / 14;
+      if (i == 0) {
+        WinterLights.glint(c, p, 14, a);
+        WinterLights.snowflake(c, p, 10, k * 3, a);
+      } else {
+        WinterLights.glow(
+          c,
+          p.translate(0, 3 * math.sin(12 * k + i)),
+          8 * a,
+          a,
+        );
+      }
+    }
+    final pulse = math.sin(math.pi * ((t - .52) / .48).clamp(0.0, 1.0));
+    WinterLights.glow(c, lamp, 67 * pulse, pulse * .79);
+    WinterLights.glint(c, lamp, 25 * pulse, pulse);
   }
 
   @override

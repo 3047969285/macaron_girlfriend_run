@@ -11,6 +11,7 @@ import 'package:macaron_girlfriend_run/data/song_profile.dart';
 import 'package:macaron_girlfriend_run/game/render/love_power.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
 import 'package:macaron_girlfriend_run/theme/keepsake.dart';
+import 'package:macaron_girlfriend_run/ui/holiday_cover.dart';
 import 'package:macaron_girlfriend_run/ui/letter_story.dart';
 import 'package:macaron_girlfriend_run/ui/memory_album.dart';
 
@@ -49,6 +50,7 @@ class HomeCover extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           _street(context),
+          HolidayCover(runner: role),
           SafeArea(child: LayoutBuilder(builder: _layout)),
         ],
       ),
@@ -70,7 +72,7 @@ class HomeCover extends StatelessWidget {
         const DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xe513232a), Color(0xa222292e), Color(0x08192a32)],
+              colors: [Color(0xf30c252b), Color(0xb8122e37), Color(0x39142b3b)],
               stops: [0, .34, .745],
             ),
           ),
@@ -81,10 +83,10 @@ class HomeCover extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Color(0x88232a30),
+                Color(0xba102837),
                 Colors.transparent,
                 Colors.transparent,
-                Color(0xc3112229),
+                Color(0xdf0c242a),
               ],
               stops: [0, .23, .6, 1],
             ),
@@ -156,12 +158,16 @@ class HomeCover extends StatelessWidget {
 
   Widget _masthead(double u) => Row(
     children: [
-      BlossomSeal(size: 20 * u, color: Keepsake.blush),
+      Icon(Icons.ac_unit_rounded, size: 19 * u, color: const Color(0xffffdba0)),
       SizedBox(width: 10 * u),
       Expanded(
         child: Text(
           '遗失的六首歌',
-          style: TextStyle(color: _paper, fontSize: 13.5 * u, letterSpacing: 3 * u),
+          style: TextStyle(
+            color: _paper,
+            fontSize: 13.5 * u,
+            letterSpacing: 3 * u,
+          ),
         ),
       ),
       SizedBox(
@@ -177,7 +183,8 @@ class HomeCover extends StatelessWidget {
   Widget _caption(double u) {
     final clue = SaveService.instance.isAllLevelsCleared
         ? LyricWorld.memories.last.ending
-        : LetterStory.forStage(world, level)?.opening ?? LyricWorld.memories[world].clue;
+        : LetterStory.forStage(world, level)?.opening ??
+              LyricWorld.memories[world].clue;
     return FittedBox(
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
@@ -194,14 +201,32 @@ class HomeCover extends StatelessWidget {
                 color: _paper,
               ),
             ),
-            Text(
-              GameTitle.english,
-              style: TextStyle(
-                color: _paper,
-                letterSpacing: 3 * u,
-                fontSize: 15 * u,
-                fontWeight: FontWeight.w500,
-              ),
+            Row(
+              children: [
+                Text(
+                  GameTitle.english,
+                  style: TextStyle(
+                    color: _paper,
+                    letterSpacing: 3 * u,
+                    fontSize: 15 * u,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                Container(
+                  width: 24 * u,
+                  height: 1,
+                  margin: EdgeInsets.symmetric(horizontal: 13 * u),
+                  color: const Color(0xaaefcb94),
+                ),
+                Text(
+                  '平安夜来信',
+                  style: TextStyle(
+                    color: const Color(0xffffddaa),
+                    fontSize: 13 * u,
+                    letterSpacing: 3 * u,
+                  ),
+                ),
+              ],
             ),
             SizedBox(height: 13 * u),
             FittedBox(
@@ -230,7 +255,7 @@ class HomeCover extends StatelessWidget {
     children: [
       CupertinoButton(
         padding: EdgeInsets.zero,
-        color: _paper,
+        color: const Color(0xff9d3047),
         borderRadius: BorderRadius.circular(9 * u),
         onPressed: onContinue,
         child: SizedBox(
@@ -245,11 +270,15 @@ class HomeCover extends StatelessWidget {
                   fontSize: 17 * u,
                   letterSpacing: 1.1 * u,
                   fontWeight: FontWeight.w700,
-                  color: Keepsake.ink,
+                  color: _paper,
                 ),
               ),
               SizedBox(width: 16 * u),
-              Icon(Icons.east_rounded, size: 21 * u, color: Keepsake.rose),
+              Icon(
+                Icons.east_rounded,
+                size: 21 * u,
+                color: const Color(0xffffdda3),
+              ),
             ],
           ),
         ),
@@ -296,9 +325,9 @@ class HomeCover extends StatelessWidget {
       onPressed: onSwitch,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: const Color(0x70202b34),
+          color: const Color(0xab112d31),
           borderRadius: BorderRadius.circular(32),
-          border: Border.all(color: Colors.white30, width: .8),
+          border: Border.all(color: const Color(0x87ffe0ac), width: .8),
         ),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: 14 * u, vertical: 7 * u),

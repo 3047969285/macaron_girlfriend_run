@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/game/render/santa_art.dart';
+import 'package:macaron_girlfriend_run/game/render/winter_lights.dart';
 
 part 'paper_duet.dart';
 part 'song_sky_art.dart';
@@ -147,11 +148,31 @@ class SongSky {
     c.scale(size);
     c.rotate(-.10 * math.cos(t * math.pi));
     _halo(c, const Offset(0, 12), 94, .23);
-    for (var i = 0; i < 9; i++) {
-      final drift = (i / 9 + _time * .82) % 1;
-      final sparkle = 5.4 * math.sin(drift * math.pi);
-      final dy = 35 + 22 * drift + 10 * math.sin(i * 7 + _time * 4);
-      _glint(c, Offset(-51 - drift * 150, dy), sparkle);
+    final wind = math.sin(_time * 3);
+    final tip = Offset(-283, 70 + 14 * wind);
+    const runner = Offset(-48, 56);
+    for (final side in const [-1.0, 1.0]) {
+      final tail = tip.translate(5, 16 * side);
+      final bow = (15 + 7 * wind) * side;
+      final mid = (runner + tail) * .5;
+      _ribbon
+        ..reset()
+        ..moveTo(runner.dx, runner.dy)
+        ..quadraticBezierTo(mid.dx, mid.dy + 2 * bow, tail.dx, tail.dy);
+      _line
+        ..color = (side < 0 ? _amber : _ivory).withValues(alpha: .5)
+        ..strokeWidth = 1.35;
+      c.drawPath(_ribbon, _line);
+      for (var i = 0; i < 8; i++) {
+        final drift = (i / 8 + _time * .54) % 1;
+        final p = WinterLights.cable(runner, tail, bow, drift);
+        final light = math.sin(drift * math.pi);
+        if (i % 3 == 0) {
+          WinterLights.snowflake(c, p, 8 * light, drift * 4, light);
+        } else {
+          WinterLights.glint(c, p, 6 * light, light);
+        }
+      }
     }
     (_sleigh ??= SantaSleigh()).paint(c, _time, t);
   }

@@ -5,7 +5,8 @@ import 'package:macaron_girlfriend_run/data/save_service.dart';
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/ui/runner_portrait.dart';
 import 'package:macaron_girlfriend_run/game/render/world_art.dart';
-import 'package:macaron_girlfriend_run/theme/macaron_colors.dart';
+import 'package:macaron_girlfriend_run/theme/keepsake.dart';
+import 'package:macaron_girlfriend_run/game/render/winter_lights.dart';
 import 'package:macaron_girlfriend_run/ui/download_settings.dart'
     if (dart.library.js_interop) 'package:macaron_girlfriend_run/ui/download_settings_web.dart';
 import 'package:macaron_girlfriend_run/ui/home_page.dart';
@@ -53,12 +54,29 @@ class _SplashPageState extends State<SplashPage> {
   Widget build(BuildContext context) {
     final theme = SongWorldTheme.forWorld(_target.$1);
     return Scaffold(
-      backgroundColor: const Color(0xfffff9f5),
+      backgroundColor: const Color(0xff102b32),
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CustomPaint(size: const Size.square(64), painter: MacaronMark(theme)),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                CustomPaint(
+                  size: const Size.square(64),
+                  painter: MacaronMark(theme),
+                ),
+                const Positioned(
+                  left: 4,
+                  top: 3,
+                  child: Icon(
+                    Icons.ac_unit_rounded,
+                    size: 19,
+                    color: WinterLights.gold,
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 12),
             const Text(
               GameTitle.chinese,
@@ -66,17 +84,20 @@ class _SplashPageState extends State<SplashPage> {
                 fontSize: 25,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 3,
-                color: MacaronColors.cocoa,
+                color: Keepsake.paper,
               ),
             ),
-            const Text(GameTitle.english, style: TextStyle(letterSpacing: 2)),
+            const Text(
+              GameTitle.english,
+              style: TextStyle(letterSpacing: 2, color: WinterLights.gold),
+            ),
             const SizedBox(height: 18),
             SizedBox(
               width: 124,
               child: LinearProgressIndicator(
                 minHeight: 3,
-                color: theme.dark,
-                backgroundColor: theme.light.withValues(alpha: .24),
+                color: WinterLights.gold,
+                backgroundColor: const Color(0x34ffdda0),
               ),
             ),
           ],

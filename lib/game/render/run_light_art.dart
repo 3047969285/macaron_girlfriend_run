@@ -5,6 +5,7 @@ import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
 import 'package:macaron_girlfriend_run/game/render/light_ink.dart';
 import 'package:macaron_girlfriend_run/game/render/love_silk.dart';
 import 'package:macaron_girlfriend_run/game/render/song_sky.dart';
+import 'package:macaron_girlfriend_run/game/render/winter_lights.dart';
 
 /// 日常的光停在脚边或刚接住的物件上。章节决定光色，跑者决定印记。
 class RunLightArt {
@@ -65,6 +66,8 @@ class RunLightArt {
         ..cubicTo(radius * .5, -6, radius * 1.15, -6 - lift * .3, x, tip.dy);
       ink.thread(c, _path, ink.color, 1.6, a * .86);
       _silk.glint(c, tip, 9 * a, a);
+      final flake = tip.translate(0, -5 * a);
+      WinterLights.snowflake(c, flake, 10 * a, t * 1.7, a);
       for (var i = 0; i < 3; i++) {
         final u = ((t - i * .055) / (1 - i * .055)).clamp(0.0, 1.0);
         final turn = 4 * u + side * 1.2 + i * 2.4;
@@ -119,6 +122,13 @@ class RunLightArt {
     final at = Offset(0, -19 * t);
     _silk.glint(c, at, 17, 1 - open);
     _silk.bloom(c, at, 31, open, drift * drift);
+    for (var i = 0; i < 6; i++) {
+      final offset = Offset.fromDirection(
+        i * math.pi / 3 + .5 * t,
+        21 + 43 * t,
+      );
+      WinterLights.snowflake(c, at + offset, 8 * _fade(t), t + i, _fade(t));
+    }
   }
 
   void pluck(Canvas c, double t) {
@@ -162,6 +172,9 @@ class RunLightArt {
     final a = _fade(t);
     final reach = 13 + 25 * t;
     for (final side in const [-1.0, 1.0]) {
+      final outside = Offset(side * (20 + 45 * t), -12 - 14 * a);
+      WinterLights.snowflake(c, outside, 8 * a, side * t * 1.35, a);
+      WinterLights.glint(c, outside.translate(-side * 11, 9), 5 * a, a);
       _path
         ..reset()
         ..moveTo(10 * side, 0)

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:macaron_girlfriend_run/data/song_world_theme.dart';
+import 'package:macaron_girlfriend_run/game/render/winter_lights.dart';
 
 /// 近景按实际画布分辨率绘制。坐标以画面高度为准，避免在窄屏拉伸。
 /// 只使用游戏时钟，暂停时雨线、灯串和显影动画也一起停下。
@@ -25,12 +26,12 @@ class StreetWeather {
       Offset.zero,
       const Offset(0, 540),
       const [
-        Color(0x26211532),
+        Color(0x69112431),
         Color(0x00211532),
         Color(0x0c211532),
         Color(0x57211532),
       ],
-      const [0, .22, .5, .88],
+      const [0, .23, .5, .88],
     );
 
   void update(double dt) {
@@ -49,15 +50,17 @@ class StreetWeather {
     canvas.translate(view.left, view.top);
     canvas.scale(scale);
     canvas.drawRect(Rect.fromLTWH(0, 0, width, 540), _contrast);
+    WinterLights.snow(canvas, Size(width, 540), _time, scroll: view.left);
     switch (theme) {
       case SongWorldTheme.firstLove:
-        _rain(canvas, width, pan, 76);
+        _shopLights(canvas, width, pan, color);
+        _rain(canvas, width, pan, 14);
         _ripples(canvas, width, pan);
       case SongWorldTheme.whiteHorse:
         _wind(canvas, width, pan);
-        _snow(canvas, width, pan);
+        _alpineFlurry(canvas, width, pan);
       case SongWorldTheme.reflection:
-        _rain(canvas, width, pan, 38);
+        _rain(canvas, width, pan, 18);
         _drops(canvas, width, pan);
       case SongWorldTheme.quietLove:
         _garland(canvas, width, pan, color);
@@ -65,11 +68,49 @@ class StreetWeather {
       case SongWorldTheme.dawn:
         _swallows(canvas, width, pan);
       case SongWorldTheme.lost:
+        _shopLights(canvas, width, pan, color);
         _fireflies(canvas, width, pan);
         _ripples(canvas, width, pan);
     }
     if (_pulse > 0) _develop(canvas, width);
     canvas.restore();
+  }
+
+  // 店檐的微光跟着相机做小幅视差，显影时灯泡一起亮起来。
+  void _shopLights(Canvas c, double width, double pan, double color) {
+    final sway = 26 * math.sin(pan * .006);
+    final span = math.min(width * .68, 800.0);
+    final a = Offset(width * .5 - span * .5 + sway, -11);
+    final b = a.translate(span, 0);
+    WinterLights.garland(
+      c,
+      a,
+      b,
+      60,
+      (span / 26).round().clamp(5, 34),
+      2.6,
+      time: _time,
+      energy: .76 + .24 * color,
+    );
+    for (final t in const [.19, .32, .73, .84]) {
+      final socket = WinterLights.cable(a, b, 60, t);
+      final angle = .14 * math.sin(1.25 * _time + 9 * t);
+      final end =
+          socket +
+          Offset.fromDirection(math.pi / 2 + angle, t < .3 || t > .8 ? 30 : 22);
+      c.drawLine(
+        socket,
+        end,
+        _line
+          ..color = const Color(0xc477552b)
+          ..strokeWidth = 1.05,
+      );
+      if (t < .3 || t > .8) {
+        WinterLights.star(c, end, 7.2);
+      } else {
+        WinterLights.snowflake(c, end, 7, angle, .95);
+      }
+    }
   }
 
   void _rain(Canvas c, double width, double pan, int count) {
@@ -144,8 +185,8 @@ class StreetWeather {
     }
   }
 
-  // 留出下方的台沿和落点。雪只出现在白马线，深浅随远近变化。
-  void _snow(Canvas canvas, double width, double pan) {
+  // 山道有更远的一层细雪，落到台沿前隐去。
+  void _alpineFlurry(Canvas canvas, double width, double pan) {
     final count = (width / 48).round().clamp(10, 32);
     for (var i = 0; i < count; i++) {
       final depth = .45 + (i * 7 % 11) * .055;

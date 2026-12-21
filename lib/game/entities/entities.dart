@@ -1,3 +1,4 @@
+import 'package:macaron_girlfriend_run/game/render/winter_post.dart';
 import 'package:macaron_girlfriend_run/game/render/song_landing.dart';
 import 'package:macaron_girlfriend_run/game/render/dawn_crown_art.dart';
 import 'package:macaron_girlfriend_run/game/render/white_snow_art.dart';
@@ -2948,7 +2949,7 @@ class MacaronBoss extends PositionComponent {
 }
 
 /// 检查点旗
-class CheckpointPad extends PositionComponent {
+class CheckpointPad extends PositionComponent with _VisibleInWorld {
   CheckpointPad({required Vector2 position})
     : super(
         position: position,
@@ -2958,6 +2959,11 @@ class CheckpointPad extends PositionComponent {
       );
 
   bool activated = false;
+  double _litAge = 0;
+
+  @override
+  double get renderMargin => 152;
+
   double _wave = 0;
   @visibleForTesting
   double get waveOffset => math.sin(_wave) * 3;
@@ -2969,28 +2975,23 @@ class CheckpointPad extends PositionComponent {
   @override
   void update(double dt) {
     _wave += dt * 3;
+    if (activated) _litAge += dt;
   }
 
   @override
   void render(Canvas canvas) {
-    canvas.drawRect(
-      Rect.fromLTWH(size.x * 0.42, 0, 5, size.y),
-      Paint()..color = MacaronColors.cocoa,
-    );
-    final tip = waveOffset;
-    canvas.drawPath(
-      Path()
-        ..moveTo(size.x * 0.5, 8)
-        ..lineTo(size.x * 0.95 + tip, 22)
-        ..lineTo(size.x * 0.5, 36)
-        ..close(),
-      Paint()..color = activated ? MacaronColors.mint : MacaronColors.sky,
+    WinterPost.paint(
+      canvas,
+      Size(size.x, size.y),
+      waveOffset,
+      lit: activated,
+      age: _litAge,
     );
   }
 }
 
 /// 终点旗杆
-class GoalFlag extends PositionComponent {
+class GoalFlag extends PositionComponent with _VisibleInWorld {
   GoalFlag({required Vector2 position})
     : super(
         position: position,
@@ -2998,6 +2999,9 @@ class GoalFlag extends PositionComponent {
         anchor: Anchor.bottomCenter,
         priority: 30,
       );
+
+  @override
+  double get renderMargin => 152;
 
   double _wave = 0;
 
@@ -3008,23 +3012,12 @@ class GoalFlag extends PositionComponent {
 
   @override
   void render(Canvas canvas) {
-    canvas.drawRect(
-      Rect.fromLTWH(size.x * 0.42, 0, 6, size.y),
-      Paint()..color = MacaronColors.cocoa,
-    );
-    final tip = math.sin(_wave) * 4;
-    canvas.drawPath(
-      Path()
-        ..moveTo(size.x * 0.5, 6)
-        ..lineTo(size.x * 0.98 + tip, 24)
-        ..lineTo(size.x * 0.5, 42)
-        ..close(),
-      Paint()..color = MacaronColors.rose,
-    );
-    canvas.drawCircle(
-      Offset(size.x * 0.48, size.y - 10),
-      12,
-      Paint()..color = MacaronColors.lemon,
+    WinterPost.paint(
+      canvas,
+      Size(size.x, size.y),
+      math.sin(_wave) * 4,
+      lit: true,
+      finish: true,
     );
   }
 }
