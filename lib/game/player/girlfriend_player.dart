@@ -202,15 +202,20 @@ class GirlfriendPlayer extends PositionComponent {
       );
     }
     spriteAnimator.move(stepDistance, dt, running: running);
-    final pose = ducking
-        ? HeroPose.duck
-        : pounding || (!visuallyGrounded && velocity.y > 90 && !skillDashing)
-        ? HeroPose.fall
-        : !visuallyGrounded && velocity.y < -90 && !skillDashing
-        ? HeroPose.jump
-        : running
-        ? spriteAnimator.runPose
-        : HeroPose.stand;
+    // 正常跳跃在顶点直接收手，不穿插正面站姿。特殊动作保留原有的速度阈值。
+    final free = !grounded && !skillDashing;
+    final inArc = free && role == PlayerRole.girlfriend &&
+        !bridgeHanging && !flying && !isDriving;
+    final pose = switch (velocity.y) {
+      _ when ducking => HeroPose.duck,
+      _ when pounding => HeroPose.fall,
+      > 0 when inArc => HeroPose.fall,
+      _ when inArc => HeroPose.jump,
+      > 90 when free => HeroPose.fall,
+      < -90 when free => HeroPose.jump,
+      _ when running => spriteAnimator.runPose,
+      _ => HeroPose.stand,
+    };
     spriteAnimator.advance(pose, dt);
     if (isDriving) {
       _wheelSpin = (_wheelSpin + velocity.x.abs() * dt / 7) % (math.pi * 2);
@@ -278,6 +283,13 @@ class GirlfriendPlayer extends PositionComponent {
     bool falling,
     bool rising,
   ) {
+    // 白裙的步幅和衣摆由同一段跑步距离驱动，避免再叠一层定时起伏。
+    if (role == PlayerRole.girlfriend && HeroSprites.hasPortrait &&
+        !ridingWhiteHorse && !isDriving && !ducking && !pounding &&
+        !skillDashing && !bridgeHanging) {
+      canvas.rotate(spriteAnimator.lean);
+      return;
+    }
     final squash = bridgeHanging
         ? 1.0
         : pounding
@@ -417,6 +429,12 @@ class GirlfriendPlayer extends PositionComponent {
     _portraitAccessories(canvas, mounted: false);
   }
 
+  bool drawDance(Canvas canvas, double beat) {
+    if (!HeroSprites.drawDance(canvas, beat, _spriteHeight)) return false;
+    _portraitAccessories(canvas, mounted: false);
+    return true;
+  }
+
   void _portraitAccessories(Canvas canvas, {required bool mounted}) {
     _drawCompanions(canvas);
     if (cosmeticId != 'pea_buddy' && cosmeticId != 'sunflower_buddy') {
@@ -434,7 +452,9 @@ class GirlfriendPlayer extends PositionComponent {
       _drawCamera(canvas);
       canvas.restore();
     }
-    if (gumBubble) TreatArt.shelter(canvas, size.y);
+    if (gumBubble) {
+      TreatArt.shelter(canvas, _spriteHeight, showRim: false);
+    }
   }
 
   void _drawRunner(Canvas canvas, bool running, bool falling, bool rising) {
@@ -637,10 +657,7 @@ class GirlfriendPlayer extends PositionComponent {
     required bool rising,
   }) {
     canvas.save();
-    if (running) {
-      canvas.translate(0, spriteAnimator.runBob);
-      canvas.rotate(spriteAnimator.runLean);
-    } else if (!falling && !rising && !ducking && !pounding) {
+    if (!running && !falling && !rising && !ducking && !pounding) {
       canvas.scale(1, spriteAnimator.idleScale);
     }
     HeroSprites.draw(canvas, _spriteHeight, animator: spriteAnimator);

@@ -908,6 +908,11 @@ class LevelScenes {
     int maxX, {
     int near = 0,
   }) {
+    // 此处每个候选区间使用独立种子。所有图案都需要入口，整段无法落脚时无需重抽。
+    if (minX > maxX ||
+        !writer._entries.getRange(minX, maxX + 1).contains(true)) {
+      return null;
+    }
     final s = writer.place(
       kind,
       left,
@@ -1481,10 +1486,12 @@ class _Writer {
         final width = pen.cells.map((e) => e.$1).reduce(math.max) + 1;
         for (var d = 0; d <= reach; d++) {
           for (final x in d == 0 ? [target] : [target - d, target + d]) {
-            if (x < minX || x + width - 1 > maxX) {
-              continue;
-            }
-            for (final mirror in [false, true]) {
+            final end = x + width - 1;
+            if (x < minX || end > maxX) continue;
+            // 所有图案从入口砖起笔。两端都要占格，镜像时入口在右端。
+            if (banned[x] || banned[end]) continue;
+            for (final mirror in const [false, true]) {
+              if (!_entries[mirror ? end : x]) continue;
               final s = _commit(kind, pen, width, x, mirror);
               if (s != null) {
                 return s;
@@ -1556,7 +1563,7 @@ class _Writer {
         return null;
       }
       if ((ch == '=' || ch == '?') &&
-          (!_isolated(c, r) || (r == g - 3 && !_entryOk(c)))) {
+          (!_isolated(c, r) || (r == g - 3 && !_entries[c]))) {
         return null;
       }
     }
@@ -1614,6 +1621,13 @@ class _Writer {
     }
     return true;
   }
+
+  // 缺口、机关和禁放列只取决于原地形。占位和净空会变，仍在 _commit 里判断。
+  late final _entries = List.generate(
+    w,
+    (c) => !banned[c] && !springZone[c] && !riskySpringZone[c] && _entryOk(c),
+    growable: false,
+  );
 
   /// 入口砖（k=3）所在列的地面条件，见 API.md 1.2。
   bool _entryOk(int c) {

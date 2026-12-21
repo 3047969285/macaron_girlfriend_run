@@ -129,7 +129,17 @@ abstract final class TreatArt {
   }
 
   /// 同一把伞既是捡起的信物，也是三位跑者身上的保护提示。
-  static void shelter(Canvas canvas, double height) {
+  static void shelter(Canvas canvas, double height, {bool showRim = true}) {
+    if (!showRim) {
+      // 白裙的立绘高过碰撞盒。将护盾标志放在肩头外侧，保留完整的轮廓。
+      final pin = Offset(29, -height * .82);
+      draw(canvas, Treat.umbrella, pin, 32, height: 31);
+      final light = Paint()..color = const Color(0xffffe3aa);
+      for (var i = 0; i < 3; i++) {
+        canvas.drawCircle(pin.translate(7 - 5.0*i, 17 + 4.0*i), 1.55 - .4*i, light);
+      }
+      return;
+    }
     final center = Offset(0, -height * .51);
     final radius = math.max(36.0, height * .55);
     final rim = Paint()

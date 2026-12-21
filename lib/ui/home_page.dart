@@ -192,8 +192,8 @@ class _HeroFigureState extends State<_HeroFigure> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        Image.asset(
-          role.portraitAsset,
+        Image(
+          image: role.portraitImage,
           filterQuality: FilterQuality.high,
           fit: BoxFit.contain,
           alignment: Alignment.bottomCenter,

@@ -223,10 +223,10 @@ class _RainPrint extends StatelessWidget {
         else ...[
           if (progress > 0 || tonight)
             _person(
-              Partner.of(runner).asset(false),
+              AssetImage(Partner.of(runner).asset(false)),
               tonight ? 118 : 301 - 170 * progress,
             ),
-          _person(runner.portraitAsset, tonight ? 42 : 19, runnerPhoto: true),
+          _person(runner.portraitImage, tonight ? 42 : 19, runnerPhoto: true),
         ],
         if (!tonight)
           Positioned(
@@ -249,7 +249,7 @@ class _RainPrint extends StatelessWidget {
     ),
   );
 
-  Widget _person(String asset, double left, {bool runnerPhoto = false}) {
+  Widget _person(ImageProvider asset, double left, {bool runnerPhoto = false}) {
     final human = runner != PlayerRole.lumei;
     final halfLength = runnerPhoto && human;
     final closer = !runnerPhoto && runner == PlayerRole.girlfriend;
@@ -272,8 +272,8 @@ class _RainPrint extends StatelessWidget {
               : closer
               ? 5
               : 0),
-      child: Image.asset(
-        asset,
+      child: Image(
+        image: asset,
         fit: halfLength ? BoxFit.cover : BoxFit.contain,
         alignment: halfLength ? Alignment.topCenter : Alignment.bottomCenter,
         excludeFromSemantics: true,

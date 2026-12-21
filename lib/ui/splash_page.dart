@@ -33,7 +33,7 @@ class _SplashPageState extends State<SplashPage> {
           precacheImage(image, context, onError: (_, _) {});
       await Future.wait([
         warm(playLandscape(_target.$1, _target.$2, View.of(context).physicalSize)),
-        warm(AssetImage(SaveService.instance.playerRole.portraitAsset)),
+        warm(SaveService.instance.playerRole.portraitImage),
       ]).timeout(const Duration(milliseconds: kIsWeb ? 420 : 1500), onTimeout: () => []);
       if (!mounted) return;
       Navigator.pushReplacement(

@@ -6,7 +6,10 @@ import 'package:macaron_girlfriend_run/data/game_models.dart';
 import 'package:macaron_girlfriend_run/game/player/girlfriend_player.dart';
 import 'package:macaron_girlfriend_run/game/player/hero_sprites.dart';
 
+import 'support/detail_assets.dart';
+
 void main() {
+  enableBrowserAssets();
   TestWidgetsFlutterBinding.ensureInitialized();
   test('purchased cosmetics appear on sprite and mounted character', () async {
     await HeroSprites.preload();

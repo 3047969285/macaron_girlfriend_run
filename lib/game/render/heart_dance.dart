@@ -243,6 +243,7 @@ class _DancePose extends Decorator {
   );
   bool active = false;
   bool gliding = false;
+  double _dressBeat = 0;
   double _side = 0;
   double _lift = 0;
   double _lean = 0;
@@ -265,9 +266,8 @@ class _DancePose extends Decorator {
         _lean = side * (beat == 1 ? .06 : -.1) * wave;
         _lift = beat == 1 ? 0 : 11 * wave;
       case PlayerRole.girlfriend:
-        _lift = (beat == 2 ? 23 : 8) * wave;
-        _side = side * math.sin(t * math.pi * 2) * 14;
-        _lean = .24 * math.sin(t * math.pi * 4);
+        _lift += 8 * math.sin(t * math.pi) * math.sin(t * math.pi);
+        _side = side * math.sin(t * math.pi * 2) * 9;
       case PlayerRole.lumei:
         _side = (beat.isEven ? -11 : 11) * wave;
         _lift = (8 + beat * 5) * wave;
@@ -278,6 +278,15 @@ class _DancePose extends Decorator {
   void advance(int beat, double age, double dt) {
     active = true;
     final t = (age / (beat == 3 ? 1.04 : .46)).clamp(0.0, 1.0);
+    if (player.role == PlayerRole.girlfriend) {
+      _dressBeat = beat - 1 + t;
+      final crest = math.sin(t * math.pi);
+      final step = math.sin(_dressBeat * math.pi * 2 / 3);
+      _side = (player.facingRight ? 1 : -1) * 10 * step;
+      _lift = (beat == 3 ? 17 : 4) * crest * crest;
+      _lean = -.039 * step;
+      return;
+    }
     final arc = math.sin(t * math.pi);
     final foot = beat == 2 ? -1.0 : 1.0;
     final direction = player.facingRight ? 1.0 : -1.0;
@@ -330,6 +339,13 @@ class _DancePose extends Decorator {
     canvas.save();
     canvas.translate(x + _side, player.height + player.visualLift - _lift);
     canvas.rotate(_lean);
+    if (player.role == PlayerRole.girlfriend) {
+      canvas.scale(player.facingRight ? 1 : -1, 1);
+      final painted = player.drawDance(canvas, _dressBeat);
+      canvas.restore();
+      if (!painted) draw(canvas);
+      return;
+    }
     canvas.translate(-x, -player.height);
     if (boyfriend == null) {
       _model.render(canvas);

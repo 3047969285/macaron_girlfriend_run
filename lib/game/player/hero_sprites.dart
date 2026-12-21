@@ -3,6 +3,11 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:macaron_girlfriend_run/game/player/hero_matte.dart';
+import 'package:macaron_girlfriend_run/game/render/winter_lights.dart';
+
+part 'dress_motion.dart';
+part 'dress_dance.dart';
 
 /// 主角的写实立绘帧（透明背景 PNG，右侧面，同一条地面线）。
 /// [anchorX]：身体中心距这一帧图片左边的像素；[bottomGap]：这一帧脚底离地面线的像素
@@ -33,6 +38,8 @@ class HeroPoseAnimator {
   double _impulse = 0;
   double _distance = 0;
   double _elapsed = 0;
+  double _lean = 0;
+  double get lean => _lean;
 
   static const double strideLength = 96;
   double get stridePhase => (_distance % strideLength) / strideLength;
@@ -57,10 +64,13 @@ class HeroPoseAnimator {
       pose == HeroPose.run3 ||
       pose == HeroPose.run4;
 
+  // 腾空换向和落地只画一副轮廓，避免在最高处同时出现两双手。
   List<(HeroPose, double)> layers(double alpha) => [
     if (current != null &&
         (_isRunning(current) ||
             _isRunning(previous) ||
+            previous == HeroPose.jump ||
+            previous == HeroPose.fall ||
             current == HeroPose.duck ||
             previous == HeroPose.duck))
       (current!, alpha)
@@ -89,10 +99,10 @@ class HeroPoseAnimator {
       final landing =
           airborne && pose != HeroPose.jump && pose != HeroPose.fall;
       if (pose == HeroPose.jump && !airborne) {
-        _impulse = 0.12;
+        _impulse = 0.048;
         _impulseAge = 0;
       } else if (landing) {
-        _impulse = -0.13;
+        _impulse = -0.064;
         _impulseAge = 0;
       }
       current = pose;
@@ -101,11 +111,29 @@ class HeroPoseAnimator {
     final elapsed = math.max(0.0, dt);
     _age += elapsed;
     _impulseAge += elapsed;
+    final tilt = _isRunning(pose)
+        ? runLean
+        : switch (pose) {
+            HeroPose.jump => .024,
+            HeroPose.fall => -.045,
+            _ => 0.0,
+          };
+    _lean += (tilt - _lean) * (1 - math.exp(-elapsed * 16));
   }
 }
 
 class HeroSprites {
   HeroSprites._();
+
+  static _DressStride? _stride;
+  static _DressDance? _dance;
+
+  static bool drawDance(ui.Canvas canvas, double beat, double height) {
+    final front = _images[HeroPose.stand];
+    if (front == null) return false;
+    (_dance ??= _DressDance(front)).draw(canvas, beat, height);
+    return true;
+  }
 
   static const Map<HeroPose, HeroFrame> frames = {
     HeroPose.stand: HeroFrame(
@@ -174,7 +202,10 @@ class HeroSprites {
     for (final entry in frames.entries) {
       if (_images.containsKey(entry.key)) continue;
       try {
-        _images[entry.key] = await _decode(entry.value.asset);
+        _images[entry.key] = HeroMatte.apply(
+          await _decode(entry.value.asset),
+          entry.value.asset,
+        );
       } catch (_) {
         // Keep the real portrait and allow retry if one animation frame failed.
       }
@@ -213,8 +244,13 @@ class HeroSprites {
   }) {
     canvas.save();
     canvas.scale(1 / animator.stretch, animator.stretch);
+    final side = _images[HeroPose.run3];
     for (final (frame, opacity) in animator.layers(alpha)) {
-      _drawFrame(canvas, frame, standHeight, opacity);
+      if (side != null && animator._isRunning(frame) && opacity == 1) {
+        (_stride ??= _DressStride(side)).draw(canvas, animator, standHeight);
+      } else {
+        _drawFrame(canvas, frame, standHeight, opacity);
+      }
     }
     canvas.restore();
   }
